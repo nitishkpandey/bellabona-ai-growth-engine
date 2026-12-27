@@ -1,0 +1,85 @@
+{
+  "description": "Synthetic input only. Run separately from sites.csv. Evaluate with the default campaign.",
+  "rows": [
+    {
+      "synthetic": true,
+      "site_id": "s1",
+      "company_id": "a",
+      "site_staff": 50,
+      "agency_listing_for_client": false
+    },
+    {
+      "synthetic": true,
+      "site_id": "s2",
+      "company_id": "b",
+      "site_staff": 120,
+      "agency_listing_for_client": false
+    },
+    {
+      "synthetic": true,
+      "site_id": "s3",
+      "company_id": "c",
+      "site_staff": 200,
+      "agency_listing_for_client": false
+    },
+    {
+      "synthetic": true,
+      "site_id": "s4",
+      "company_id": "d",
+      "site_staff": 450,
+      "agency_listing_for_client": false
+    },
+    {
+      "synthetic": true,
+      "site_id": "s5",
+      "company_id": "e",
+      "site_staff": 1000,
+      "agency_listing_for_client": false
+    },
+    {
+      "synthetic": true,
+      "site_id": "s6",
+      "company_id": "f",
+      "site_staff": 49,
+      "agency_listing_for_client": false
+    },
+    {
+      "synthetic": true,
+      "site_id": "s7",
+      "company_id": "g",
+      "site_staff": 18,
+      "agency_listing_for_client": false
+    },
+    {
+      "synthetic": true,
+      "site_id": "s8",
+      "company_id": "h",
+      "site_staff": 90,
+      "agency_listing_for_client": true
+    },
+    {
+      "synthetic": true,
+      "site_id": "s9",
+      "company_id": "b",
+      "site_staff": null,
+      "agency_listing_for_client": false
+    },
+    {
+      "synthetic": true,
+      "site_id": "s2",
+      "company_id": "b",
+      "site_staff": 120,
+      "agency_listing_for_client": false
+    }
+  ],
+  "expected": {
+    "distinct_sites": 9,
+    "distinct_companies": 8,
+    "duplicates": 1,
+    "below_minimum": 2,
+    "agency_client_ads": 1,
+    "unknown_site_staff": 1,
+    "size_pass_nonagency_sites": 5,
+    "qualified": 0
+  }
+}

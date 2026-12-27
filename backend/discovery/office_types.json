@@ -1,0 +1,28 @@
+{
+  "industries": {
+    "it": "technology",
+    "telecommunication": "technology",
+    "software": "technology",
+    "lawyer": "professional services",
+    "patent_attorney;lawyer": "professional services",
+    "notary": "professional services",
+    "tax_advisor": "professional services",
+    "accountant": "professional services",
+    "consulting": "professional services",
+    "architect": "professional services",
+    "engineer": "professional services",
+    "surveyor": "professional services",
+    "financial": "finance",
+    "finance": "finance",
+    "financial_advisor": "finance",
+    "bank": "finance",
+    "newspaper": "media",
+    "publisher": "media",
+    "advertising_agency": "media",
+    "graphic_design": "media",
+    "works": "industrial",
+    "company": "",
+    "yes": ""
+  },
+  "agencies": ["employment_agency"]
+}

@@ -1,0 +1,94 @@
+{
+  "version": "nuernberg-v2",
+  "city": "Nürnberg",
+  "region": "Mittelfranken",
+  "radius_km": 25,
+  "candidate_source": "https://www.nuernberg.de/internet/wirtschaft_nbg/wirtschaftsstandort.html",
+  "regional_extract": "https://download.geofabrik.de/europe/germany/bayern/mittelfranken.html",
+  "min_employees_at_site": 50,
+  "max_employees_at_site": null,
+  "industries": [
+    "technology",
+    "professional services",
+    "finance",
+    "media",
+    "pharma",
+    "industrial"
+  ],
+  "persona": "Office Manager",
+  "locale": "de-DE",
+  "offer": {
+    "min_cents": 790,
+    "max_cents": 1040,
+    "currency": "EUR",
+    "cta": "Kosten fürs Team vergleichen"
+  },
+  "weights": {
+    "local_size": 20,
+    "lunch_gap": 25,
+    "attendance": 15,
+    "signals": 20,
+    "buyer": 10,
+    "delivery": 10
+  },
+  "creative": {
+    "formats": [
+      "static",
+      "carousel",
+      "video"
+    ],
+    "angles": 10,
+    "batch_size": 30
+  },
+  "ai": {
+    "runtime": "ollama",
+    "model": "qwen3:4b-instruct-2507-q4_K_M",
+    "context": 4096,
+    "parallel_requests": 1
+  },
+  "source_limits": {
+    "domains": 3,
+    "per_domain": 1,
+    "delay_s": [
+      3,
+      5
+    ],
+    "timeout_s": 20,
+    "max_retries": 2,
+    "cache_hours_if_allowed": 24
+  },
+  "mode": "simulation",
+  "source_city": "Nürnberg",
+  "signal_types": [
+    "office_or_hr_vacancy",
+    "office_opening_or_move"
+  ],
+  "source_policy": {
+    "employer_pages": "check_permission_before_fetch",
+    "exclude": [
+      "unofficial_BA_jobs_API",
+      "automated_BA_portal",
+      "linkedin_scraping",
+      "public_nominatim_bulk"
+    ]
+  },
+  "inbound": {
+    "name": "Office Lunch Business Case Builder",
+    "options": [
+      "canteen",
+      "office_delivery",
+      "meal_allowance"
+    ],
+    "tax_assumptions_enabled": false,
+    "report_pages": 1
+  },
+  "outreach": {
+    "steps_per_channel": 3,
+    "channels": [
+      "email",
+      "linkedin"
+    ],
+    "invalidate_approval_on_edit": true
+  },
+  "creative_attribution": "creative_id"
+}

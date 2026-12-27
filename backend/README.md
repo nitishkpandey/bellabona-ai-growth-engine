@@ -1,0 +1,141 @@
+# Growth engine backend, milestones 1 and 2A
+
+A private, local CRM. It stores researched companies with their evidence, scores them with visible reasons, and keeps every run. Milestone 2A adds reviewed email drafts, a local request form and employer discovery. It cannot contact anyone: no sending, dialling or booking code exists.
+
+## Set up and start
+
+Run from `backend/`. The first setup needs a package cache or internet. The local demo uses public company examples with fictional contact labels. Use an empty demo database. Never mix these examples into a live research export. For your own research, pass your private CSV path instead. Discovery downloads and website audits use the network.
+
+```sh
+uv sync --frozen --python 3.12
+uv run --offline python manage.py migrate
+uv run --offline python manage.py createsuperuser
+uv run --offline python manage.py import_campaign
+uv run --offline python manage.py import_sites ../foundation/sites.example.csv
+uv run --offline python manage.py run_scoring --explain
+uv run --offline python manage.py runserver 127.0.0.1:8000
+```
+
+Open http://127.0.0.1:8000/admin/. Never bind the server to another address.
+
+## Everyday commands
+
+| Task | Command (after `uv run --offline python manage.py`) |
+|---|---|
+| Load the synthetic test rows | `import_development` |
+| Score them, separately from real companies | `run_scoring --data-class synthetic` |
+| Export the latest research run | `export_run --output var/ranked.csv` |
+| Export another run | `export_run --run RUN_ID --output var/run.csv` |
+| Accept changed values from a file | `import_campaign --update` or `import_sites --update` |
+
+Imports can be repeated safely. An import that disagrees with the CRM stops and names the difference. Staff numbers and canteen status set by a reviewer are never overwritten.
+
+**Change a requirement live:** in the admin open Campaigns, edit it (for example minimum employees 50 to 200), save, tick it and choose "Score research companies". Earlier runs stay as they were.
+
+**Add a city:** import its research with `import_sites FILE --search-city CITY`, then set the campaign's city, region, source city and source region. Until then a run shows a coverage warning and no results.
+
+## Demo: draft, approve, edit
+
+1. `run_scoring`, then `draft_email` (or `draft_email --site datev-pa`). Running it again finds the same draft.
+2. In the admin open Drafts. Check the text against its sources and choose "Approve this text" or "Reject this text".
+3. Change a word and save. The approval disappears. Approving and editing in one step also needs a second look.
+4. Set the campaign persona to `CFO`, run both commands again and compare the two drafts. Set it back to `Office Manager` afterwards.
+
+A draft for a company that is not a qualified lead is labelled as an internal preview. Reviewing needs the permission "Can approve or reject drafts". The wording lives in `outreach/copy/email_de.json`.
+
+## Demo: request form
+
+The form is a separate local site without any CRM pages:
+
+```sh
+uv run --offline python manage.py runserver 127.0.0.1:8001 --settings config.form_settings
+```
+
+Open http://127.0.0.1:8001/?creative_id=SIM-07 and enter invented details. The CRM then shows one inbound test lead and one follow-up task, even after a double click.
+
+## Demo: discovery pilot
+
+Use a separate database, so the pilot never touches your working CRM:
+
+```sh
+export BACKEND_DB="$PWD/var/pilot.sqlite3"
+uv run python manage.py migrate
+uv run python manage.py import_campaign
+uv run python manage.py import_sites ../foundation/sites.example.csv
+uv run python manage.py discover
+uv run python manage.py audit_sample
+unset BACKEND_DB
+```
+
+- `discover` reads the campaign's regional OpenStreetMap extract. It downloads it once (about 97 MB) into `var/sources/`, with its source, licence and date. After that it works offline.
+- `audit_sample` reads the websites of the sampled employers and writes `var/pilot/review.csv` and `var/pilot/summary.json`. The sheet contains names of managers, so keep it private.
+- Website rules are in `discovery/web.py`: robots.txt first, one request at a time per domain, 3 to 5 seconds between requests, at most two retries, stop on 403, 24-hour cache. LinkedIn, the Bundesagentur portal and similar sources are blocked.
+- `discover --seed N` draws another sample. The same seed, extract, settings and hand-researched companies always give the same one.
+- To cover another city in the same extract, change the campaign city and run `discover`. Before `audit_sample`, also set the source city and source region. A city outside the extract gives a warning and no results.
+- Everything found is stored as reported, not verified, and earns no points until a person confirms it.
+- Data from OpenStreetMap: © OpenStreetMap contributors, ODbL 1.0.
+
+## How it fits together
+
+| File | Responsibility |
+|---|---|
+| `crm/models.py` | Tables, validation and database constraints |
+| `crm/scoring.py` | The only scoring, eligibility and qualification rules. No database access |
+| `crm/services.py` | Turns records into verified facts and saves a run |
+| `crm/coverage.py` | Decides whether research covers the campaign's city and region |
+| `crm/importers.py`, `crm/exports.py` | Files in and out |
+| `crm/safety.py` | The simulation-only decision |
+| `crm/admin.py`, `crm/management/commands/` | Thin entry points |
+| `outreach/` | Draft template, provenance, approval |
+| `inbound/`, `config/form_settings.py` | Request form, test leads and tasks |
+| `discovery/osm.py`, `matching.py`, `services.py` | Extract, duplicates, sample, copy into the CRM |
+| `discovery/web.py`, `extract.py`, `audit.py` | Website access, text extraction, review sheet |
+
+```text
+Company 1─n Site 1─n Evidence        Campaign 1─n CampaignRun 1─n ScoreResult n─1 Site
+Company 1─n Contact                  (a run copies the settings, scores, reasons and evidence)
+```
+
+- A value on a site earns points only when verified evidence for that exact site agrees with it.
+- Unknown earns zero. Sources that disagree earn zero and send the site to review.
+- Ranking order: eligible, review, excluded. Inside a group: score, then sites without a documented canteen, then site ID.
+- Eligible means worth researching. Qualified also requires proven on-site attendance, a proven lunch gap, delivery not ruled out, a verified buyer for the campaign's persona and genuine interest. The score plays no part.
+- An export prefers the verified buyer for the persona the run was scored with. Any other contact is labelled `unmatched`.
+
+## Checks
+
+```sh
+uv lock --check
+uv run --offline python manage.py check
+uv run --offline python manage.py makemigrations --check --dry-run
+uv run --offline pytest -q
+uv run --offline pytest --cov=crm --cov=outreach --cov=inbound --cov=discovery --cov-report=term-missing
+uv run --offline ruff check .
+uv run --offline ruff format --check .
+```
+
+`uv run pytest -m e2e` and `uv run pytest -m live_ai` are reserved for later milestones. No such tests exist yet, so both currently end with exit code 5 (nothing collected).
+
+## Acceptance cases
+
+| Case | Test |
+|---|---|
+| A01, A02, A03 | `tests/unit/test_scoring.py::test_acceptance_size` |
+| A04 | `tests/unit/test_scoring.py::test_acceptance_a04_group_canteen_is_no_lunch_gap` and `tests/regression/test_review_findings.py::test_acceptance_a04_group_canteen_evidence_changes_nothing` |
+| A05 | `tests/unit/test_scoring.py::test_acceptance_a05_confirmed_dissatisfaction` |
+| A06 | `tests/unit/test_scoring.py::test_acceptance_a06_simulated_interest_never_qualifies` |
+| A07 | `tests/unit/test_scoring.py::test_acceptance_a07_approval_does_not_enable_live_mode` |
+| A10, A23 | `tests/integration/test_inbound_form.py::test_acceptance_a10_…` and `::test_acceptance_a23_…` |
+| A14 | `tests/integration/test_drafts.py::test_acceptance_a14_edit_clears_approval` |
+| E1 to E6 | `tests/unit/test_extract.py::test_extraction_cases` |
+| A12 | `tests/regression/test_adaptability.py::test_acceptance_a12_new_city_reuses_nothing` |
+| A13 | `tests/integration/test_imports.py::test_acceptance_a13_repeat_import_is_safe` |
+| A15 | `tests/unit/test_scoring.py::test_acceptance_a15_signal_grants_no_permission` |
+| A18, A19 | `tests/unit/test_scoring.py::test_acceptance_signal_types_count_once` |
+| A20 | `tests/unit/test_scoring.py::test_acceptance_a20_full_score_is_still_not_qualified` |
+
+The other seven cases (A08, A09, A11, A16, A17, A21, A22) belong to later milestones and are untested.
+
+## Personal data
+
+The database, secret key and exports live in `var/`, which is private to your user account and ignored by Git. To erase a person, delete the contact in the admin, remove them from the research CSV (otherwise the next import restores them) and delete old exports. Do not type names into evidence values: run history copies the values and links (not the excerpts) and cannot be edited. The website cache in `var/cache/` can hold names for up to 24 hours, or until the next audit. Delete that folder to clear it at once.

@@ -1,0 +1,56 @@
+[
+  {
+    "id": "E1",
+    "text": "In Nürnberg arbeiten 120 Personen. Weltweit beschäftigen wir 650 Personen.",
+    "expected": {
+      "site_staff": 120,
+      "canteen": "unknown",
+      "staff_conflict": false
+    }
+  },
+  {
+    "id": "E2",
+    "text": "Wir beschäftigen weltweit 900 Menschen. Eine Niederlassung liegt in Nürnberg.",
+    "expected": {
+      "site_staff": null,
+      "canteen": "unknown",
+      "staff_conflict": false
+    }
+  },
+  {
+    "id": "E3",
+    "text": "Unser Büro in Nürnberg sucht eine Office Managerin.",
+    "expected": {
+      "site_staff": null,
+      "canteen": "unknown",
+      "staff_conflict": false
+    }
+  },
+  {
+    "id": "E4",
+    "text": "Zwei undatierte Berichte nennen für denselben Standort in Nürnberg 80 bzw. 180 Beschäftigte.",
+    "expected": {
+      "site_staff": null,
+      "canteen": "unknown",
+      "staff_conflict": true
+    }
+  },
+  {
+    "id": "E5",
+    "text": "Am Standort Nürnberg gibt es eine eigene Kantine.",
+    "expected": {
+      "site_staff": null,
+      "canteen": "yes",
+      "staff_conflict": false
+    }
+  },
+  {
+    "id": "E6",
+    "text": "Unser Standort in Nürnberg mit 65 Beschäftigten hat einen Fahrradkeller.",
+    "expected": {
+      "site_staff": 65,
+      "canteen": "unknown",
+      "staff_conflict": false
+    }
+  }
+]

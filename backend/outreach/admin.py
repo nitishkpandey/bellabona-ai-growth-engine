@@ -1,0 +1,112 @@
+from django import forms
+from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.http import HttpResponseRedirect
+from django.utils.html import format_html_join
+
+from crm.admin import link
+
+from .models import Draft
+
+
+class DraftForm(forms.ModelForm):
+    """Remembers which version was on screen, so a colleague's edit is never overwritten."""
+
+    seen = forms.CharField(widget=forms.HiddenInput, required=False)
+
+    class Meta:
+        model = Draft
+        fields = Draft.CONTENT
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["seen"].initial = self.instance.updated_at.isoformat()
+
+    def clean(self):
+        current = Draft.objects.get(pk=self.instance.pk).updated_at.isoformat()
+        if self.cleaned_data.get("seen") != current:
+            raise ValidationError("This draft was changed in the meantime. Reload the page.")
+        return super().clean()
+
+
+@admin.register(Draft)
+class DraftAdmin(admin.ModelAdmin):
+    """Review one draft at a time. The buttons act on the text shown on the page."""
+
+    list_display = ("result", "persona", "channel", "step", "status", "preview", "reviewed_by")
+    list_filter = ("status", "persona", "channel")
+    list_select_related = ("result__run", "reviewed_by")
+    form = DraftForm
+    fields = (
+        "seen",
+        "preview",
+        "subject",
+        "body",
+        "status",
+        "reviewed_by",
+        "reviewed_at",
+        "persona",
+        "buyer",
+        "channel",
+        "step",
+        "result",
+        "run",
+        "template_version",
+        "sources",
+    )
+    readonly_fields = tuple(name for name in fields if name not in ("seen", "subject", "body"))
+
+    def has_add_permission(self, request):
+        return False  # Drafts come from the generator, so they always carry their sources.
+
+    @admin.display(description="Use")
+    def preview(self, obj):
+        if obj.is_internal_preview:
+            return "Internal preview only: this company is not a qualified lead"
+        return "Qualified lead. Sending is still not possible"
+
+    @admin.display(description="Verified buyer for this persona", boolean=True)
+    def buyer(self, obj):
+        return obj.has_verified_buyer
+
+    @admin.display(description="Frozen run")
+    def run(self, obj):
+        return obj.result.run
+
+    @admin.display(description="Sources")
+    def sources(self, obj):
+        return format_html_join(
+            "",
+            "<p>{}: {}<br>{}</p>",
+            (
+                (
+                    f["field"],
+                    f["value"],
+                    link(f["source_url"]) if "source_url" in f else f["source"],
+                )
+                for f in obj.provenance
+            ),
+        )
+
+    def render_change_form(self, request, context, *args, **kwargs):
+        context["can_review"] = request.user.has_perm("outreach.review_draft")
+        return super().render_change_form(request, context, *args, **kwargs)
+
+    def save_model(self, request, obj, form, change):
+        deciding = {"_approve", "_reject"} & set(request.POST)
+        if deciding and not request.user.has_perm("outreach.review_draft"):
+            raise PermissionDenied
+        shown = {name: getattr(obj, name).replace("\r\n", "\n") for name in Draft.CONTENT}
+        stored = Draft.objects.filter(pk=obj.pk).values(*Draft.CONTENT).get()
+        if deciding and shown == stored:
+            obj.review(request.user, approve="_approve" in request.POST)
+            return
+        obj.save()
+        if deciding:
+            messages.warning(request, "The text was changed, so it was saved and needs review.")
+
+    def response_change(self, request, obj):
+        if {"_approve", "_reject"} & set(request.POST):
+            messages.info(request, f"{obj}: {obj.get_status_display()}. Nothing was sent.")
+            return HttpResponseRedirect(request.get_full_path())
+        return super().response_change(request, obj)

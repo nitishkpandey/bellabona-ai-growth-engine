@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.coverage
+# Databases, the local secret key and exports may contain personal data.
+var/
+*.sqlite3*
+*.csv
+.env

@@ -1,0 +1,13 @@
+{
+  "version": "email-de-1",
+  "locale": "de-DE",
+  "channel": "email",
+  "step": 1,
+  "subject": "Mittagessen am Standort {city}",
+  "body": "Guten Tag,\n\nals Firmenadresse von {company} ist {address} in {city} veröffentlicht.\n\nBella&Bona liefert frisch zubereitetes Mittagessen in Unternehmen. Die Mitarbeitenden wählen ihr Gericht selbst aus.\n\n{question}\n\nViele Grüße",
+  "questions": {
+    "Office Manager": "Wie ist das Mittagessen an diesem Standort heute organisiert, und wie viel Aufwand entsteht dabei für Sie?",
+    "CFO": "Wie ist das Mittagessen an diesem Standort heute organisiert, und wie gut lassen sich die Kosten dafür planen?"
+  },
+  "product_source": "Case study brief, Product section"
+}

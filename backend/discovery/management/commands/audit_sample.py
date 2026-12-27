@@ -1,0 +1,49 @@
+import json
+import os
+from pathlib import Path
+
+from django.conf import settings
+from django.core.management import BaseCommand, CommandError
+
+from crm.coverage import coverage_warning
+from crm.management.commands._shared import find_campaign
+from crm.models import DataClass
+from crm.services import run_campaign
+from discovery.audit import audit_sample, review_csv, sampled, summary
+from discovery.services import promote_sample
+from discovery.web import Fetcher
+
+
+def _write_private(path: Path, text: str) -> None:
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8", newline="") as handle:
+        os.fchmod(descriptor, 0o600)
+        handle.write(text)
+
+
+class Command(BaseCommand):
+    help = "Read the sampled employers' websites, score them and write a private review sheet."
+
+    def add_arguments(self, parser):
+        parser.add_argument("--campaign", help="Campaign version. Optional if there is only one.")
+
+    def handle(self, *args, campaign, **options):
+        campaign = find_campaign(campaign)
+        run = campaign.discoveries.first()
+        if not run or not run.sample.get("ids") or run.city != campaign.city:
+            raise CommandError("No sample for this campaign's city. Use discover first.")
+        if len(sampled(run)) != len(run.sample["ids"]):
+            raise CommandError("The sampled places belong to a newer run. Use discover again.")
+        if warning := coverage_warning(campaign):
+            raise CommandError(f"{warning} Then set the campaign's source city and region.")
+        promote_sample(run)
+        limits = campaign.later_settings["source_limits"]
+        audit_sample(run, Fetcher(limits, settings.VAR_DIR / "cache"))
+        scored = run_campaign(campaign, DataClass.RESEARCH)
+        folder = settings.VAR_DIR / "pilot"
+        folder.mkdir(exist_ok=True, mode=0o700)
+        text = json.dumps(summary(run), ensure_ascii=False, indent=2)
+        _write_private(folder / "review.csv", review_csv(run, scored))
+        _write_private(folder / "summary.json", text + "\n")
+        self.stdout.write(text)
+        self.stdout.write(f"Review sheet: {folder / 'review.csv'}")

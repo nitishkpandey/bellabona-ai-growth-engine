@@ -1,0 +1,9 @@
+{% extends "inbound/base.html" %}
+{% block content %}
+<h1>Office Lunch Business Case Builder</h1>
+<form method="post" action="{% url 'inbound-form' %}">
+{% csrf_token %}
+{{ form.as_div }}
+<button type="submit">Anfrage speichern</button>
+</form>
+{% endblock %}

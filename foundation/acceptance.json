@@ -1,0 +1,320 @@
+[
+  {
+    "case": "exactly at site threshold",
+    "input": {
+      "site_staff": 50,
+      "minimum": 50
+    },
+    "expected": {
+      "size": "pass"
+    },
+    "id": "A01",
+    "stage": "backend-1"
+  },
+  {
+    "case": "unknown site size stays unknown",
+    "input": {
+      "site_staff": null,
+      "city_staff": 1200,
+      "world_staff": 8000
+    },
+    "expected": {
+      "size": "review"
+    },
+    "id": "A02",
+    "stage": "backend-1"
+  },
+  {
+    "case": "change minimum live",
+    "input": {
+      "site_staff": 120,
+      "minimum": 200
+    },
+    "expected": {
+      "size": "exclude"
+    },
+    "id": "A03",
+    "stage": "backend-1"
+  },
+  {
+    "case": "canteen mismatch",
+    "input": {
+      "canteen": "unknown",
+      "group_has_canteen": true
+    },
+    "expected": {
+      "lunch_gap_points": 0
+    },
+    "id": "A04",
+    "stage": "backend-1"
+  },
+  {
+    "case": "confirmed dissatisfaction",
+    "input": {
+      "canteen": "yes",
+      "verified_dissatisfaction": true
+    },
+    "expected": {
+      "lunch_gap_points": 25
+    },
+    "id": "A05",
+    "stage": "backend-1"
+  },
+  {
+    "case": "no real interest",
+    "input": {
+      "fit": true,
+      "named_buyer": true,
+      "simulated_booking": true,
+      "real_interest": false
+    },
+    "expected": {
+      "qualified": false,
+      "external_actions": 0
+    },
+    "id": "A06",
+    "stage": "backend-1"
+  },
+  {
+    "case": "approval remains safe",
+    "input": {
+      "approved": true,
+      "requested_mode": "live"
+    },
+    "expected": {
+      "external_actions": 0
+    },
+    "id": "A07",
+    "stage": "backend-1"
+  },
+  {
+    "case": "monthly subsidy",
+    "input": {
+      "headcount": 200,
+      "attendance_percent": 60,
+      "participation_percent": 50,
+      "days": 20,
+      "subsidy_cents": 300
+    },
+    "expected": {
+      "daily_meals": 60,
+      "monthly_subsidy_cents": 360000
+    },
+    "id": "A08",
+    "stage": "inbound"
+  },
+  {
+    "case": "invalid participation",
+    "input": {
+      "participation_percent": 101
+    },
+    "expected": {
+      "validation_error": true
+    },
+    "id": "A09",
+    "stage": "inbound"
+  },
+  {
+    "case": "duplicate form retry",
+    "input": {
+      "submission_ids": [
+        "sample-01",
+        "sample-01"
+      ]
+    },
+    "expected": {
+      "lead_count": 1,
+      "internal_task_count": 1,
+      "external_actions": 0
+    },
+    "id": "A10",
+    "stage": "inbound"
+  },
+  {
+    "case": "refusal",
+    "input": {
+      "transcript": "Nein danke, bitte nicht mehr kontaktieren."
+    },
+    "expected": {
+      "booking_count": 0,
+      "follow_up_count": 0
+    },
+    "id": "A11",
+    "stage": "outreach"
+  },
+  {
+    "case": "new city without source",
+    "input": {
+      "city": "Stuttgart",
+      "region": "Mittelfranken"
+    },
+    "expected": {
+      "coverage_warning": true,
+      "reused_nuremberg_results": 0
+    },
+    "id": "A12",
+    "stage": "backend-1"
+  },
+  {
+    "case": "repeat import of research CSV",
+    "input": {
+      "imports": 2,
+      "source": "sites.csv"
+    },
+    "expected": {
+      "site_count": 5,
+      "evidence_duplicates": 0,
+      "qualified_count": 0
+    },
+    "id": "A13",
+    "stage": "backend-1"
+  },
+  {
+    "case": "edit approved draft",
+    "input": {
+      "approved": true,
+      "edited": true
+    },
+    "expected": {
+      "approved": false,
+      "external_actions": 0
+    },
+    "id": "A14",
+    "stage": "outreach"
+  },
+  {
+    "case": "signal grants no permission",
+    "input": {
+      "office_opening": true
+    },
+    "expected": {
+      "outbound_allowed": false
+    },
+    "id": "A15",
+    "stage": "backend-1"
+  },
+  {
+    "case": "proposed slot only",
+    "input": {
+      "slot_repeated": true,
+      "confirmed": false
+    },
+    "expected": {
+      "booking_count": 0
+    },
+    "id": "A16",
+    "stage": "outreach"
+  },
+  {
+    "case": "confirmed simulation",
+    "input": {
+      "slot_repeated": true,
+      "confirmed": true,
+      "mode": "simulation"
+    },
+    "expected": {
+      "simulated_booking_count": 1,
+      "external_actions": 0
+    },
+    "id": "A17",
+    "stage": "outreach"
+  },
+  {
+    "case": "same signal twice",
+    "input": {
+      "types": [
+        "office_or_hr_vacancy",
+        "office_or_hr_vacancy"
+      ]
+    },
+    "expected": {
+      "signal_points": 10
+    },
+    "id": "A18",
+    "stage": "backend-1"
+  },
+  {
+    "case": "different signals",
+    "input": {
+      "types": [
+        "office_or_hr_vacancy",
+        "office_opening_or_move"
+      ]
+    },
+    "expected": {
+      "signal_points": 20
+    },
+    "id": "A19",
+    "stage": "backend-1"
+  },
+  {
+    "case": "qualified site ranking",
+    "input": {
+      "site_staff": 85,
+      "eligible_site": true,
+      "verified_no_canteen": true,
+      "onsite_confirmed": true,
+      "types": [
+        "office_or_hr_vacancy",
+        "office_opening_or_move"
+      ],
+      "verified_buyer": true,
+      "delivery_confirmed": true
+    },
+    "expected": {
+      "score": 100,
+      "qualified": false
+    },
+    "id": "A20",
+    "stage": "backend-1"
+  },
+  {
+    "case": "business case monthly totals",
+    "input": {
+      "meals": 1200,
+      "canteen_fixed_cents": 300000,
+      "canteen_per_meal_cents": 100,
+      "delivery_fixed_cents": 0,
+      "delivery_per_meal_cents": 300,
+      "allowance_fixed_cents": 0,
+      "allowance_per_meal_cents": 350
+    },
+    "expected": {
+      "canteen_cents": 420000,
+      "delivery_cents": 360000,
+      "allowance_cents": 420000,
+      "break_even_canteen_vs_delivery_meals": 1500
+    },
+    "id": "A21",
+    "stage": "inbound"
+  },
+  {
+    "case": "equal marginal costs",
+    "input": {
+      "canteen_per_meal_cents": 300,
+      "delivery_per_meal_cents": 300
+    },
+    "expected": {
+      "unique_break_even": false
+    },
+    "id": "A22",
+    "stage": "inbound"
+  },
+  {
+    "case": "creative attribution",
+    "input": {
+      "creative_id": "SIM-07",
+      "submission_ids": [
+        "sim-7",
+        "sim-7"
+      ]
+    },
+    "expected": {
+      "saved_creative_id": "SIM-07",
+      "lead_count": 1,
+      "internal_task_count": 1
+    },
+    "id": "A23",
+    "stage": "inbound"
+  }
+]
