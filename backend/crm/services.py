@@ -1,5 +1,6 @@
 """Turn stored records into verified facts, and score them into a frozen run."""
 
+import datetime as dt
 import hashlib
 import json
 import logging
@@ -7,11 +8,15 @@ from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils import timezone
+
+from discovery.extract import why_not_current
 
 from .coverage import coverage_warning, same_place
 from .models import Campaign, CampaignRun, Contact, DataClass, Evidence, ScoreResult, Site
 from .safety import SIMULATION
 from .scoring import SiteFacts, rank_key, score_site
+from .signals import signal_age_limits, why_not_fresh
 
 logger = logging.getLogger(__name__)
 VERIFIED = Evidence.Confidence.VERIFIED
@@ -31,7 +36,33 @@ def _as_text(value):
     return str(value)
 
 
-def build_facts(site: Site, settings: dict) -> SiteFacts:
+def _signal_types(evidence: list[Evidence], settings: dict, today: dt.date) -> tuple[list, list]:
+    """The verified local signals that are current, and why the others are not."""
+    current, stale = [], []
+    try:
+        limits = signal_age_limits(settings)
+    except ValidationError:
+        limits = {}  # Without a usable limit no signal earns points. Drafting refuses to start.
+    rows = [
+        (e, why_not_current(e.value, e.excerpt, today))
+        for e in evidence
+        if e.field == Evidence.Field.SIGNAL
+        and e.confidence == VERIFIED
+        and e.scope in (Evidence.Scope.SITE, Evidence.Scope.CITY)
+    ]
+    cancelled = {e.value for e, reason in rows if reason == "cancelled"}
+    for e, reason in rows:
+        if not reason and e.value in cancelled:
+            reason = "cancelled"
+        reason = reason or why_not_fresh(e.value, e.event_date, e.checked_on, today, limits)
+        if reason:
+            stale.append(f"{e.value} ({reason})")
+        else:
+            current.append(e.value)
+    return current, stale
+
+
+def build_facts(site: Site, settings: dict, today: dt.date | None = None) -> SiteFacts:
     evidence = list(site.evidence.all())
     conflicts, notes = [], {}
 
@@ -81,6 +112,10 @@ def build_facts(site: Site, settings: dict) -> SiteFacts:
     if len(site_values("genuine_interest")) > 1:
         conflicts.append("genuine_interest")
 
+    current_signals, stale = _signal_types(evidence, settings, today or timezone.localdate())
+    if stale:
+        notes["signals"] = f"Verified signals on file are not current: {', '.join(sorted(stale))}"
+
     contacts = list(site.company.contacts.all())
     confirmed = [c for c in contacts if c.lunch_authority == Contact.Authority.CONFIRMED]
     verified_buyer = any(is_verified_buyer(c, settings["persona"]) for c in contacts)
@@ -97,13 +132,7 @@ def build_facts(site: Site, settings: dict) -> SiteFacts:
         canteen=canteen,
         lunch_dissatisfied=dissatisfied,
         attendance_confirmed=attendance,
-        signal_types=tuple(
-            e.value
-            for e in evidence
-            if e.field == Evidence.Field.SIGNAL
-            and e.confidence == VERIFIED
-            and e.scope in (Evidence.Scope.SITE, Evidence.Scope.CITY)
-        ),
+        signal_types=tuple(current_signals),
         verified_buyer=verified_buyer,
         delivery_confirmed=delivery,
         genuine_interest=verified_yes("genuine_interest"),

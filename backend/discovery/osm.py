@@ -101,27 +101,32 @@ def fetch_extract(page_url: str, folder: Path) -> Path:
     server = ReplicationServer("https://download.geofabrik.de")
     server.set_request_parameter("timeout", 60)
     server.set_request_parameter("stream", True)
-    partial = target.with_suffix(".part")
+    partial = folder / f"{region}.part.osm.pbf"  # PyOsmium tells the format from the ending.
     latest = page_url.removesuffix(".html") + "-latest.osm.pbf"
-    with server.open_url(server.make_request(latest)) as reply:
-        reply.raise_for_status()
-        url, modified = reply.url, reply.headers.get("Last-Modified", "")
-        with partial.open("wb") as handle:
-            shutil.copyfileobj(reply.raw, handle)
-    with server.open_url(server.make_request(url + ".md5")) as reply:
-        reply.raise_for_status()
-        expected = reply.text.split()[0]
-    with partial.open("rb") as handle:
-        actual = hashlib.file_digest(handle, "md5").hexdigest()
-    if actual != expected:
-        partial.unlink()
-        raise SourceProblem("The downloaded extract is damaged (checksum differs).")
-    write_source(partial, target, region, url, modified, "downloaded by this command")
+    try:
+        with server.open_url(server.make_request(latest)) as reply:
+            reply.raise_for_status()
+            url, modified = reply.url, reply.headers.get("Last-Modified", "")
+            with partial.open("wb") as handle:
+                shutil.copyfileobj(reply.raw, handle)
+        with server.open_url(server.make_request(url + ".md5")) as reply:
+            reply.raise_for_status()
+            expected = reply.text.split()[0]
+        with partial.open("rb") as handle:
+            actual = hashlib.file_digest(handle, "md5").hexdigest()
+        if actual != expected:
+            raise SourceProblem("The downloaded extract is damaged (checksum differs).")
+        write_source(partial, target, region, url, modified, "downloaded by this command")
+    finally:
+        partial.unlink(missing_ok=True)  # Already renamed if everything worked.
     return target
 
 
 def _data_date(path: Path) -> str:
-    header = osmium.io.Reader(str(path), osmium.osm.osm_entity_bits.NOTHING).header()
+    try:
+        header = osmium.io.Reader(str(path), osmium.osm.osm_entity_bits.NOTHING).header()
+    except RuntimeError as error:
+        raise SourceProblem(f"The extract cannot be read: {error}") from error
     return header.get("osmosis_replication_timestamp")
 
 

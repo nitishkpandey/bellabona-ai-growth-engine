@@ -13,6 +13,7 @@ from django.utils import timezone
 from crm.exports import rows_to_csv, yes_no
 from crm.models import CampaignRun, ScoreResult
 from crm.scoring import EXCLUDE, REVIEW
+from crm.signals import signal_age_limits
 from discovery.matching import same_company
 
 from .models import Draft
@@ -24,7 +25,7 @@ from .services import (
     load_copy,
     save_draft,
 )
-from .signals import current_signals, signal_age_limits
+from .signals import current_signals
 
 COPY = Path(__file__).parent / "copy" / "sequence_de.json"
 

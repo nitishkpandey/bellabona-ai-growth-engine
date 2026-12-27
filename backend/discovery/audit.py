@@ -13,6 +13,7 @@ from django.db import transaction
 from crm.exports import safe_cell
 from crm.models import CampaignRun, Company, Contact, DataClass, Evidence, Site
 from crm.services import build_facts
+from crm.signals import signal_age_limits
 
 from . import extract
 from .matching import contains_address, mentions, similar_name
@@ -87,7 +88,7 @@ def _visit(website: str, fetcher, city: str = "", extra_pages: int = 0) -> Visit
     return visit
 
 
-def _save_findings(site: Site, visit: Visit, earlier: dict) -> dict:
+def _save_findings(site: Site, visit: Visit, earlier: dict, limits: dict[str, int]) -> dict:
     """Store evidence. Return what this visit found and what a person should check."""
     state, review = dict.fromkeys(FIELDS, "unknown"), []
     found: dict[tuple, dict] = {}
@@ -143,12 +144,13 @@ def _save_findings(site: Site, visit: Visit, earlier: dict) -> dict:
                 add("public_executive", role, "group", page, NAME_WITHHELD)
                 _save_contact(site, name, role, page.url, read_on)
                 state["decision_maker"] = "found"
-        for signal in extract.signals(text, site.city, kind, read_on):
+        for signal in extract.judged_signals(text, site.city, kind, read_on, limits):
+            if signal.reason:
+                not_current[f"{signal.reason}: {signal.excerpt[:300]} ({page.url})"] = None
+                continue
             add("signal", signal.type, signal.scope, page, signal.excerpt, signal.event_date)
             if signal.scope == "city":
                 kinds.add(signal.type)
-        for note in extract.past_or_planned(text, site.city, kind, read_on):
-            not_current[f"{note.reason}: {note.excerpt[:300]} ({page.url})"] = None
 
     _store(site, visit, found)
     # A site figure and a city-wide figure may differ. Two different site figures may not.
@@ -213,13 +215,13 @@ def _store(site: Site, visit: Visit, found: dict[tuple, dict]) -> None:
 
 
 @transaction.atomic
-def _record(item: Candidate, visit: Visit) -> None:
+def _record(item: Candidate, visit: Visit, limits: dict[str, int]) -> None:
     site = Site.objects.select_related("company").get(
         data_class=DataClass.RESEARCH, site_id=item.candidate_id
     )
     try:
         with transaction.atomic():
-            found = _save_findings(site, visit, item.audit)
+            found = _save_findings(site, visit, item.audit, limits)
     except ValidationError as error:
         visit = Visit(f"Findings could not be saved: {'; '.join(error.messages)[:200]}")
         found = {
@@ -252,8 +254,9 @@ def audit_sample(run: DiscoveryRun, fetcher, *, extra_pages: int = 0) -> None:
     workers = run.campaign.later_settings["source_limits"]["domains"]
     with ThreadPoolExecutor(max_workers=workers) as pool:
         visits = list(pool.map(lambda i: _visit(i.website, fetcher, i.city, extra_pages), items))
+    limits = signal_age_limits(run.campaign.as_settings())
     for item, visit in zip(items, visits, strict=True):
-        _record(item, visit)
+        _record(item, visit, limits)
 
 
 # --- results -------------------------------------------------------------------------------

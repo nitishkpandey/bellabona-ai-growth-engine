@@ -4,14 +4,17 @@ Every function returns the exact words it relied on. Nothing here is verified: a
 confirm a finding in the CRM before it can earn points.
 """
 
+import calendar
 import datetime as dt
 import json
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
+
+from crm.signals import MOVE, VACANCY, signal_age_limits, why_not_fresh
 
 from .web import base_domain
 
@@ -122,6 +125,18 @@ def deep_links(html: str, url: str, city: str, parent: str) -> list[tuple[int, s
             if score > known[0]:
                 ranked[target] = (score, "career" if job else kind or parent, target)
     return sorted(ranked.values(), key=lambda row: -row[0])
+
+
+def published_on(html: str) -> dt.date | None:
+    """The day an article says it was published, for machines. Several days are a list of news."""
+    tags = re.findall(r"<meta\b[^>]*\barticle:published_time\b[^>]*>", html, re.I)
+    dates = [re.search(r"\bcontent=[\"'](\d{4}-\d\d-\d\d)", tag, re.I) for tag in tags]
+    found = {match[1] for match in dates if match}
+    found = found or set(re.findall(r'"datePublished"\s*:\s*"(\d{4}-\d\d-\d\d)', html))
+    try:
+        return dt.date.fromisoformat(found.pop()) if len(found) == 1 else None
+    except ValueError:
+        return None
 
 
 _AUTOMATION = r"automatisiert\w* (auslesen|abruf|zugriff|abfrage|erfass)|scrap|crawl|robots?\b"
@@ -434,6 +449,12 @@ def staff_contact(text: str) -> tuple[str, str] | None:
     return None
 
 
+def is_person(name: str) -> bool:
+    """Whether a contact is a person with first and last name, not a team or a department."""
+    other = _has(_NOT_A_PERSON, name) or _has(r"\bteam\b|abteilung|unbekannt|unknown", name)
+    return len(re.findall(r"[^\W\d_]{2,}", name)) >= 2 and not other
+
+
 def bare_role(role: str) -> str:
     """Only the title, without a name, a number or an address printed behind it."""
     match = re.search(_ROLES, role)
@@ -449,7 +470,8 @@ class Signal:
     scope: str
     excerpt: str
     event_date: dt.date | None = None
-    reason: str = ""  # Why it is not current: expired, planned or cancelled.
+    reason: str = ""  # Why it is not current: expired, planned, cancelled, old or undated.
+    reported_on: dt.date | None = None  # The article's date. The move was that day or before it.
 
 
 _JOB = r"office[- ]?manage|büroleit|büroassisten|teamassisten|empfangs|personalreferent"
@@ -467,9 +489,12 @@ _VACANCY = r"\((?:(?:[mwfdx](?:\s*[/|,*]\s*)?){2,4}|all genders)\)"
 _AGENCY = r"für (?:unsere[nr]?|eine[nr]?) (?:\w+ )?(?:kunden|mandanten|auftraggeber)|im auftrag"
 _AGENCY += r"|arbeitnehmerüberlassung|personalvermittlung"
 _PLACE = r"(?:büro|standort|niederlassung|firmensitz|(?:unternehmens)?zentrale|firmengebäude"
-_PLACE += r"|büroräume|bürogebäude)(?:s|n|en)?\b"
+_PLACE += r"|büroräume|räumlichkeit|bürogebäude)(?:s|n|en)?\b"
 _MOVE = rf"neue[nrsm]?\s(?:\w+\s)?{_PLACE}|\b{_PLACE}\s(?:\w+\s){{0,4}}eröffn"
 _MOVE += r"|\bumzug\b|umgezogen"
+_SEAT = r"(?:firmen|unternehmens)?(?:standort|sitz)"
+_MOVE += rf"|\b(?:wechsel|verlagerung|verlegung) (?:\w+ ){{0,2}}{_SEAT}e?s\b"
+_MOVE += rf"|\b{_SEAT}\s(?:\w+\s){{0,8}}verlegt\b"
 _DATE = rf"\d{{1,2}}\.\s?(?:\d{{1,2}}\.|{_MONTH})\s?\d{{4}}"
 _DATE_LINE = re.compile(rf"(?:{_DATE}|(?:19|20)\d\d(?:\s?[-–—]\s?(?:19|20)\d\d)?)", re.I)
 
@@ -498,8 +523,12 @@ _CLOSED = r"(?:bewerbungsfrist|ausschreibung|stelle) (?:ist )?(?:bereits )?(?:ab
 _CANCELLED = r"abgesagt|gestoppt|verworfen|storniert|cancell?ed"
 _DENIED = r"\bnicht\b(?! nur)|\bkeine?n? (?:umzug|neue)"
 _DONE = r"\b(?:wurden?|haben|hat|ist|sind)\b(?:(?!\b(?:wird|werden|soll|sollen|will)\b).)*"
-_DONE += r"\b(?:eröffnet|bezogen|umgezogen|eingezogen)\b(?!,? (?:wird|werden|soll|sollen)\b)"
+_DONE += (
+    r"\b(?:eröffnet|bezogen|umgezogen|eingezogen|verlegt)\b(?!,? (?:wird|werden|soll|sollen)\b)"
+)
 _DONE += r"|\beröffneten?\b|\b(?:be)?zogen wir\b|\bwir (?:be)?zogen\b"
+_DONE += r"|\bmit der (?:\w+ )?(?:eröffnung|einweihung|inbetriebnahme)\b"
+_DONE += r"(?:(?!\b(?:wird|werden|soll|sollen|will)\b).)*\b(?:hat|haben|ist|sind)\b"
 _PLAN = r"\b(?:wird|werden|soll|sollen|will|wollen|plan\w*|geplant\w*|voraussichtlich|künftig"
 _PLAN += r"|demnächst|bald|zukünftig|vorgesehen|verschoben|postponed)\b"
 
@@ -598,22 +627,131 @@ def _vacancy_scope(title: str, near: str, workplace: str, city: str) -> str:
 
 def why_not_current(signal_type: str, excerpt: str, today: dt.date) -> str:
     """What the saved words of a signal say against it: expired, planned or cancelled."""
-    if signal_type == "office_or_hr_vacancy":
+    if signal_type == VACANCY:
         return "expired" if _has(_FILLED, excerpt) or _expired(excerpt, today) else ""
     return _not_done(excerpt, today)
 
 
 def signals(text: str, city: str, kind: str, today: dt.date) -> list[Signal]:
-    """Current office or HR vacancies on career pages, and office openings or moves anywhere."""
-    return [s for s in _signals(text, city, kind, today) if not s.reason]
+    """Office or HR vacancies on career pages, and office openings or moves anywhere.
+
+    Nothing in the words speaks against them. `judged_signals` also asks for a date.
+    """
+    return [s for s in _signals(text, city, kind, today, signal_age_limits({})) if not s.reason]
 
 
 def past_or_planned(text: str, city: str, kind: str, today: dt.date) -> list[Signal]:
-    """Expired vacancies and planned or cancelled moves. For review, never a buying signal."""
-    return [s for s in _signals(text, city, kind, today) if s.reason]
+    """Expired vacancies and old, planned or cancelled moves. For review, never a signal."""
+    return [s for s in _signals(text, city, kind, today, signal_age_limits({})) if s.reason]
 
 
-def _signals(text: str, city: str, kind: str, today: dt.date) -> list[Signal]:
+_LONG_AGO = (
+    r"\bvor (?:\w+ ){1,3}(?:jahr|monat)|\bdamals|\bseinerzeit|\bseit\b|\bbereits (?:im|in)\b"
+)
+_LONG_AGO += r"|\b(?:letzt|vergangen|vorig)\w+ jahr|\b(?:anfang|beginn) (?:des|dieses) jahres"
+_LONG_AGO += r"|\bfrüh(?:jahr|ling)|\bquartal"
+_DAY = rf"\b(\d{{1,2}})\.\s?(?:(\d{{1,2}})\.|({_MONTH})\b)(?:\s?(\d{{4}}))?"
+
+
+def _last(month: int, published: dt.date) -> dt.date:
+    """The last day of a month named without a year, as an article of that day means it."""
+    year = published.year - (month > published.month)
+    return min(published, dt.date(year, month, calendar.monthrange(year, month)[1]))
+
+
+def _dated_by_article(signal: Signal, published: dt.date) -> tuple[Signal, dt.date | None]:
+    """A completed move without a full date, and the last day on which it can have happened."""
+    words = signal.excerpt
+    years = {int(year) for year in re.findall(r"\b((?:19|20)\d\d)\b", words)}
+    if not _has(_DONE, words) or _has(_LONG_AGO, words) or years - {published.year}:
+        return signal, None
+    event, latest = None, published
+    if match := re.search(_DAY, words, re.I):
+        month = int(match[2]) if match[2] else _MONTHS.split().index(match[3].lower()) + 1
+        year = int(match[4] or published.year)
+        try:
+            event = dt.date(year, month, int(match[1]))
+            if event > published and not match[4]:
+                event = event.replace(year=year - 1)
+        except ValueError:
+            return signal, None  # No such day, so nobody knows which one was meant.
+        latest = event
+    elif months := re.findall(rf"\b({_MONTH})\b", words, re.I):
+        latest = max(_last(_MONTHS.split().index(m.lower()) + 1, published) for m in months)
+    return replace(signal, event_date=event, reported_on=published), latest
+
+
+def judged_signals(
+    text: str,
+    city: str,
+    kind: str,
+    read_on: dt.date,
+    limits: dict[str, int],
+    published: dt.date | None = None,
+) -> list[Signal]:
+    """Every signal found, with the reason if it does not count under the campaign's limits.
+
+    `published` is the date of a news article. It dates a completed move that has no day of its
+    own, and stays apart from the day of the move. A plan never becomes current through it.
+    """
+    judged = []
+    for s in _signals(text, city, kind, read_on, limits):
+        day = s.event_date
+        if s.type == MOVE and not s.reason and not s.event_date and published:
+            s, day = _dated_by_article(s, published) if published <= read_on else (s, None)
+        judged.append(
+            s
+            if s.reason
+            else replace(s, reason=why_not_fresh(s.type, day, read_on, read_on, limits))
+        )
+    return judged
+
+
+_STAFFING = r"arbeitnehmerüberlassung|personalvermittlung|zeitarbeit|personaldienstleist"
+_OWN_BUSINESS = (
+    r"spezialisiert auf|(?:ihr|als) (?:\w+ )?(?:partner|spezialist|dienstleister)\w* (?:für|in)"
+)
+_OWN_BUSINESS += (
+    r"|(?:wir|unternehmen) (?:sind|ist) (?:\w+ ){0,3}(?:zeitarbeit|personaldienstleist)"
+)
+
+
+def is_staffing_firm(text: str) -> bool:
+    """Whether the firm says that placing staff with others is its own business."""
+    return any(
+        _has(_STAFFING, s) and _has(_OWN_BUSINESS, s) and not _has(r"\bnicht\b|\bkeine", s)
+        for s in _sentences(text)
+    )
+
+
+_POSTED = r"(?:veröffentlicht|ausgeschrieben|online|eingestellt|posted|published)"
+_POSTED += r"(?: (?:am|seit|on|since))?\W{0,3}"
+
+
+def _published(advert: str) -> dt.date | None:
+    """The labelled day an advert was published. A start date is not one."""
+    match = re.search(rf"\b{_POSTED}({_DATE})", advert, re.I)
+    return _event_date(match[1]) if match else None
+
+
+def _latest_day(sentence: str, heading: str) -> dt.date | None:
+    """The last day on which the reported event can have happened, as far as dates are given."""
+    for words in (sentence, heading):
+        if exact := _event_date(words):
+            return exact
+        days = []
+        for month, year in re.findall(rf"\b({_MONTH}) (20\d\d)\b", words, re.I):
+            number = _MONTHS.split().index(month.lower()) + 1
+            days.append(dt.date(int(year), number, calendar.monthrange(int(year), number)[1]))
+        days = days or [dt.date(int(y), 12, 31) for y in re.findall(r"\b(20\d\d)\b", words)]
+        if days:
+            return max(days)
+    return None
+
+
+def _signals(
+    text: str, city: str, kind: str, today: dt.date, limits: dict[str, int]
+) -> list[Signal]:
     results = {}
     lines = text.splitlines()
     if kind == "career":
@@ -650,7 +788,7 @@ def _signals(text: str, city: str, kind: str, today: dt.date) -> list[Signal]:
                 place = ""  # Probably the workplace at a client.
             scope = _vacancy_scope(line, near, place, city)
             reason = "expired" if _expired(whole, today) else ""
-            found = Signal("office_or_hr_vacancy", scope, redact(line), None, reason)
+            found = Signal(VACANCY, scope, redact(line), _published(whole), reason)
             results.setdefault((line, end), found)
     heading = ""
     for sentence in _sentences(text):
@@ -664,12 +802,9 @@ def _signals(text: str, city: str, kind: str, today: dt.date) -> list[Signal]:
         if years and max(years) < today.year - 1:
             continue  # Company history, not a current reason to talk.
         scope = "unspecified" if _has(_other_cities(city), sentence) else "city"
-        found = Signal(
-            "office_opening_or_move",
-            scope,
-            redact(sentence),
-            _event_date(sentence),
-            _not_done(sentence, today),
-        )
+        reason, latest = _not_done(sentence, today), _latest_day(sentence, heading)
+        if not reason and latest and (today - latest).days > limits[MOVE]:
+            reason = "old"
+        found = Signal(MOVE, scope, redact(sentence), _event_date(sentence), reason)
         results.setdefault(sentence, found)
     return list(dict.fromkeys(results.values()))

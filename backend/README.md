@@ -179,6 +179,8 @@ unset BACKEND_DB
 - Repeated rows count once. A repeated row with another website, industry or postal code is refused.
 - Staff in the whole city and at the site are counted apart. Only a site figure can complete a site.
 - To read chosen pages instead, such as a press release or a benefits page: `manage.py check_sources pages.csv --folder my-pages`, with the same `BACKEND_DB`. The CSV needs `employer_id`, `url` and `source_type`, and optionally `found_by`. Findings go to private files, not to the CRM.
+- `check_sources` counts a move only with an exact day inside the campaign limit. A job advert without a date counts only while its page was read within the limit. Older, planned or undated events stay in the file as `not_current` with the reason.
+- To order researched employers: `manage.py rank_research facts.csv --folder my-ranking --as-of 2026-12-27`. The CSV needs `site_id, field, value, scope, source_url, excerpt, event_date, checked_on, method`, and may add `person` (without it a contact does not count) and `reported_on` (an announcement whose moving day is unknown). Points and roles are in `discovery/research_ranking.json`; use `--criteria` for another file. This is a research order, not a lead score, and nothing is written to the CRM. An unknown canteen stays unknown.
 - For a PDF, put its text next to the list and name it in `text_file`, with `checked_on`. Form feeds separate the pages.
 - City names on English pages are in `discovery/city_names.json`.
 

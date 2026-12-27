@@ -11,6 +11,8 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from crm.signals import VACANCY, signal_age_limits
+
 from . import extract
 from .matching import mentions
 from .models import Candidate
@@ -26,6 +28,8 @@ KINDS = {  # Kind of source, and the page kind that the extractor expects.
     "report": "about",
     "third_party": "about",  # Written by somebody else, often about many employers.
 }
+ARTICLES = ("press", "third_party")  # Only news has a date that says when something happened.
+OWN_PAGES = set(KINDS) - {"third_party"}
 FORBIDDEN = "Terms forbid automated use, nothing was kept"
 
 
@@ -63,8 +67,8 @@ def _checked(rows: list[dict], folder: Path) -> dict[str, Candidate]:
     return known
 
 
-def _texts(row: dict, fetcher, folder: Path) -> tuple[list[str], dt.date]:
-    """The pages of a local text copy, separated by form feeds, or one web page."""
+def _texts(row: dict, fetcher, folder: Path) -> tuple[list[str], dt.date, dt.date | None]:
+    """The pages of a local text copy or one web page, the day of reading and an article's date."""
     if name := row.get("text_file"):
         try:
             text = (folder / name).read_text(encoding="utf-8")
@@ -76,26 +80,35 @@ def _texts(row: dict, fetcher, folder: Path) -> tuple[list[str], dt.date]:
         )
         if extract.forbids_automation(joined):
             raise Skipped(FORBIDDEN)
-        return joined.split("\f"), dt.date.fromisoformat(row["checked_on"])
+        return joined.split("\f"), dt.date.fromisoformat(row["checked_on"]), None
     page = fetcher.get(row["url"])
     text = extract.page_text(page.text)
     if extract.forbids_automation(text):
         fetcher.forget([page.url])
         raise Skipped(FORBIDDEN)
-    return [text], dt.date.fromtimestamp(page.retrieved_at)
+    published = extract.published_on(page.text) if row["source_type"] in ARTICLES else None
+    return [text], dt.date.fromtimestamp(page.retrieved_at), published
 
 
-def _facts(text: str, city: str, kind: str, read_on: dt.date):
-    """Yield field, value, scope, precision, event date and quote."""
+def _facts(text: str, city: str, kind: str, read_on: dt.date, limits: dict, published, staffing):
+    """Yield field, value, scope, precision, dates of the event and of the article, and quote."""
     for c in extract.staff_claims(text, city, read_on):
-        yield "staff", str(c.value), c.scope, extract.precision(c.quote, c.value), None, c.quote
+        yield (
+            "staff",
+            str(c.value),
+            c.scope,
+            extract.precision(c.quote, c.value),
+            None,
+            None,
+            c.quote,
+        )
     for r in extract.staff_ranges(text, city, read_on):
-        yield "staff_range", str(r), r.scope, "range", None, r.quote
+        yield "staff_range", str(r), r.scope, "range", None, None, r.quote
     answer, quotes = extract.canteen(text, city)
     if answer != "unknown":
-        yield "canteen", answer, "city", "", None, " / ".join(quotes)
+        yield "canteen", answer, "city", "", None, None, " / ".join(quotes)
     for note in extract.meal_notes(text, city):
-        yield "meal_note", note.value, note.scope, "", None, note.excerpt
+        yield "meal_note", note.value, note.scope, "", None, None, note.excerpt
     if contact := extract.staff_contact(text):
         yield (
             "contact_role",
@@ -103,17 +116,21 @@ def _facts(text: str, city: str, kind: str, read_on: dt.date):
             "unspecified",
             "",
             None,
+            None,
             "Name left out",
         )
-    for s in extract.signals(text, city, kind, read_on):
-        yield "signal", s.type, s.scope, "", s.event_date, s.excerpt
-    for s in extract.past_or_planned(text, city, kind, read_on):
-        yield "not_current", f"{s.type}: {s.reason}", s.scope, "", s.event_date, s.excerpt
+    for s in extract.judged_signals(text, city, kind, read_on, limits, published):
+        # A staffing firm's adverts may be for its clients, so they say nothing about its own site.
+        reason = s.reason or ("staffing firm" if staffing and s.type == VACANCY else "")
+        name, value = ("not_current", f"{s.type}: {reason}") if reason else ("signal", s.type)
+        yield name, value, s.scope, "", s.event_date, s.reported_on, s.excerpt
 
 
-def check_sources(rows: list[dict], fetcher, folder: Path) -> tuple[list[dict], list[dict]]:
+def check_sources(
+    rows: list[dict], fetcher, folder: Path, settings: dict | None = None
+) -> tuple[list[dict], list[dict]]:
     """Return one line per page and one per finding."""
-    known = _checked(rows, folder)
+    known, limits = _checked(rows, folder), signal_age_limits(settings or {})
 
     def read(row):
         try:
@@ -125,6 +142,12 @@ def check_sources(rows: list[dict], fetcher, folder: Path) -> tuple[list[dict], 
         results = list(pool.map(read, rows))
     banned = {
         base_domain(r["url"]) for r, got in zip(rows, results, strict=True) if got == FORBIDDEN
+    }
+    staffing = {
+        r["employer_id"]
+        for r, got in zip(rows, results, strict=True)
+        if not isinstance(got, str) and r["source_type"] in OWN_PAGES
+        if any(extract.is_staffing_firm(text) for text in got[0])
     }
     pages, findings = [], []
     for row, result in zip(rows, results, strict=True):
@@ -140,15 +163,21 @@ def check_sources(rows: list[dict], fetcher, folder: Path) -> tuple[list[dict], 
         if base_domain(row["url"]) in banned:
             fetcher.forget([row["url"]])
             result = FORBIDDEN
-        failed = isinstance(result, str)
-        pages.append({**base, "outcome": result if failed else "read", "findings": 0})
-        if failed:
+        if isinstance(result, str):
+            pages.append({**base, "outcome": result, "findings": 0})
             continue
-        texts, read_on = result
+        pages.append({**base, "outcome": "read", "findings": 0})
+        texts, read_on, published = result
         seen = set()
         for number, text in enumerate(texts, start=1):
-            for name, value, scope, exact, event, quote in _facts(
-                text, employer.city, KINDS[row["source_type"]], read_on
+            for name, value, scope, exact, event, reported, quote in _facts(
+                text,
+                employer.city,
+                KINDS[row["source_type"]],
+                read_on,
+                limits,
+                published,
+                row["employer_id"] in staffing,
             ):
                 if row["source_type"] == "third_party":
                     if not any(mentions(quote, n) for n in re.split(r"[/()]", employer.name) if n):
@@ -165,6 +194,7 @@ def check_sources(rows: list[dict], fetcher, folder: Path) -> tuple[list[dict], 
                         "scope": scope,
                         "precision": exact,
                         "event_date": str(event or ""),
+                        "reported_on": str(reported or ""),
                         "page": number if row.get("text_file") else "",
                         "quote": extract.redact(quote)[:400],
                         "checked_on": str(read_on),

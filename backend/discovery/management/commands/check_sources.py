@@ -42,7 +42,8 @@ class Command(BaseCommand):
         source = Path(sources)
         fetcher = Fetcher(campaign.later_settings["source_limits"], folder / "cache")
         try:
-            results = check_sources(read_sources(source), fetcher, source.parent)
+            rows = read_sources(source)
+            results = check_sources(rows, fetcher, source.parent, campaign.as_settings())
         except SourceListProblem as error:
             raise CommandError(str(error)) from error
         for target, rows in zip(targets, results, strict=True):

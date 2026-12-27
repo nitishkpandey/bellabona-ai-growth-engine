@@ -1,6 +1,7 @@
 import pytest
 from django.core.exceptions import ValidationError
 from django.db import DatabaseError, IntegrityError, transaction
+from django.utils import timezone
 
 from crm.models import Campaign, CampaignRun, Company, Contact, Evidence, ScoreResult, Site
 from crm.services import run_campaign
@@ -45,7 +46,8 @@ def test_verified_facts_score_through_the_database(campaign, make_site, prove):
     prove(site, "delivery", "yes")
     prove(site, "signal", "office_or_hr_vacancy")
     prove(site, "signal", "office_or_hr_vacancy", source_url="https://example.com/b")
-    prove(site, "signal", "office_opening_or_move")
+    today = timezone.localdate()  # Read on the day of the move, whenever the test runs.
+    prove(site, "signal", "office_opening_or_move", event_date=today, checked_on=today)
     Contact.objects.create(
         company=site.company,
         name="Test Person",
