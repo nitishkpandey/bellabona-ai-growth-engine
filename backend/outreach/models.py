@@ -1,5 +1,6 @@
 """Message drafts for human review. Nothing here can send, and approval does not change that."""
 
+import uuid
 from typing import TYPE_CHECKING
 
 from django.conf import settings
@@ -7,7 +8,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 
-from crm.models import ScoreResult, ValidatedModel
+from crm.models import DataClass, ScoreResult, Site, ValidatedModel
 from crm.services import is_verified_buyer
 
 
@@ -99,3 +100,85 @@ class Draft(ValidatedModel):
         self.status = self.Status.APPROVED if approve else self.Status.REJECTED
         self.reviewed_by, self.reviewed_at = user, timezone.now()
         self.save()
+
+
+class VoiceCall(ValidatedModel):
+    """One simulated call with an invented prospect. It never changes a score or a lead."""
+
+    class Outcome(models.TextChoices):
+        OPEN = "open", "In progress"
+        BOOKED = "booked", "Simulated booking"
+        REFUSED = "refused", "Refused. Do not contact"
+        NO_CONSENT = "no_consent", "No consent to record"
+        CONSENT_WITHDRAWN = "consent_withdrawn", "Consent withdrawn, recording deleted"
+        WRONG_CONTACT = "wrong_contact", "Wrong contact"
+        NO_SLOT = "no_slot", "No suitable time"
+        NOT_UNDERSTOOD = "not_understood", "Not understood"
+        STOPPED = "stopped", "Stopped by the user"
+
+    class NextAction(models.TextChoices):
+        NONE = "none", "None"
+        PREPARE_DEMO = "prepare_demo", "Prepare the simulated presentation"
+        FIND_CONTACT = "find_contact", "Find the responsible person"
+        AGREE_TIME = "agree_time", "Agree on another time"
+        REVIEW = "review", "A person should review the call"
+
+    session_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="voice_calls")
+    settings = models.JSONField(help_text="Persona, offer and model from the campaign, frozen.")
+    outcome = models.CharField(max_length=20, choices=Outcome, default=Outcome.OPEN)
+    next_action = models.CharField(max_length=20, choices=NextAction, default=NextAction.NONE)
+    summary = models.TextField(blank=True, help_text="Written by rules, without quotations.")
+    consent_at = models.DateTimeField(null=True, blank=True)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    state = models.JSONField(default=dict, blank=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    if TYPE_CHECKING:
+        site_id: int | None  # Added by Django for the relation.
+
+    class Meta(ValidatedModel.Meta):
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(
+                    outcome__in=["refused", "no_consent", "consent_withdrawn", "stopped"]
+                )
+                | models.Q(next_action="none"),
+                name="voice_no_follow_up_after_refusal",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(outcome="open", ended_at__isnull=True)
+                | (~models.Q(outcome="open") & models.Q(ended_at__isnull=False)),
+                name="voice_call_end_matches_outcome",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Simulated call {self.pk}"
+
+    def clean(self):
+        if self.site_id and self.site.data_class != DataClass.SYNTHETIC:
+            raise ValidationError("Simulated calls are only for invented companies.")
+
+
+class SimulatedBooking(ValidatedModel):
+    """An appointment inside the simulation. No calendar and no invitation exist."""
+
+    call = models.OneToOneField(VoiceCall, on_delete=models.CASCADE, related_name="booking")
+    starts_at = models.DateTimeField()
+    time_zone = models.CharField(max_length=60)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    if TYPE_CHECKING:
+        call_id: int | None  # Added by Django for the relation.
+
+    class Meta(ValidatedModel.Meta):
+        ordering = ["starts_at"]
+
+    def __str__(self):
+        return f"Simulated booking {self.pk}"
+
+    def clean(self):
+        if self.call_id and self.call.outcome != VoiceCall.Outcome.BOOKED:
+            raise ValidationError("Only a confirmed call can have a booking.")

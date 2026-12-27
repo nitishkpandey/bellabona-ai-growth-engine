@@ -1,0 +1,23 @@
+from django.core.exceptions import ValidationError
+from django.core.management import BaseCommand, CommandError
+from django.urls import reverse
+
+from crm.management.commands._shared import find_campaign
+from outreach.calls import create_call
+
+
+class Command(BaseCommand):
+    help = "Create an invented company with one simulated call. Nobody is called."
+
+    def add_arguments(self, parser):
+        parser.add_argument("--campaign", help="Campaign version. Optional if there is only one.")
+        parser.add_argument("--company", default="Musterwerk", help="An invented company name.")
+
+    def handle(self, *args, campaign, company, **options):
+        try:
+            call = create_call(find_campaign(campaign), company)
+        except ValidationError as error:
+            raise CommandError("; ".join(error.messages)) from error
+        self.stdout.write(f"Simulated call {call.pk} for {call.site.company.name}")
+        path = reverse("admin:outreach_voicecall_talk", args=[call.pk])
+        self.stdout.write(f"Open http://127.0.0.1:8000{path}")

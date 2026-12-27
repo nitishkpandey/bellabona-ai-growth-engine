@@ -1,0 +1,50 @@
+{
+  "version": "voice-de-1",
+  "locale": "de-DE",
+  "product_source": "Case study brief, Product section",
+  "slots": {
+    "first_after_days": 2,
+    "hours": [10, 14],
+    "opening_hour": 9,
+    "closing_hour": 17,
+    "closed_days": ["01-01", "01-06", "05-01", "10-03", "11-01", "12-24", "12-25", "12-26", "12-31"],
+    "proposals": 3
+  },
+  "disclosure": "Guten Tag. Hier spricht ein KI-Assistent, kein Mensch. Dies ist eine Simulation für eine Fallstudie zu Bella&Bona. Ich möchte das Gespräch auf diesem Rechner aufzeichnen und in Text umwandeln. Sind Sie damit einverstanden? Bitte wählen Sie eine der beiden Schaltflächen.",
+  "personas": {
+    "Office Manager": "Sind Sie bei Ihnen für die Organisation des Mittagessens zuständig?",
+    "CFO": "Entscheiden Sie bei Ihnen über das Budget für die Verpflegung im Büro?"
+  },
+  "say": {
+    "intro": "Vielen Dank. Bella&Bona liefert frisch zubereitetes Mittagessen in Unternehmen. Die Mitarbeitenden wählen ihr Gericht selbst aus. Ich habe drei kurze Fragen.",
+    "ask_attendance": "Wie viele Personen sind an einem normalen Tag bei Ihnen vor Ort?",
+    "ask_lunch": "Wie ist das Mittagessen heute bei Ihnen geregelt?",
+    "thanks": "Danke.",
+    "corrected": "Danke, das habe ich berichtigt.",
+    "canteen": "Verstanden, Sie haben schon eine Kantine. Dann ginge es höchstens um eine Ergänzung, etwa für Tage oder Teams, für die die Kantine nicht passt.",
+    "canteen_again": "Die Kantine habe ich notiert. Ob eine Ergänzung überhaupt sinnvoll ist, lässt sich im Termin klären.",
+    "price": "Das kann ich nachvollziehen. Ein Gericht kostet {price}. Ob sich das für Sie rechnet, hängt davon ab, wie viele mitessen und welchen Anteil das Unternehmen übernimmt.",
+    "price_again": "Ihre Bedenken zum Preis habe ich notiert. Ein Vergleich mit Ihren heutigen Kosten gehört in den Termin.",
+    "asks_price": "Ein Gericht kostet {price}.",
+    "asks_identity": "Ich bin ein KI-Assistent und kein Mensch. In dieser Simulation geht es um Mittagessen fürs Büro von Bella&Bona.",
+    "asks_other": "Das weiß ich nicht sicher und möchte nichts Falsches sagen. Ich notiere, dass eine Frage offen ist.",
+    "propose": "Vielen Dank für die Auskunft. Ich schlage eine kurze Vorstellung vor.",
+    "other_slot": "Gern ein anderer Termin.",
+    "slot_unavailable": "Zu diesem Zeitpunkt ist leider kein Termin möglich.",
+    "ask_slot": "Mein Vorschlag ist {slot}. Passt Ihnen genau dieser Termin? Bitte antworten Sie mit Ja oder Nein.",
+    "ask_refusal": "Ich möchte Sie richtig verstehen: Sollen wir das Gespräch hier beenden?",
+    "unclear": "Das habe ich leider nicht verstanden.",
+    "unclear_date": "Das Datum war für mich nicht eindeutig. Wenn Sie einen anderen Termin möchten, nennen Sie bitte Tag, Monat und Uhrzeit.",
+    "technical": "Entschuldigung, da gab es ein technisches Problem. Könnten Sie das bitte wiederholen?"
+  },
+  "end": {
+    "booked": "Vielen Dank. Vorgemerkt ist, nur als Simulation: {slot}. Es wird keine echte Einladung verschickt. Auf Wiederhören.",
+    "refused": "Das respektiere ich. Wir melden uns nicht mehr. Auf Wiederhören.",
+    "no_consent": "Kein Problem. Es wird nichts aufgezeichnet. Auf Wiederhören.",
+    "consent_withdrawn": "Natürlich. Ich beende das Gespräch und lösche die Aufnahme. Auf Wiederhören.",
+    "wrong_contact": "Danke für den Hinweis. Dann bin ich hier nicht richtig und notiere das. Auf Wiederhören.",
+    "no_slot": "Dann finden wir heute keinen passenden Termin. Vielen Dank für Ihre Zeit. Auf Wiederhören.",
+    "not_understood": "Leider verstehe ich Sie nicht gut genug. Ich beende das Gespräch, ohne etwas zu vereinbaren. Auf Wiederhören.",
+    "stopped": "Das Gespräch wurde beendet. Auf Wiederhören."
+  }
+}

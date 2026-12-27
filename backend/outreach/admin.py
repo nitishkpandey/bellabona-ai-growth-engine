@@ -3,11 +3,13 @@ from django.contrib import admin, messages
 from django.contrib.auth.models import PermissionsMixin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import HttpResponseRedirect
-from django.utils.html import format_html_join
+from django.urls import path, reverse
+from django.utils.html import format_html, format_html_join
 
 from crm.admin import link
 
-from .models import Draft
+from . import voice_views
+from .models import Draft, SimulatedBooking, VoiceCall
 from .services import fact_status
 
 
@@ -132,3 +134,67 @@ class DraftAdmin(admin.ModelAdmin):
             messages.info(request, f"{obj}: {obj.get_status_display()}. Nothing was sent.")
             return HttpResponseRedirect(request.get_full_path())
         return super().response_change(request, obj)
+
+
+class SimulatedBookingInline(admin.TabularInline):
+    model = SimulatedBooking
+    readonly_fields = ("starts_at", "time_zone", "created_at")
+    can_delete = False
+    extra = 0
+
+    def has_add_permission(self, request, obj=None):
+        return False  # Only a confirmed call creates a booking.
+
+
+@admin.register(VoiceCall)
+class VoiceCallAdmin(admin.ModelAdmin):
+    """The result of simulated calls. Everything here was written by the call itself."""
+
+    list_display = ("__str__", "company", "outcome", "next_action", "created_at", "talk")
+    list_filter = ("outcome", "next_action")
+    list_select_related = ("site__company",)
+    inlines = (SimulatedBookingInline,)
+    fields = (
+        "company",
+        "site",
+        "outcome",
+        "next_action",
+        "summary",
+        "consent_at",
+        "ended_at",
+        "session_id",
+        "settings",
+        "talk",
+    )
+    readonly_fields = fields
+
+    def has_add_permission(self, request):
+        return False  # Use create_voice_call, which also creates the invented company.
+
+    @admin.display(description="Company", ordering="site__company__name")
+    def company(self, obj):
+        return obj.site.company.name
+
+    @admin.display(description="Simulation")
+    def talk(self, obj):
+        if obj.ended_at or obj.consent_at:
+            return "-"
+        url = reverse("admin:outreach_voicecall_talk", args=[obj.pk])
+        return format_html('<a href="{}">Open the call page</a>', url)
+
+    def get_urls(self):
+        views = [
+            ("", voice_views.page, "talk"),
+            ("disclosure/", voice_views.disclosure, "disclosure"),
+            ("consent/", voice_views.consent, "consent"),
+            ("turn/<int:number>/", voice_views.turn, "turn"),
+            ("stop/", voice_views.stop, "stop"),
+        ]
+        return [
+            path(
+                f"<int:pk>/talk/{route}",
+                self.admin_site.admin_view(view),
+                name=f"outreach_voicecall_{name}",
+            )
+            for route, view, name in views
+        ] + super().get_urls()

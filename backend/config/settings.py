@@ -88,6 +88,19 @@ USE_TZ = True
 # Outreach: how many days a dated signal stays a reason to write. These are assumptions, not
 # from the brief. A campaign can override them: outreach -> signal_max_age_days.
 SIGNAL_MAX_AGE_DAYS = {"office_or_hr_vacancy": 60, "office_opening_or_move": 180}
+
+# Simulated voice call. Everything runs on this computer: the speech tools live in their own
+# environment, and the language model must be on a loopback address.
+_SPEECH = Path(os.environ.get("VOICE_HOME", BASE_DIR.parent / "feasibility"))
+VOICE = {
+    "python": _SPEECH / ".venv" / "bin" / "python",
+    "listen_model": _SPEECH / "models" / "ggml-small.bin",
+    "speak_model": _SPEECH / "models" / "thorsten.onnx",
+    "model_url": os.environ.get("VOICE_MODEL_URL", "http://127.0.0.1:11567"),
+    "model_timeout_s": 8,
+    "model_load_timeout_s": 90,  # Only for prepare_voice, before a call starts.
+    "speech_timeout_s": 30,
+}
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Mail is discarded. Nothing in this project sends messages.

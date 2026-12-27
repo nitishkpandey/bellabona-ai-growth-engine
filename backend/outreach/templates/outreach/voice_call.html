@@ -1,0 +1,29 @@
+{% load static %}<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simuliertes Gespräch {{ call.pk }}</title>
+<link rel="stylesheet" href="{% static 'outreach/voice_call.css' %}">
+<script src="{% static 'outreach/voice_call.js' %}" defer></script>
+</head>
+<body data-base="{% url 'admin:outreach_voicecall_talk' call.pk %}" data-token="{{ csrf_token }}">
+<p class="test"><strong>Simulation.</strong> Erfundene Firma: {{ call.site.company.name }}. Kein echter Anruf, kein echter Termin. Alles bleibt auf diesem Rechner. Bitte keine echten Namen oder Daten nennen.</p>
+<p><a href="{% url 'admin:outreach_voicecall_change' call.pk %}">CRM-Eintrag zu diesem Gespräch</a></p>
+{% if fresh %}
+<p id="status" role="status">Das Mikrofon ist aus.</p>
+<p><button id="begin">Gespräch beginnen</button></p>
+<p id="consent" hidden>
+  <button id="agree">Ja, ich stimme der Aufzeichnung zu</button>
+  <button id="disagree">Nein, nicht aufzeichnen</button>
+</p>
+<p id="controls" hidden>
+  <button id="done" disabled>Fertig gesprochen</button>
+  <button id="stop">Gespräch beenden</button>
+</p>
+<ol id="log" aria-live="polite"></ol>
+{% else %}
+<p>Dieses Gespräch wurde schon geführt: {{ call.get_outcome_display }}. Für ein neues Gespräch <code>create_voice_call</code> ausführen.</p>
+{% endif %}
+</body>
+</html>

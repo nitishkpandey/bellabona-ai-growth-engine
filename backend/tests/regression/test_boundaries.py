@@ -5,9 +5,13 @@ import ast
 import pytest
 from django.conf import settings
 
+from outreach import understanding
+
 SENDING = {"smtplib", "twilio", "imaplib", "telnetlib", "ftplib", "selenium", "playwright"}
 NETWORK = {"requests", "certifi", "urllib3", "httpx", "aiohttp", "socket", "http", "osmium"}
 MAY_READ_THE_WEB = {"web.py", "osm.py"}
+# Milestone 3B: the voice simulation asks the model on this computer, see the test below.
+LOCAL_MODEL = ("outreach", "understanding.py")
 
 
 def modules(package):
@@ -30,9 +34,42 @@ def test_no_sending_and_network_reads_only_in_two_modules(package):
             root = name.split(".")[0]
             assert root not in SENDING, path
             assert not name.startswith(("django.core.mail", "urllib.request")), path
-            if root in NETWORK:
+            if root in NETWORK and (package, path.name) != LOCAL_MODEL:
                 assert package == "discovery", path
                 assert path.name in MAY_READ_THE_WEB, path
+
+
+def test_the_model_request_cannot_leave_this_computer(settings, monkeypatch):
+    path = settings.BASE_DIR / "outreach" / "understanding.py"
+    network = [name for name in imports(path) if name.split(".")[0] in NETWORK]
+    assert network == ["urllib3"]
+    sent = []
+    monkeypatch.setattr(understanding.urllib3, "request", lambda *a, **k: sent.append((a, k)))
+    for address in (
+        "https://models.example.com",
+        "http://192.168.1.5:11567",
+        "http://127.0.0.1.example.com",
+        "http://127.0.0.1@example.com",
+        "//example.com",
+        "",
+    ):
+        settings.VOICE = {**settings.VOICE, "model_url": address}
+        with pytest.raises(understanding.ModelProblem, match="this computer"):
+            understanding._post({})
+    assert sent == []
+    settings.VOICE = {**settings.VOICE, "model_url": "http://127.0.0.1:11567"}
+    understanding._post({})
+    [(_, options)] = sent
+    assert options["redirect"] is False  # A redirect could lead elsewhere.
+    source = ast.parse(path.read_text(encoding="utf-8"))
+    used = [
+        n.attr
+        for n in ast.walk(source)
+        if isinstance(n, ast.Attribute)
+        and isinstance(n.value, ast.Name)
+        and n.value.id == "urllib3"
+    ]
+    assert sorted(used) == ["BaseHTTPResponse", "Timeout", "exceptions", "request"]
 
 
 def test_website_reader_only_performs_get_requests():
