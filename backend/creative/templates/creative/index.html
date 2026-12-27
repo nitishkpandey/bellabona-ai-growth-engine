@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anzeigen {{ batch }}</title>
+<style>
+body { font: 1rem/1.5 Figtree, system-ui, sans-serif; color: #141414; max-width: 72rem; margin: 2rem auto; padding: 0 1rem; }
+section { border-top: 2px solid #043020; padding: 1rem 0 2rem; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: .1rem 1rem; }
+dt { font-weight: 600; } dd { margin: 0; }
+.files { display: flex; gap: .75rem; overflow-x: auto; align-items: flex-start; }
+.files img, .files video { height: 22rem; width: auto; }
+.rejected { color: #9a0103; }
+</style>
+</head>
+<body>
+<h1>Anzeigen {{ batch }}</h1>
+<p>{{ note }} Kampagne {{ campaign }}. <a href="contact_sheet.png">Übersicht als Bild</a></p>
+<h2>Muss noch ein Mensch prüfen</h2>
+<ul>{% for item in human_review %}<li>{{ item }}</li>{% endfor %}</ul>
+{% for ad in creatives %}
+<section id="{{ ad.creative_id }}">
+<h2>{{ ad.creative_id }}</h2>
+<dl>
+<dt>Prüfung</dt><dd{% if not ad.approved %} class="rejected"{% endif %}>{% if ad.approved %}Automatische Prüfung bestanden, menschliche Prüfung offen{% else %}Abgelehnt: {{ ad.reasons|join:"; " }}{% endif %}</dd>
+<dt>Persona</dt><dd>{{ ad.persona }}</dd>
+<dt>Idee</dt><dd>{{ ad.angle }}</dd>
+<dt>Aufhänger</dt><dd>{{ ad.hook }}</dd>
+<dt>Format</dt><dd>{{ ad.format }}, {{ ad.platform }}</dd>
+<dt>Aufforderung</dt><dd>{{ ad.cta }}</dd>
+<dt>Formular</dt><dd><code>{{ ad.form_link }}</code></dd>
+</dl>
+{% if ad.approved %}<div class="files">{% for file in ad.files %}<a href="{{ file|urlencode }}">{% if ad.format == "video" %}<video src="{{ file|urlencode }}" controls muted playsinline></video>{% else %}<img src="{{ file|urlencode }}" alt="{{ ad.hook }}, Bild {{ forloop.counter }}">{% endif %}</a>{% endfor %}</div>{% endif %}
+</section>
+{% endfor %}
+</body>
+</html>

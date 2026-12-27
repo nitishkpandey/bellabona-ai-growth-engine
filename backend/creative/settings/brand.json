@@ -1,0 +1,17 @@
+{
+  "name": "Bella&Bona",
+  "source": "https://bellabona.com/ (public style variables --color-* and --font-figtree)",
+  "checked_on": "2026-12-27",
+  "status": "Colours and font match the public website. No brand guide was found, so use still needs approval. The logo is protected and not used: the name is set as plain text.",
+  "fonts": {"text": "Figtree.ttf", "note": "Caveat.ttf"},
+  "themes": {
+    "pink": {"ground": "#feaccf", "ink": "#043020", "panel": "#e5ffa6", "panel_ink": "#043020", "button": "#043020", "button_ink": "#e5ffa6", "quiet": "#41001b", "papers": ["#f9ffe9", "#e7fe65", "#ffffff", "#e5ffa6"]},
+    "green": {"ground": "#043020", "ink": "#f9ffe9", "panel": "#e5ffa6", "panel_ink": "#043020", "button": "#e5ffa6", "button_ink": "#043020", "quiet": "#a9c7b4", "papers": ["#feaccf", "#f9ffe9", "#e7fe65"]}
+  },
+  "ctas": ["Lunch-Budget berechnen"],
+  "personas": {
+    "Office Manager": "Die Bestellungen laufen nicht mehr über einen Schreibtisch.",
+    "CFO": "Ihr entscheidet, welchen Anteil das Unternehmen übernimmt.",
+    "HR": "Mittagessen, das alle im Team selbst auswählen."
+  }
+}

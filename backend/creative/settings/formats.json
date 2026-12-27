@@ -1,0 +1,16 @@
+{
+  "source": "Recommended sizes as understood on 2026-12-27. Check the ad managers before any upload.",
+  "platforms": {
+    "meta": {
+      "static": {"size": [1080, 1350], "safe": [0.06, 0.05, 0.06, 0.05]},
+      "carousel": {"size": [1080, 1080], "safe": [0.06, 0.06, 0.06, 0.06]},
+      "video": {"size": [1080, 1920], "safe": [0.06, 0.14, 0.06, 0.35]}
+    },
+    "linkedin": {
+      "static": {"size": [1200, 1200], "safe": [0.06, 0.05, 0.06, 0.05]},
+      "carousel": {"size": [1080, 1080], "safe": [0.06, 0.06, 0.06, 0.06]},
+      "video": {"size": [1080, 1350], "safe": [0.06, 0.06, 0.06, 0.08]}
+    }
+  },
+  "video": {"fps": 25, "min_seconds": 6, "max_seconds": 15, "end_card_seconds": 2.5}
+}

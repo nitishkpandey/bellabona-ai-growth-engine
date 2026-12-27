@@ -1,0 +1,35 @@
+from pathlib import Path
+
+from django.core.management import BaseCommand, CommandError
+
+from creative.rules import BriefProblem
+from creative.studio import make_batch
+from crm.management.commands._shared import find_campaign
+from crm.models import Company
+
+
+class Command(BaseCommand):
+    help = "Render the ads of a brief into var/creatives. Nothing is published."
+
+    def add_arguments(self, parser):
+        parser.add_argument("brief", type=Path, help="JSON file with one story or a batch.")
+        parser.add_argument("--output", required=True, help="Folder name below var/creatives.")
+        parser.add_argument("--campaign", help="Campaign version. Optional if there is only one.")
+
+    def handle(self, *args, brief, output, campaign, **options):
+        settings = find_campaign(campaign).as_settings()
+        companies = set(Company.objects.values_list("name", flat=True))
+        try:
+            result = make_batch(brief, output, settings, companies)
+        except BriefProblem as problem:
+            raise CommandError(str(problem)) from problem
+        for ad in result.entries:
+            state = "unchanged" if ad["reused"] else "approved" if ad["approved"] else "REJECTED"
+            self.stdout.write(f"{ad['creative_id']}: {state} in {ad['seconds']} s")
+            for reason in ad["reasons"]:
+                self.stdout.write(f"  {reason}")
+        approved = sum(ad["approved"] for ad in result.entries)
+        total = len(result.entries)
+        self.stdout.write(f"{approved} of {total} ads in {result.seconds:.1f} s: {result.folder}")
+        if approved < total:
+            raise CommandError(f"{total - approved} ads were rejected. See index.html.")

@@ -1,0 +1,25 @@
+{
+  "checked_on": "2026-12-27",
+  "facts": {
+    "choice": {"text": "Alle wählen ihr Gericht selbst.", "source": "https://bellabona.com/", "quote": "Mitarbeitende wählen ihre Gerichte selbst."},
+    "kitchen": {"text": "Gekocht wird in den Küchen von Bella&Bona.", "source": "https://bellabona.com/", "quote": "Jeden Morgen in unseren eigenen Küchen gekocht, mit wechselndem Speiseplan"},
+    "browser": {"text": "Bestellt wird im Browser, auch ohne App.", "source": "https://bellabona.com/", "quote": "Ihr könnt Office Lunch komplett im Browser bestellen – ohne App-Download"},
+    "plan": {"text": "Geliefert wird nach festem Plan direkt ins Büro.", "source": "https://bellabona.com/", "quote": "liefert nach einem wiederkehrenden Plan direkt ins Büro"},
+    "price": {"text": "{price} pro Gericht", "source": "Case study brief and campaign settings", "quote": "€7.90–€10.40 per meal"}
+  },
+  "open_points": [
+    "The website lists Berlin, Munich and NRW. Delivery in Nuremberg is not confirmed, so no text may claim it.",
+    "The website names 7.50 to 12 euros per meal, the brief 7.90 to 10.40. The campaign value from the brief is used.",
+    "The company terms give prices without VAT. The brief does not say whether its range includes VAT."
+  ],
+  "forbidden": [
+    {"pattern": "€|\\beuro\\b|\\beur\\b|\\bcent\\b|\\d[.,]\\d{2}(?!\\d)|\\d\\s*(pro|je)\\b", "reason": "wrong price: amounts only come from the campaign, write {price}"},
+    {"pattern": "%|\\bprozent\\b|\\d+\\s*x\\b", "reason": "unsupported number"},
+    {"pattern": "\\b(kostenlos\\w*|gratis|umsonst|rabatt\\w*|gutschein\\w*|geschenk\\w*|probe(woche|essen|monat)\\w*|testwoche\\w*|sparen|spart|ersparnis\\w*|günstig\\w*|billig\\w*|nur heute|garantier\\w*|garantie|steuerfrei\\w*)\\b", "reason": "unsupported offer"},
+    {"pattern": "\\b(beste[rnsm]?|führend\\w*|nummer eins|nr\\. ?1|testsieger\\w*|einzigartig\\w*)\\b", "reason": "unsupported claim"},
+    {"pattern": "\\b(gesund\\w*|gesünder\\w*|allergenfrei\\w*|allergikergeeignet)\\b", "reason": "unsupported health claim"},
+    {"pattern": "\\b(kund(e|en|in|innen)|referenz\\w*|zufriedene\\w*|begeistert\\w*|vertrauen (uns|auf)|erfahrung(en)? mit)\\b|\\b(gmbh|ag|se|kg|ohg|ug|e\\. ?v\\.|inc|ltd)(?!\\w)", "reason": "customer or company that is not confirmed"},
+    {"pattern": "[„“”»«\"★⭐]|\\b(bewertung\\w*|testimonial\\w*|sterne|empfiehlt|empfohlen|empfehlen|sagt|schwärmt)\\b", "reason": "review or endorsement"},
+    {"pattern": "[–—-]\\s*[A-ZÄÖÜ][a-zäöüß]+ [A-ZÄÖÜ][a-zäöüß]*\\.?\\s*$", "reason": "review or endorsement", "match_case": true}
+  ]
+}

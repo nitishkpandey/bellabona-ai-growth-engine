@@ -1,0 +1,15 @@
+{
+  "note": "Ten planned stories. The first two are in pilot.json. The other eight need their own layout before the batch of 30.",
+  "stories": [
+    {"story": "bestellzettel", "persona": "Office Manager", "angle": "Bestellungen einsammeln", "hook": "Einmal ohne Zwiebeln. Zweimal doch was anderes.", "situation": "Widersprüchliche Zettel füllen eine Wand", "status": "pilot"},
+    {"story": "bauplan", "persona": "CFO", "angle": "Kantine ohne Umbau", "hook": "Eine Kantine, die niemand bauen muss.", "situation": "Grundriss, aus dem alle Nebenräume verschwinden", "status": "pilot"},
+    {"story": "mikrowelle", "persona": "HR", "angle": "Pause in der Warteschlange", "hook": "Die Mikrowelle hat heute wieder Überstunden.", "situation": "Lange Reihe bunter Dosen vor einer einzigen Mikrowelle", "status": "planned"},
+    {"story": "gewerbegebiet", "persona": "Office Manager", "angle": "Standort ohne Angebot", "hook": "Im Gewerbegebiet gibt es alles. Außer Mittagessen.", "situation": "Straßenkarte mit Reifen, Fliesen und Baumarkt, aber ohne Imbiss", "status": "planned"},
+    {"story": "umzug", "persona": "Office Manager", "angle": "Umzug in ein neues Büro", "hook": "Neues Büro. Und wo essen wir?", "situation": "Umzugskarton mit der Aufschrift Mittagessen bleibt leer", "status": "planned"},
+    {"story": "obstkorb", "persona": "HR", "angle": "Angebot für Bewerbungen", "hook": "Der Obstkorb steht schon in jeder Stellenanzeige.", "situation": "Einsame Banane im Vorstellungsgespräch", "status": "planned"},
+    {"story": "kalender", "persona": "Office Manager", "angle": "Kurze Pause zwischen Terminen", "hook": "Mittagspause: abgelehnt wegen Folgetermin.", "situation": "Kalender, in dem Termine die Pause zudrücken", "status": "planned"},
+    {"story": "regen", "persona": "HR", "angle": "Schlechtes Wetter", "hook": "Es regnet. Der Imbiss ist zehn Minuten weg.", "situation": "Ein Schirm, drei Leute und eine Papiertüte", "status": "planned"},
+    {"story": "quittungen", "persona": "CFO", "angle": "Verstreute Belege", "hook": "Jede Quittung erzählt von einem anderen Mittagessen.", "situation": "Kassenbons wachsen zu einer Papierschlange", "status": "planned"},
+    {"story": "ein_tisch", "persona": "HR", "angle": "Verschiedene Vorlieben", "hook": "Vier Vorlieben. Ein Tisch.", "situation": "Vier ganz verschiedene Schalen, von oben fotografiert wirkend, an einem Tisch", "status": "planned"}
+  ]
+}

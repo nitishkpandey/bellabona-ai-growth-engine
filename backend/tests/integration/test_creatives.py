@@ -1,0 +1,446 @@
+"""The creative engine: which briefs are refused, what is rendered, and what the index promises."""
+
+import copy
+import json
+import re
+import shutil
+from pathlib import Path
+
+import imageio_ffmpeg
+import pytest
+from django.conf import settings as project
+from django.core.management import CommandError
+from django.test import override_settings
+from PIL import Image
+
+from creative import checks, draw, layouts, rules, studio
+from inbound.models import Lead
+
+BRIEFS = project.BASE_DIR / "creative" / "briefs"
+CAMPAIGN = json.loads((project.FOUNDATION_DIR / "campaign.json").read_text(encoding="utf-8"))
+
+
+@pytest.fixture(autouse=True)
+def private_folder(settings, tmp_path):
+    settings.VAR_DIR = tmp_path
+
+
+@pytest.fixture
+def batch():
+    return copy.deepcopy(json.loads((BRIEFS / "pilot.json").read_text(encoding="utf-8")))
+
+
+@pytest.fixture
+def make(tmp_path):
+    def run(data, output="out", campaign=CAMPAIGN, companies=frozenset()):
+        path = tmp_path / "brief.json"
+        path.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
+        return studio.make_batch(path, output, campaign, set(companies))
+
+    return run
+
+
+def only(batch, story=0, form="static"):
+    """One story with one format, to keep the tests fast."""
+    story = batch["stories"][story]
+    story["creatives"] = [c for c in story["creatives"] if c["format"] == form]
+    return story
+
+
+@pytest.fixture(scope="module")
+def pilot(tmp_path_factory):
+    """The six pilot ads, rendered once for all tests that only look at them."""
+    folder = tmp_path_factory.mktemp("pilot")
+    with override_settings(VAR_DIR=folder):
+        return studio.make_batch(BRIEFS / "pilot.json", "pilot", CAMPAIGN, set())
+
+
+def test_the_pilot_has_two_stories_in_three_formats(pilot):
+    assert [ad["reasons"] for ad in pilot.entries] == [[]] * 6
+    assert sorted({(ad["story"], ad["format"]) for ad in pilot.entries}) == sorted(
+        (story, form) for story in ("bestellzettel", "bauplan") for form in rules.FORMATS
+    )
+    assert {ad["platform"] for ad in pilot.entries} == {"meta", "linkedin"}
+
+
+def test_every_file_opens_with_the_right_size(pilot):
+    wanted = {
+        "NUE-01-STATIC": (1080, 1350),
+        "NUE-01-CAROUSEL": (1080, 1080),
+        "NUE-02-STATIC": (1200, 1200),
+        "NUE-02-CAROUSEL": (1080, 1080),
+    }
+    for ad in pilot.entries:
+        if ad["format"] == "video":
+            continue
+        for name in ad["files"]:
+            with Image.open(pilot.folder / name) as picture:
+                assert picture.size == wanted[ad["creative_id"]]
+    slides = next(ad["files"] for ad in pilot.entries if ad["creative_id"] == "NUE-02-CAROUSEL")
+    assert [Path(name).name for name in slides] == [f"slide-{n}.png" for n in range(1, 6)]
+
+
+def test_the_videos_play_to_the_end(pilot):
+    films = {ad["creative_id"]: ad["files"] for ad in pilot.entries if ad["format"] == "video"}
+    for key, size in (("NUE-01-VIDEO", (1080, 1920)), ("NUE-02-VIDEO", (1080, 1350))):
+        frames = imageio_ffmpeg.read_frames(str(pilot.folder / films[key][0]))
+        info = next(frames)
+        assert (info["source_size"], info["codec"], info["fps"]) == (size, "h264", 25)
+        assert 6 <= sum(1 for _ in frames) / 25 <= 15
+
+
+def test_the_index_links_every_ad_and_can_be_moved(pilot, tmp_path):
+    moved = tmp_path / "moved"
+    shutil.copytree(pilot.folder, moved)
+    page = (moved / "index.html").read_text(encoding="utf-8")
+    links = set(re.findall(r'(?:href|src)="([^"]+)"', page))
+    assert all((moved / link).is_file() for link in links)
+    assert {name for ad in pilot.entries for name in ad["files"]} <= links
+    data = json.loads((moved / "index.json").read_text(encoding="utf-8"))
+    for ad in data["creatives"]:
+        assert f'id="{ad["creative_id"]}"' in page
+        assert ad["hook"] in page
+        assert "human review open" in ad["status"]
+    assert "/Users/" not in page + json.dumps(data)
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("Die Musterwerk GmbH isst jetzt anders.", "customer"),
+        ("Unsere Kunden essen besser.", "customer"),
+        ("Beispielfirma isst jetzt anders.", "customer"),
+        ("„Endlich gutes Essen im Büro“", "review"),
+        ("Endlich gutes Essen - Erika Musterfrau", "review"),
+        ("Fünf Sterne fürs Mittagessen", "review"),
+        ("Mittagessen für 5,90 €", "wrong price"),
+        ("Mittagessen für fünf Euro", "wrong price"),
+        ("Nur 6 pro Gericht", "wrong price"),
+        ("Mittagessen ab 6,50", "wrong price"),
+        ("Die erste Woche gratis", "unsupported offer"),
+        ("Jetzt mit Rabatt", "unsupported offer"),
+        ("20 % mehr Leute im Büro", "unsupported number"),
+        ("Das beste Mittagessen der Stadt", "unsupported claim"),
+        ("Gesundes Essen fürs Team", "health"),
+        ("Wir liefern in Nürnberg.", "not confirmed"),
+        ("Mittagessen {rabattcode}", "placeholder"),
+        ("Mittagessen 🍲", "characters"),
+        (" ".join(["Mittagspausenverpflegung"] * 9), "does not fit"),
+        ("Donaudampfschifffahrtsgesellschaftskapitänsmittagspause", "does not fit"),
+    ],
+)
+def test_wrong_claims_and_overflow_are_rejected(make, batch, text, reason):
+    only(batch)["hook"] = text
+    batch["stories"] = batch["stories"][:1]
+    result = make(batch, companies={"Beispielfirma"})
+    [ad] = result.entries
+    assert not ad["approved"]
+    assert any(reason in found for found in ad["reasons"]), ad["reasons"]
+    assert not list((result.folder / "approved").rglob("*.*"))
+
+
+@pytest.mark.parametrize("place", ["note", "question", "cta", "angle"])
+def test_every_free_text_is_checked(make, batch, place):
+    story = only(batch)
+    batch["stories"] = [story]
+    if place == "note":
+        story["scene"]["notes"][7] = "Heute gratis"
+    elif place == "question":
+        story["scene"]["question"] = "Heute gratis?"
+    else:
+        story[place] = "Heute gratis"
+    assert not make(batch).entries[0]["approved"]
+
+
+def test_a_rejected_ad_leaves_the_approved_folder(make, batch):
+    """An earlier approved version must not stay behind either."""
+    story = only(batch)
+    other = only(batch, 1)
+    first = make(batch)
+    assert len(list((first.folder / "approved").iterdir())) == 2
+    story["hook"] = " ".join(["Mittagspausenverpflegung"] * 9)
+    second = make(batch)
+    approved = [path.name for path in (second.folder / "approved").iterdir()]
+    assert approved == [other["creatives"][0]["creative_id"]]
+    assert [p.name for p in (second.folder / "rejected").iterdir()] == ["NUE-01-STATIC"]
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (lambda b: "{not json", "readable JSON"),
+        (lambda b: "[]", "object"),
+        (lambda b: {**b, "stories": []}, "missing"),
+        (lambda b: b["stories"][0].pop("hook") and b, "missing hook"),
+        (lambda b: b["stories"][0].update(hook=7) or b, "hook must be a text"),
+        (lambda b: b["stories"][0].update(customer="X") or b, "unknown customer"),
+        (lambda b: b["stories"][0].update(layout="collage") or b, "unknown layout"),
+        (lambda b: b["stories"][0].update(theme="neon") or b, "unknown theme"),
+        (lambda b: b["stories"][0]["scene"].update(notes=["a"]) or b, "notes needs"),
+        (lambda b: b["stories"][0]["creatives"][0].update(format="banner") or b, "unknown format"),
+        (lambda b: b["stories"][0]["creatives"][0].update(platform="x") or b, "unknown platform"),
+        (lambda b: b["stories"][0]["creatives"][0].update(platform=["x"]) or b, "unknown platform"),
+        (lambda b: b["stories"][0]["creatives"][0].update(creative_id="../x") or b, "invalid"),
+        (lambda b: b["stories"][0]["creatives"][0].update(creative_id=5) or b, "invalid"),
+        (
+            lambda b: b["stories"][0]["creatives"][0].update(creative_id="nue-02-static") or b,
+            "Duplicate",
+        ),
+    ],
+)
+def test_a_malformed_brief_renders_nothing(make, batch, tmp_path, change, message):
+    with pytest.raises(rules.BriefProblem, match=message):
+        make(change(batch))
+    assert not (tmp_path / "creatives").exists()
+
+
+@pytest.mark.parametrize("output", ["", ".", "..", "../x", "a/b", "/x/y", ".hidden"])
+def test_unsafe_output_names_are_refused(make, batch, output):
+    with pytest.raises(rules.BriefProblem, match="simple folder name"):
+        make(batch, output)
+
+
+def test_other_peoples_files_are_never_replaced(make, batch, tmp_path):
+    folder = tmp_path / "creatives" / "mine"
+    folder.mkdir(parents=True)
+    (folder / "notes.txt").write_text("keep")
+    with pytest.raises(rules.BriefProblem, match="other files"):
+        make(batch, "mine")
+    (folder.parent / "link").symlink_to(tmp_path)
+    with pytest.raises(rules.BriefProblem, match="simple folder name"):
+        make(batch, "link")
+    assert (folder / "notes.txt").read_text() == "keep"
+
+
+@pytest.mark.parametrize("kind", ["file", "folder", "link", "extra_key", "foreign_path"])
+def test_anything_unknown_inside_a_batch_stops_the_rerun(make, batch, tmp_path, kind):
+    only(batch)
+    only(batch, 1)
+    folder = make(batch).folder
+    ad, index = folder / "approved" / "NUE-01-STATIC", folder / "index.json"
+    data = json.loads(index.read_text(encoding="utf-8"))
+    if kind == "file":
+        (ad / "review.txt").write_text("keep")
+    elif kind == "folder":
+        (folder / "approved" / "my-notes").mkdir()
+    elif kind == "link":
+        (ad / "static.png").unlink()
+        (ad / "static.png").symlink_to(tmp_path / "brief.json")
+    elif kind == "extra_key":
+        index.write_text(json.dumps({**data, "my_review": "keep"}))
+    else:
+        data["creatives"][0].update(files=["../../x.png"], digests={"../../x.png": ""})
+        index.write_text(json.dumps(data))
+    before = sorted(folder.rglob("*"))
+    with pytest.raises(rules.BriefProblem, match="other files"):
+        make(batch)
+    assert sorted(folder.rglob("*")) == before
+    assert [path.name for path in folder.parent.iterdir()] == ["out"]
+
+
+def test_a_file_added_while_rendering_is_kept(make, batch, monkeypatch):
+    only(batch)
+    only(batch, 1)
+    folder = make(batch).folder
+    write = studio._write_index
+
+    def add_a_note(*args):
+        (folder / "approved" / "note.txt").write_text("keep")
+        write(*args)
+
+    monkeypatch.setattr(studio, "_write_index", add_a_note)
+    with pytest.raises(rules.BriefProblem, match="other files"):
+        make(batch)
+    assert (folder / "approved" / "note.txt").read_text() == "keep"
+    assert [path.name for path in folder.parent.iterdir()] == ["out"]
+
+
+def test_a_failed_recovery_reports_where_the_last_batch_is(make, batch, monkeypatch):
+    only(batch)
+    only(batch, 1)
+    folder = make(batch).folder
+    before = (folder / "index.json").read_bytes()
+    rename = Path.rename
+
+    def fail(path, target):
+        if target == folder:
+            raise OSError("disk problem")
+        return rename(path, target)
+
+    monkeypatch.setattr(Path, "rename", fail)
+    with pytest.raises(rules.BriefProblem, match="last batch is kept in") as problem:
+        make(batch)
+    kept = Path(str(problem.value).split(" kept in ")[1])
+    assert (kept / "index.json").read_bytes() == before
+    assert (kept / "approved" / "NUE-01-STATIC" / "static.png").is_file()
+
+
+def test_missing_files_of_a_batch_are_made_again(make, batch):
+    only(batch)
+    only(batch, 1)
+    first = make(batch)
+    (first.folder / first.entries[0]["files"][0]).unlink()
+    (first.folder / "index.html").unlink()
+    (first.folder / ".DS_Store").write_bytes(b"")
+    second = make(batch)
+    assert [ad["reused"] for ad in second.entries] == [False, True]
+    assert (second.folder / "index.html").is_file()
+
+
+def test_a_repeated_run_changes_nothing_and_repairs_damage(make, batch):
+    only(batch)
+    only(batch, 1)
+    first = make(batch)
+    second = make(batch)
+    assert [ad["reused"] for ad in second.entries] == [True, True]
+    assert [ad["digests"] for ad in second.entries] == [ad["digests"] for ad in first.entries]
+    damaged = second.folder / second.entries[0]["files"][0]
+    damaged.write_bytes(b"broken")
+    third = make(batch)
+    assert [ad["reused"] for ad in third.entries] == [False, True]
+    assert third.entries[0]["digests"] == first.entries[0]["digests"]
+
+
+def test_a_crash_keeps_the_last_good_folder(make, batch, monkeypatch):
+    only(batch)
+    only(batch, 1)
+    before = make(batch)
+    batch["stories"][0]["hook"] = "Ein anderer Aufhänger."
+    monkeypatch.setattr(studio, "_contact_sheet", lambda *args: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        make(batch)
+    assert (before.folder / before.entries[0]["files"][0]).is_file()
+    assert [path.name for path in before.folder.parent.iterdir()] == ["out"]
+
+
+@pytest.mark.parametrize("form", ["static", "carousel"])
+@pytest.mark.parametrize("change", [{"persona": "HR"}, {"hook": "Heute mal ohne Zettel."}])
+def test_a_changed_brief_gives_a_new_ad_without_code_changes(make, batch, form, change):
+    story = only(batch, form=form)
+    batch["stories"] = [story]
+    first = make(batch).entries[0]
+    story.update(change)
+    second = make(batch).entries[0]
+    assert second["approved"]
+    assert second["creative_id"] == first["creative_id"]
+    assert second["digests"] != first["digests"]
+
+
+def test_the_price_and_the_call_to_action_come_from_the_campaign(make, batch, monkeypatch):
+    campaign = copy.deepcopy(CAMPAIGN)
+    campaign["offer"].update(min_cents=805, max_cents=1200, cta="Angebot ansehen")
+    story = only(batch, form="carousel")
+    batch["stories"] = [story]
+    seen = []
+    plain = draw.Page.text
+    monkeypatch.setattr(
+        draw.Page,
+        "text",
+        lambda self, text, *a, **k: seen.append(text) or plain(self, text, *a, **k),
+    )
+    assert make(batch, campaign=campaign).entries[0]["approved"]
+    assert {"8,05 bis 12,00 €", "Angebot ansehen"} <= set(seen)
+
+
+def test_a_missing_font_is_reported(make, batch, monkeypatch, tmp_path):
+    only(batch)
+    batch["stories"] = batch["stories"][:1]
+    monkeypatch.setattr(draw, "ASSETS", tmp_path)
+    draw.font.cache_clear()
+    try:
+        [ad] = make(batch).entries
+    finally:
+        draw.font.cache_clear()
+    assert ad["reasons"] == ["missing asset Caveat.ttf"]
+
+
+def test_damaged_and_wrong_files_are_found(pilot, tmp_path):
+    names = {ad["creative_id"]: ad["files"][0] for ad in pilot.entries}
+    formats = rules.load_settings("formats")["video"]
+    film = (pilot.folder / names["NUE-01-VIDEO"]).read_bytes()
+    size, seconds = (1080, 1920), 10.0
+    good = pilot.folder / names["NUE-01-VIDEO"]
+    assert checks.check_film(good, size, seconds, formats) == []
+    broken = tmp_path / "video.mp4"
+    for data, reason in (
+        (b"no film", "not a playable"),
+        (film[: len(film) // 2], "readable frames"),
+    ):
+        broken.write_bytes(data)
+        assert reason in " ".join(checks.check_film(broken, size, seconds, formats))
+    assert checks.check_film(good, (1080, 1080), seconds, formats)
+    picture = tmp_path / "static.png"
+    picture.write_bytes((pilot.folder / names["NUE-01-STATIC"]).read_bytes()[:5000])
+    assert "not a readable" in checks.check_picture(picture, (1080, 1350))[0]
+    Image.new("RGB", (1080, 1350), "#ffffff").save(picture)
+    assert "is empty" in checks.check_picture(picture, (1080, 1350))[0]
+    assert "expected" in checks.check_picture(picture, (1080, 1080))[-1]
+
+
+def test_a_film_without_movement_is_found(tmp_path):
+    page = draw.Page((320, 320), "#043020")
+    page.shape("ellipse", (40, 40, 200, 200), "#ffffff")
+    path = tmp_path / "still.mp4"
+    studio._write_film(layouts.Film(7, lambda now: page.image, [page]), path, (320, 320), 25)
+    found = checks.check_film(path, (320, 320), 7, rules.load_settings("formats")["video"])
+    assert found == ["still.mp4 hardly moves"]
+
+
+def test_covered_overlapping_and_faint_text_is_found():
+    page = draw.Page((1080, 1080), "#ffffff")
+    page.text("Mittagessen", (100, 100, 800, 100), 80, "#141414")
+    assert checks.check_page(page, (0, 0, 0, 0)) == []
+    page.text("Darüber", (120, 110, 800, 100), 80, "#eeeeee")
+    picture, words = draw.note("Zettel", 300, "#e7fe65", "#1b2f6b", 5)
+    page.stick(picture, (300, 140), words)
+    found = " ".join(checks.check_page(page, (0, 0, 0, 0)))
+    for problem in (
+        "texts overlap",
+        "too little contrast: Darüber",
+        "text is covered: Mittagessen",
+    ):
+        assert problem in found
+    page = draw.Page((1080, 1080), "#ffffff")
+    page.text("Am Rand", (0, 0, 800, 100), 80, "#141414")
+    assert "safe area" in checks.check_page(page, (0.06, 0.06, 0.06, 0.06))[0]
+
+
+def test_ten_different_stories_are_planned_and_pass_the_copy_rules():
+    plan = json.loads((BRIEFS / "story_plan.json").read_text(encoding="utf-8"))["stories"]
+    pilot_path = BRIEFS / "pilot.json"
+    _, creatives = rules.read_batch(pilot_path, CAMPAIGN["offer"]["cta"])
+    for name in ("story", "angle", "hook", "situation"):
+        assert len({story[name] for story in plan}) == 10
+    for story in plan:
+        texts = {name: story[name] for name in ("story", "persona", "angle", "hook")}
+        ad = rules.Creative(**{**vars(creatives[0]), **texts})
+        assert rules.check_copy(ad, CAMPAIGN, set()) == []
+    assert {(c.story, c.hook) for c in creatives} == {
+        (s["story"], s["hook"]) for s in plan if s["status"] == "pilot"
+    }
+
+
+def test_the_command_reports_and_fails_when_something_is_rejected(campaign, run_command, tmp_path):
+    data = json.loads((BRIEFS / "pilot.json").read_text(encoding="utf-8"))
+    path = tmp_path / "one.json"
+    story = only(data)
+    path.write_text(json.dumps(story), encoding="utf-8")  # One story without a batch.
+    assert "1 of 1 ads" in run_command("make_creatives", str(path), output="one")
+    story["hook"] = "Heute gratis"
+    path.write_text(json.dumps(story), encoding="utf-8")
+    with pytest.raises(CommandError, match="1 ads were rejected"):
+        run_command("make_creatives", str(path), output="one")
+    with pytest.raises(CommandError, match="simple folder name"):
+        run_command("make_creatives", str(path), output="../one")
+
+
+@pytest.mark.django_db
+@pytest.mark.urls("inbound.urls")
+def test_the_creative_id_reaches_the_form_and_the_test_lead(client, pilot):
+    key = pilot.entries[2]["creative_id"]
+    page = client.get("/" + pilot.entries[2]["form_link"])
+    form = page.context["form"]
+    assert form.initial["creative_id"] == key
+    details = {"name": "Test", "company": "Test", "email": "t@example.com", "headcount": 80}
+    client.post("/", {**form.initial, **details})
+    assert Lead.objects.get().creative_id == key

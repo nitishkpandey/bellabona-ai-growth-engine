@@ -1,0 +1,312 @@
+"""Turn a brief into a folder with approved ads, rejected ads, an index and a contact sheet."""
+
+import hashlib
+import json
+import re
+import shutil
+import time
+import uuid
+from collections.abc import Iterator
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+import imageio_ffmpeg
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.template.loader import render_to_string
+from PIL import Image
+
+from inbound.models import identifier
+
+from .checks import check_film, check_index, check_page, check_picture
+from .draw import MissingAsset, Page
+from .layouts import LAYOUTS, Film, Sheet
+from .rules import BriefProblem, Creative, check_copy, load_settings, prepare, read_batch
+
+INDEX_FILES = {"index.html", "index.json", "contact_sheet.png"}
+INDEX_FIELDS = {"batch", "campaign", "note", "human_review", "creatives"}
+MEDIA = re.compile(r"static\.png|slide-[1-9]\d*\.png|video\.mp4")
+NOTE = "Entwürfe für eine Fallstudie. Nicht veröffentlicht und nicht von Bella&Bona freigegeben."
+HUMAN_REVIEW = [
+    "Rechtschreibung, Ton und Witz der deutschen Texte",
+    "Ob jede Aussage stimmt, auch in Bildern und zwischen den Zeilen",
+    "Ob Farben, Schrift und Name so verwendet werden dürfen",
+    "Ob der Preis mit oder ohne Mehrwertsteuer gilt",
+    "Ob Bella&Bona am Zielort liefert",
+    "Ob sich die Ideen wirklich unterscheiden und der Film verständlich ist",
+]
+
+
+@dataclass(frozen=True)
+class Result:
+    folder: Path
+    entries: list[dict]
+    seconds: float
+
+
+def output_folder(name: str) -> Path:
+    """Only a named folder directly below var/creatives."""
+    root = (settings.VAR_DIR / "creatives").resolve()
+    folder = root / name
+    if not name or Path(name).name != name or name.startswith(".") or folder.is_symlink():
+        raise BriefProblem("The output must be a simple folder name. It is made in var/creatives.")
+    return folder
+
+
+def _own_files(entry: dict) -> set[str]:
+    """The files an index entry lists. Anything the studio would not write is an error."""
+    key, files = entry["creative_id"], entry["files"]
+    folder = f"{'approved' if entry['approved'] else 'rejected'}/{key}"
+    identifier(key)
+    if set(entry["digests"]) != set(files):
+        raise ValueError("files and digests differ")
+    for name in files:
+        place, _, file = name.rpartition("/")
+        if place != folder or not MEDIA.fullmatch(file):
+            raise ValueError(f"unexpected file {name}")
+    return set(files)
+
+
+def last_run(folder: Path) -> dict[str, dict]:
+    """Entries of the batch in this folder. Refuses a folder holding anything else.
+
+    Missing or damaged files of the batch are fine, they are rendered again.
+    """
+    if not folder.exists():
+        return {}
+    if not folder.is_dir():
+        raise BriefProblem(f"{folder.name} is a file, not a folder.")
+    found = [path for path in folder.rglob("*") if path.is_symlink() or path.name != ".DS_Store"]
+    if not found:
+        return {}
+    refused = f"The folder {folder.name} holds other files, so it is not replaced"
+    index = folder / "index.json"
+    if any(path.is_symlink() for path in found) or not index.is_file():
+        raise BriefProblem(f"{refused}.")
+    try:
+        data = json.loads(index.read_text(encoding="utf-8"))
+        if set(data) != INDEX_FIELDS or data["note"] != NOTE:
+            raise ValueError("not an index of this studio")
+        entries = {entry["creative_id"]: entry for entry in data["creatives"]}
+        files = INDEX_FILES.union(*(_own_files(entry) for entry in entries.values()))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, ValidationError) as error:
+        raise BriefProblem(f"{refused}: its index.json is not from this command.") from error
+    folders = {"approved", "rejected"}
+    folders |= {f"{place}/{key}" for place in folders for key in entries}
+    for path in found:
+        name = path.relative_to(folder).as_posix()
+        if name not in (folders if path.is_dir() else files):
+            raise BriefProblem(f"{refused}: {name}")
+    return entries
+
+
+def _install(work: Path, folder: Path) -> None:
+    """Swap in the new batch. The old one is deleted only after the new one is in place."""
+    kept = work.with_name(f"{work.name}-previous")
+    if folder.exists():
+        folder.rename(kept)
+    try:
+        last_run(kept)  # Again, because a file may have been added while rendering.
+        work.rename(folder)
+    except BaseException as error:
+        if kept.exists():
+            try:
+                kept.rename(folder)
+            except OSError:
+                raise BriefProblem(f"The swap failed. The last batch is kept in {kept}") from error
+        raise
+    shutil.rmtree(kept, ignore_errors=True)
+
+
+def _fingerprint(creative: Creative, words: dict) -> str:
+    """Changes whenever the brief, the campaign, the settings, a font or the program changes."""
+    here = Path(__file__).parent
+    parts = [json.dumps([asdict(creative), words], sort_keys=True, ensure_ascii=False).encode()]
+    for pattern in ("*.py", "settings/*.json", "assets/*.ttf"):
+        parts += [path.read_bytes() for path in sorted(here.glob(pattern))]
+    return hashlib.sha256(b"\0".join(parts)).hexdigest()[:16]
+
+
+def _digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _write_film(film: Film, path: Path, size: tuple[int, int], fps: int) -> None:
+    writer = imageio_ffmpeg.write_frames(
+        str(path),
+        size,
+        fps=fps,
+        codec="libx264",
+        pix_fmt_in="rgb24",
+        pix_fmt_out="yuv420p",
+        macro_block_size=2,
+        output_params=["-crf", "18", "-movflags", "+faststart", "-loglevel", "error"],
+    )
+    writer.send(None)
+    try:
+        for number in range(round(film.seconds * fps)):
+            writer.send(film.frame(number / fps).tobytes())
+    finally:
+        writer.close()
+
+
+def draw_creative(creative: Creative, words: dict, folder: Path) -> tuple[list[Path], list[str]]:
+    """Write the files of one ad and return them with everything that is wrong with them."""
+    formats, brand = load_settings("formats"), load_settings("brand")
+    wanted = formats["platforms"][creative.platform][creative.format]
+    size = (wanted["size"][0], wanted["size"][1])
+    sheet = Sheet(size, tuple(wanted["safe"]), brand["themes"][creative.theme])
+    drawn = LAYOUTS[creative.layout][creative.format](sheet, words)
+    folder.mkdir(parents=True)
+    if isinstance(drawn, Film):
+        path = folder / "video.mp4"
+        _write_film(drawn, path, size, formats["video"]["fps"])
+        pages, files = drawn.stills, [path]
+        problems = check_film(path, size, drawn.seconds, formats["video"])
+    else:
+        pages = [drawn] if isinstance(drawn, Page) else drawn
+        names = ["static.png"] if isinstance(drawn, Page) else None
+        files = []
+        for number, page in enumerate(pages, 1):
+            files.append(folder / (names[0] if names else f"slide-{number}.png"))
+            page.image.save(files[-1])
+        problems = [problem for path in files for problem in check_picture(path, size)]
+    for page in pages:
+        problems += check_page(page, sheet.safe)
+    return files, list(dict.fromkeys(problems))
+
+
+def _reuse(old: Path, entry: dict | None, fingerprint: str, target: Path) -> bool:
+    """Copy an approved ad from the last run if nothing changed and the files are intact."""
+    if not entry or not entry["approved"] or entry["fingerprint"] != fingerprint:
+        return False
+    for name, digest in entry["digests"].items():
+        if not (old / name).is_file() or _digest(old / name) != digest:
+            return False
+    target.mkdir(parents=True)
+    for name in entry["files"]:
+        shutil.copyfile(old / name, target / Path(name).name)
+    return True
+
+
+def make_batch(brief: Path, output: str, campaign: dict, known_companies: set[str]) -> Result:
+    """Render the whole brief into a new folder, then swap it in. A crash leaves the old one."""
+    started = time.monotonic()
+    batch, creatives = read_batch(brief, campaign["offer"]["cta"])
+    folder = output_folder(output)
+    old = last_run(folder)
+    work = folder.parent / f".{output}-{uuid.uuid4().hex[:8]}"
+    (work / "approved").mkdir(parents=True, mode=0o700)
+    try:
+        entries = [
+            _make(creative, campaign, known_companies, work, folder, old) for creative in creatives
+        ]
+        if problems := check_index(work, entries):
+            raise BriefProblem("; ".join(problems))
+        _contact_sheet(work, entries)
+        _write_index(work, batch, campaign, entries)
+        _install(work, folder)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return Result(folder, entries, time.monotonic() - started)
+
+
+def _make(
+    creative: Creative,
+    campaign: dict,
+    known_companies: set[str],
+    work: Path,
+    folder: Path,
+    old: dict[str, dict],
+) -> dict:
+    started = time.monotonic()
+    key = creative.creative_id
+    reasons = check_copy(creative, campaign, known_companies)
+    place, files, fingerprint, reused = work / "approved" / key, [], "", False
+    if not reasons:
+        words = prepare(creative, campaign)
+        fingerprint = _fingerprint(creative, words)
+        reused = _reuse(folder, old.get(key), fingerprint, place)
+        if reused:
+            assert key in old  # noqa: S101 - _reuse only accepts an entry of the last run
+            files = [work / name for name in old[key]["files"]]
+        else:
+            try:
+                files, reasons = draw_creative(creative, words, place)
+            except MissingAsset as problem:
+                reasons = [str(problem)]
+    if reasons and place.exists():
+        moved = work / "rejected" / key
+        moved.parent.mkdir(exist_ok=True)
+        place.rename(moved)
+        files = [moved / path.name for path in files]
+    names = [path.relative_to(work).as_posix() for path in files]
+    return {
+        "creative_id": key,
+        "story": creative.story,
+        "persona": creative.persona,
+        "angle": creative.angle,
+        "hook": creative.hook,
+        "format": creative.format,
+        "platform": creative.platform,
+        "cta": creative.cta,
+        "approved": not reasons,
+        "status": "automatic checks passed, human review open" if not reasons else "rejected",
+        "reasons": reasons,
+        "files": names,
+        "digests": {name: _digest(work / name) for name in names},
+        "fingerprint": fingerprint,
+        "form_link": f"?creative_id={key}",
+        "reused": reused,
+        "seconds": round(time.monotonic() - started, 2),
+    }
+
+
+def _previews(root: Path, entry: dict) -> Iterator[Image.Image]:
+    for name in entry["files"]:
+        if not name.endswith(".mp4"):
+            with Image.open(root / name) as picture:
+                yield picture.convert("RGB")
+            continue
+        frames = imageio_ffmpeg.read_frames(str(root / name), pix_fmt="rgb24")
+        info = next(frames)
+        total = round(info["duration"] * info["fps"])
+        wanted = {round(total * share) for share in (0.1, 0.3, 0.55, 0.95)}
+        for number, frame in enumerate(frames):
+            if number in wanted:
+                yield Image.frombytes("RGB", info["size"], frame)
+
+
+def _contact_sheet(root: Path, entries: list[dict]) -> None:
+    """One row per approved ad: all slides, or four moments of a video."""
+    height, label, width = 360, 54, 2000
+    shown = [entry for entry in entries if entry["approved"]]
+    page = Page((width, 40 + (height + label + 30) * max(len(shown), 1)), "#ffffff")
+    top = 20
+    for entry in shown:
+        title = (
+            f"{entry['creative_id']}, {entry['format']}, {entry['platform']}, {entry['persona']}"
+        )
+        page.text(title, (30, top, width - 60, 40), 30, "#141414", weight=600)
+        left = 30
+        for picture in _previews(root, entry):
+            small = picture.resize((round(picture.width * height / picture.height), height))
+            page.image.paste(small, (left, top + label - 8))
+            left += small.width + 14
+        top += height + label + 30
+    page.image.save(root / "contact_sheet.png")
+
+
+def _write_index(root: Path, batch: str, campaign: dict, entries: list[dict]) -> None:
+    data = {
+        "batch": batch,
+        "campaign": campaign["version"],
+        "note": NOTE,
+        "human_review": HUMAN_REVIEW,
+        "creatives": entries,
+    }
+    text = json.dumps(data, ensure_ascii=False, indent=2)
+    (root / "index.json").write_text(text + "\n", encoding="utf-8")
+    (root / "index.html").write_text(
+        render_to_string("creative/index.html", data), encoding="utf-8"
+    )

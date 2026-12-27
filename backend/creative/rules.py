@@ -1,0 +1,194 @@
+"""What a brief must contain and what an ad may say. No drawing and no files written.
+
+These checks find known kinds of mistakes. They cannot prove that a text is true or well written,
+so every creative still needs a person's review.
+"""
+
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+from django.core.exceptions import ValidationError
+
+from inbound.models import identifier
+
+SETTINGS = Path(__file__).parent / "settings"
+FORMATS = ("static", "carousel", "video")
+STORY_TEXT = ("story", "persona", "angle", "hook", "layout", "theme")
+# Fields of each layout: how many texts it needs. None stands for one single text.
+SCENES = {
+    "notes": {"notes": (4, 8), "question": None},
+    "plan": {"rooms": (4, 6), "table": None, "need": None, "contrast": None},
+}
+
+
+class BriefProblem(Exception):
+    """The brief cannot be read as a whole, so nothing is rendered."""
+
+
+@dataclass(frozen=True)
+class Creative:
+    """One ad with everything needed to draw it. A carousel is one ad."""
+
+    creative_id: str
+    format: str
+    platform: str
+    story: str
+    persona: str
+    angle: str
+    hook: str
+    cta: str
+    layout: str
+    theme: str
+    facts: list[str]
+    scene: dict
+
+
+def load_settings(name: str) -> dict:
+    return json.loads((SETTINGS / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def price_words(offer: dict) -> str:
+    low, high = (f"{offer[f'{end}_cents'] / 100:.2f}".replace(".", ",") for end in ("min", "max"))
+    return f"{low} bis {high} €"
+
+
+def _is_text(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _need(condition: object, message: str) -> None:
+    if not condition:
+        raise BriefProblem(message)
+
+
+def _only(data: object, required: set[str], optional: set[str], where: str) -> dict:
+    _need(isinstance(data, dict), f"{where}: an object is expected.")
+    assert isinstance(data, dict)  # noqa: S101 - checked in the line above, for the type checker
+    missing, unknown = required - set(data), set(data) - required - optional
+    _need(not missing, f"{where}: missing {', '.join(sorted(missing))}.")
+    _need(not unknown, f"{where}: unknown {', '.join(sorted(unknown))}.")
+    return data
+
+
+def _check_scene(layout: str, scene: object, where: str) -> dict:
+    _need(layout in SCENES, f"{where}: unknown layout {layout}.")
+    fields = SCENES[layout]
+    scene = _only(scene, set(fields), set(), f"{where}, scene")
+    for name, count in fields.items():
+        value = scene[name]
+        if count is None:
+            _need(_is_text(value), f"{where}: {name} must be a text.")
+        else:
+            valid = isinstance(value, list) and all(map(_is_text, value))
+            _need(valid, f"{where}: {name} must be a list of texts.")
+            _need(count[0] <= len(value) <= count[1], f"{where}: {name} needs {count} texts.")
+    return scene
+
+
+def read_batch(path: Path, default_cta: str) -> tuple[str, list[Creative]]:
+    """Read one story or a batch of stories. Any structural mistake stops the whole run."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise BriefProblem(f"The brief {path.name} is not readable JSON.") from error
+    if isinstance(data, dict) and "stories" not in data:
+        data = {"batch": data.get("story"), "stories": [data]}
+    data = _only(data, {"batch", "stories"}, set(), "Batch")
+    _need(_is_text(data["batch"]), "Batch: the name must be a text.")
+    _need(isinstance(data["stories"], list) and data["stories"], "Batch: stories are missing.")
+    brand, formats = load_settings("brand"), load_settings("formats")
+    found: list[Creative] = []
+    for number, story in enumerate(data["stories"], 1):
+        where = f"Story {number}"
+        required = {*STORY_TEXT, "facts", "scene", "creatives"}
+        story = _only(story, required, {"cta"}, where)
+        for name in STORY_TEXT:
+            _need(_is_text(story[name]), f"{where}: {name} must be a text.")
+        cta = story.get("cta", default_cta)
+        _need(_is_text(cta), f"{where}: cta must be a text.")
+        _need(story["theme"] in brand["themes"], f"{where}: unknown theme {story['theme']}.")
+        facts = story["facts"]
+        valid = isinstance(facts, list) and len(facts) == 3 and all(map(_is_text, facts))
+        _need(valid, f"{where}: exactly three facts are needed.")
+        scene = _check_scene(story["layout"], story["scene"], where)
+        _need(isinstance(story["creatives"], list), f"{where}: creatives must be a list.")
+        _need(bool(story["creatives"]), f"{where}: creatives are missing.")
+        for item in story["creatives"]:
+            item = _only(item, {"creative_id", "format", "platform"}, set(), f"{where}, creative")
+            key = item["creative_id"]
+            # The same rule as the request form, so every ID can be carried through.
+            _need(_is_text(key) and len(key) <= 64, f"{where}: invalid creative_id.")
+            try:
+                identifier(key)
+            except ValidationError as error:
+                raise BriefProblem(f"{where}: invalid creative_id.") from error
+            _need(item["format"] in FORMATS, f"{key}: unknown format {item['format']}.")
+            _need(
+                _is_text(item["platform"]) and item["platform"] in formats["platforms"],
+                f"{key}: unknown platform {item['platform']}.",
+            )
+            texts = {name: story[name] for name in STORY_TEXT}
+            found.append(Creative(**item, **texts, cta=cta, facts=facts, scene=scene))
+    # File systems on macOS and Windows treat "A" and "a" as the same folder.
+    keys = [creative.creative_id.lower() for creative in found]
+    double = sorted({key for key in keys if keys.count(key) > 1})
+    _need(not double, f"Duplicate creative_id: {', '.join(double)}.")
+    return data["batch"], found
+
+
+def _free_texts(creative: Creative) -> list[str]:
+    scene = [
+        v for value in creative.scene.values() for v in ([value] if _is_text(value) else value)
+    ]
+    return [creative.angle, creative.hook, creative.cta, *scene]
+
+
+def check_copy(creative: Creative, campaign: dict, known_companies: set[str]) -> list[str]:
+    """Reasons why this creative must not be made. An empty list means no known mistake."""
+    brand, facts = load_settings("brand"), load_settings("facts")
+    reasons = []
+    if creative.persona not in brand["personas"]:
+        reasons.append(f"no approved wording for persona {creative.persona}")
+    if creative.cta not in {campaign["offer"]["cta"], *brand["ctas"]}:
+        reasons.append("the call to action is not approved")
+    if campaign["locale"] != "de-DE" or campaign["offer"]["currency"] != "EUR":
+        reasons.append("the wording only fits German ads with prices in euros")
+    reasons += [f"unknown fact {name}" for name in creative.facts if name not in facts["facts"]]
+    for text in _free_texts(creative):
+        reasons += [
+            f"{rule['reason']}: {text}"
+            for rule in facts["forbidden"]
+            if re.search(rule["pattern"], text, 0 if rule.get("match_case") else re.I)
+        ]
+        if odd := set(re.findall(r"[^\x20-\x7eÄÖÜäöüßéèàç–…’€„“]", text)):
+            reasons.append(f"characters the fonts may not have: {' '.join(sorted(odd))}")
+        if left := set(re.findall(r"\{.*?\}|[{}]", text)) - {"{price}"}:
+            reasons.append(f"unknown placeholder {', '.join(sorted(left))}")
+        if any(re.search(rf"\b{re.escape(n)}\b", text, re.I) for n in known_companies):
+            reasons.append(f"customer or company that is not confirmed: {text}")
+        if campaign["city"].lower() in text.lower() and re.search(r"liefer|küche|koch", text, re.I):
+            reasons.append(f"delivery in {campaign['city']} is not confirmed: {text}")
+    return list(dict.fromkeys(reasons))
+
+
+def prepare(creative: Creative, campaign: dict) -> dict:
+    """All texts of one ad with the campaign's price filled in."""
+    price = price_words(campaign["offer"])
+
+    def fill(value):
+        if isinstance(value, list):
+            return [fill(item) for item in value]
+        return value.replace("{price}", price)
+
+    facts, brand = load_settings("facts")["facts"], load_settings("brand")
+    return {
+        "hook": fill(creative.hook),
+        "cta": fill(creative.cta),
+        "persona": fill(brand["personas"][creative.persona]),
+        "facts": [fill(facts[name]["text"]) for name in creative.facts],
+        "price_line": fill(facts["price"]["text"]),
+        "name": brand["name"],
+        **{name: fill(value) for name, value in creative.scene.items()},
+    }

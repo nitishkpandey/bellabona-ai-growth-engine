@@ -103,6 +103,29 @@ Recordings and transcripts are in `var/voice/SESSION_ID/`, readable only by the 
 
 Settings: `VOICE_HOME` (speech tools) and `VOICE_MODEL_URL` (only an address on this computer is accepted). The persona, prices and model come from the campaign, and each call keeps the values it started with.
 
+## Demo: ads from a brief
+
+One command turns a German brief into finished ads: a static picture, a carousel and a short video. Nothing is published and no AI service is used.
+
+```sh
+uv run --offline python manage.py migrate
+uv run --offline python manage.py import_campaign   # only once
+uv run --offline python manage.py make_creatives creative/briefs/pilot.json --output pilot-1
+open var/creatives/pilot-1/index.html
+```
+
+- To change an ad, edit a copy of the brief, such as its `hook` or `persona`, and run the command with a new `--output`. Prices and the usual call to action come from the campaign.
+- A second run into the same folder reuses unchanged ads.
+- A brief holds one story or a batch. Each ad has its own `creative_id`, format and platform. Once an ad was shown to people, a new text needs a new ID, otherwise results get mixed up.
+- `approved/` holds ads that passed the automatic checks, `rejected/` those that did not. The command ends with an error if any ad was rejected. `index.html` still works after moving the folder.
+- The checks refuse typed prices, offers, reviews, customers and companies from the CRM. They also refuse text that does not fit, is covered, is too small or has too little contrast. Every video is decoded.
+- The checks only find known kinds of mistakes. A person must still review spelling, truth and brand use.
+- Colours, product statements with their sources, and picture sizes are in `creative/settings/`. Colours and font match the public website. The logo is not used. Check the sizes in the ad managers before any upload.
+- The website does not list Nuremberg, so texts that claim delivery there are refused.
+- `?creative_id=…` in the address of the request form stores the ID with the test lead.
+- Ten stories are planned in `creative/briefs/story_plan.json`. Two have a layout so far.
+- The program draws all pictures. The fonts Figtree and Caveat use the SIL Open Font License, included in `creative/assets/`.
+
 ## Demo: request form
 
 The form is a separate local site without any CRM pages:
@@ -178,6 +201,9 @@ unset BACKEND_DB
 | `outreach/calls.py` | Consent, turns, booking and CRM result of a call |
 | `outreach/voice_audio.py`, `speech.py`, `speech_worker.py` | Listening, speaking and private recordings |
 | `outreach/voice_views.py` | Staff page for the call |
+| `creative/rules.py`, `settings/`, `briefs/` | What a brief needs and what an ad may say |
+| `creative/draw.py`, `layouts.py` | Text, illustrations and compositions |
+| `creative/checks.py`, `studio.py` | Checks of finished files, output folder and index |
 | `inbound/`, `config/form_settings.py` | Request form, test leads and tasks |
 | `discovery/osm.py`, `matching.py`, `services.py` | Extract, duplicates, sample, copy into the CRM |
 | `discovery/sources.py` | Chosen pages about known employers, results for review only |
@@ -202,7 +228,7 @@ uv lock --check
 uv run --offline python manage.py check
 uv run --offline python manage.py makemigrations --check --dry-run
 uv run --offline pytest -q
-uv run --offline pytest --cov=crm --cov=outreach --cov=inbound --cov=discovery --cov-report=term-missing
+uv run --offline pytest --cov=crm --cov=outreach --cov=inbound --cov=discovery --cov=creative --cov-report=term-missing
 uv run --offline ruff check .
 uv run --offline ruff format --check .
 ```

@@ -1,0 +1,43 @@
+{
+  "batch": "pilot-1",
+  "stories": [
+    {
+      "story": "bestellzettel",
+      "persona": "Office Manager",
+      "angle": "Bestellungen einsammeln",
+      "hook": "Einmal ohne Zwiebeln. Zweimal doch was anderes.",
+      "layout": "notes",
+      "theme": "pink",
+      "facts": ["choice", "browser", "price"],
+      "scene": {
+        "notes": ["Für mich ohne Zwiebeln", "Doch lieber Pasta!", "Geht das auch vegan?", "Extra scharf bitte", "Wer zahlt eigentlich?", "Bin heute zu Hause", "Dasselbe wie gestern", "Hab schon was dabei"],
+        "question": "Und wer sammelt das alles ein?"
+      },
+      "creatives": [
+        {"creative_id": "NUE-01-STATIC", "format": "static", "platform": "meta"},
+        {"creative_id": "NUE-01-CAROUSEL", "format": "carousel", "platform": "linkedin"},
+        {"creative_id": "NUE-01-VIDEO", "format": "video", "platform": "meta"}
+      ]
+    },
+    {
+      "story": "bauplan",
+      "persona": "CFO",
+      "angle": "Kantine ohne Umbau",
+      "hook": "Eine Kantine, die niemand bauen muss.",
+      "layout": "plan",
+      "theme": "green",
+      "facts": ["kitchen", "choice", "price"],
+      "scene": {
+        "rooms": ["Küche", "Kühlraum", "Spülküche", "Lager", "Lüftung", "Umkleide"],
+        "table": "Euer Esstisch",
+        "need": "Das alles gehört zu einer eigenen Kantine.",
+        "contrast": "Bei euch bleibt der Esstisch."
+      },
+      "creatives": [
+        {"creative_id": "NUE-02-STATIC", "format": "static", "platform": "linkedin"},
+        {"creative_id": "NUE-02-CAROUSEL", "format": "carousel", "platform": "meta"},
+        {"creative_id": "NUE-02-VIDEO", "format": "video", "platform": "linkedin"}
+      ]
+    }
+  ]
+}

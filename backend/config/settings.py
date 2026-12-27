@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "outreach",
     "inbound",
     "discovery",
+    "creative",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

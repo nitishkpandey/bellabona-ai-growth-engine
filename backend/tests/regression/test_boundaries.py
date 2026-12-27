@@ -26,7 +26,7 @@ def imports(path):
             yield node.module or ""
 
 
-@pytest.mark.parametrize("package", ["outreach", "inbound", "discovery"])
+@pytest.mark.parametrize("package", ["outreach", "inbound", "discovery", "creative"])
 def test_no_sending_and_network_reads_only_in_two_modules(package):
     assert modules(package)
     for path in modules(package):
@@ -84,7 +84,7 @@ def test_website_reader_only_performs_get_requests():
     assert calls == ["GET"]
 
 
-@pytest.mark.parametrize("package", ["outreach", "inbound", "discovery"])
+@pytest.mark.parametrize("package", ["outreach", "inbound", "discovery", "creative"])
 def test_no_campaign_value_is_hardcoded(package, config):
     banned = [config["city"], "Nuremberg", config["region"], config["persona"], "CFO", "1040"]
     for path in modules(package):
