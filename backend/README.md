@@ -75,6 +75,30 @@ unset BACKEND_DB
 - Everything found is stored as reported, not verified, and earns no points until a person confirms it.
 - Data from OpenStreetMap: © OpenStreetMap contributors, ODbL 1.0.
 
+## Demo: hand-picked employers
+
+A random sample from the map contains mostly small offices. This command reads a list you choose:
+
+```sh
+mkdir -p var/my-run
+export BACKEND_DB="$PWD/var/my-run/run.sqlite3"
+uv run python manage.py migrate
+uv run python manage.py import_campaign
+uv run python manage.py import_sites
+uv run python manage.py enrich_targets my-employers.csv --folder my-run
+unset BACKEND_DB
+```
+
+- The CSV needs `company`, `industry`, `website`, `address`, `city` and `address_source`. `postal_code` helps to find the distance.
+- Choosing the employers is manual. Reading, extracting, scoring and exporting are automatic.
+- It follows up to seven further pages per website (`--extra-pages`): the city's page, jobs, benefits, news. All website rules above still apply.
+- Results go to `var/<folder>/`. The command replaces earlier results there, so use a new folder for each run. The review sheet contains names, so keep it private.
+- Repeated rows count once. A repeated row with another website, industry or postal code is refused.
+- Staff in the whole city and at the site are counted apart. Only a site figure can complete a site.
+- To read chosen pages instead, such as a press release or a benefits page: `manage.py check_sources pages.csv --folder my-pages`, with the same `BACKEND_DB`. The CSV needs `employer_id`, `url` and `source_type`, and optionally `found_by`. Findings go to private files, not to the CRM.
+- For a PDF, put its text next to the list and name it in `text_file`, with `checked_on`. Form feeds separate the pages.
+- City names on English pages are in `discovery/city_names.json`.
+
 ## How it fits together
 
 | File | Responsibility |
@@ -89,6 +113,8 @@ unset BACKEND_DB
 | `outreach/` | Draft template, provenance, approval |
 | `inbound/`, `config/form_settings.py` | Request form, test leads and tasks |
 | `discovery/osm.py`, `matching.py`, `services.py` | Extract, duplicates, sample, copy into the CRM |
+| `discovery/sources.py` | Chosen pages about known employers, results for review only |
+| `discovery/targets.py` | Hand-picked employers, same audit as the random sample |
 | `discovery/web.py`, `extract.py`, `audit.py` | Website access, text extraction, review sheet |
 
 ```text

@@ -29,7 +29,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, campaign, **options):
         campaign = find_campaign(campaign)
-        run = campaign.discoveries.first()
+        run = campaign.discoveries.exclude(source__has_key="selection").first()
         if not run or not run.sample.get("ids") or run.city != campaign.city:
             raise CommandError("No sample for this campaign's city. Use discover first.")
         if len(sampled(run)) != len(run.sample["ids"]):

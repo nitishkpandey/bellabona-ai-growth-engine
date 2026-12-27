@@ -22,7 +22,7 @@ AGENCY_NAME = re.compile(r"personal|zeitarbeit|staffing|recruit", re.I)
 Status = Candidate.Status
 
 
-def _centre(places: list[RawPlace], city: str) -> tuple[float, float] | None:
+def city_centre(places: list[RawPlace], city: str) -> tuple[float, float] | None:
     for kind in ("city", "town", "village"):
         for place in places:
             named = place.tags.get("place") == kind and place.tags.get("name", "")
@@ -102,14 +102,15 @@ def _match(items: list[Candidate], run: DiscoveryRun) -> list[Candidate]:
     return kept
 
 
-def _seed_names(city: str) -> list[str]:
+def seed_names(city: str) -> list[str]:
     """Companies researched by hand. Another office of theirs is not a newly found employer."""
-    seeds = Company.objects.filter(data_class=DataClass.RESEARCH, sites__search_city=city)
-    return list(seeds.exclude(sites__site_id__startswith="osm-").values_list("name", flat=True))
+    sites = Site.objects.filter(data_class=DataClass.RESEARCH, search_city=city)
+    sites = sites.exclude(site_id__startswith="osm-").exclude(site_id__startswith="target-")
+    return list(sites.values_list("company__name", flat=True).distinct())
 
 
 def _new_employers(items: list[Candidate], city: str) -> list[list[Candidate]]:
-    seeds = _seed_names(city)
+    seeds = seed_names(city)
     groups = _employers(items)
     return [g for g in groups if not any(same_company(g[0].name, name) for name in seeds)]
 
@@ -138,7 +139,7 @@ def _employers(items: list[Candidate]) -> list[list[Candidate]]:
     return sorted(groups, key=lambda group: _order(group[0]))
 
 
-def _coverage(campaign: Campaign, source: dict, centre) -> str:
+def coverage_problem(campaign: Campaign, source: dict, centre) -> str:
     if region_slug(campaign.region) != source["region"]:
         return f"The extract covers {source['region']}, not {campaign.region}. Nothing was used."
     if centre is None:
@@ -151,14 +152,14 @@ def discover(campaign: Campaign, path: Path) -> DiscoveryRun:
     """Repeatable: a place keeps its identifier and its audit notes between runs."""
     source = read_source(path)
     places = list(read_places(path))
-    centre = _centre(places, campaign.city)
+    centre = city_centre(places, campaign.city)
     run = DiscoveryRun.objects.create(
         campaign=campaign,
         city=campaign.city,
         region=campaign.region,
         radius_km=campaign.radius_km,
         source=source,
-        coverage_warning=_coverage(campaign, source, centre),
+        coverage_warning=coverage_problem(campaign, source, centre),
     )
     if run.coverage_warning:
         return run
@@ -204,7 +205,7 @@ def choose_sample(run: DiscoveryRun, *, size: int, seed: int) -> list[str]:
     return ids
 
 
-def _company_for(item: Candidate) -> Company:
+def company_for(item: Candidate, published: str = "") -> Company:
     research = Company.objects.filter(data_class=DataClass.RESEARCH)
     for company in research:
         # Only the same legal form shares a record, because its contacts are shared too.
@@ -217,7 +218,7 @@ def _company_for(item: Candidate) -> Company:
         company_id=f"{base}-{item.candidate_id}" if taken else base,
         name=item.name,
         industry=item.industry,
-        industry_as_published=f"OpenStreetMap office type: {item.office_type}",
+        industry_as_published=published or f"OpenStreetMap office type: {item.office_type}",
     )
 
 
@@ -231,7 +232,7 @@ def promote_sample(run: DiscoveryRun) -> list[Site]:
         ).first() or Site.objects.create(
             data_class=DataClass.RESEARCH,
             site_id=item.candidate_id,
-            company=_company_for(item),
+            company=company_for(item),
             city=item.city,
             search_city=run.city,
             address=item.address,

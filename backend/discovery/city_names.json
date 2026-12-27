@@ -1,0 +1,40 @@
+{
+  "also_called": {
+    "nürnberg": [
+      "nuremberg",
+      "nuernberg"
+    ],
+    "münchen": [
+      "munich",
+      "muenchen"
+    ],
+    "köln": [
+      "cologne",
+      "koeln"
+    ],
+    "düsseldorf": [
+      "duesseldorf"
+    ]
+  },
+  "large_cities": [
+    "berlin",
+    "hamburg",
+    "münchen",
+    "köln",
+    "frankfurt",
+    "stuttgart",
+    "düsseldorf",
+    "leipzig",
+    "dresden",
+    "hannover",
+    "bremen",
+    "dortmund",
+    "augsburg",
+    "regensburg",
+    "würzburg",
+    "erlangen",
+    "fürth",
+    "bamberg",
+    "nürnberg"
+  ]
+}

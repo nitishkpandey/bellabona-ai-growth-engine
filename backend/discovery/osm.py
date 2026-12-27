@@ -11,6 +11,8 @@ from pathlib import Path
 import osmium
 from osmium.replication.server import ReplicationServer
 
+from .matching import address_key
+
 SOURCE_FIELDS = {"provider", "region", "url", "licence", "attribution", "data_date"}
 SOURCE_FIELDS |= {"retrieved_at", "acquisition"}
 
@@ -48,6 +50,19 @@ def read_places(path: Path) -> Iterator[RawPlace]:
         if "office" in tags or tags.get("man_made") == "works" or "place" in tags:
             lat, lon = _location(item) or (None, None)
             yield RawPlace(f"{item.type_str()}{item.id}", lat, lon, tags)
+
+
+def locate(path: Path, wanted: set[str]) -> dict[str, tuple[float, float]]:
+    """Coordinates of published addresses, from the local extract and not from a web service."""
+    found = {}
+    streets = osmium.filter.KeyFilter("addr:housenumber")
+    for item in osmium.FileProcessor(str(path)).with_locations().with_filter(streets):
+        tags = item.tags
+        key = address_key(f"{tags.get('addr:street', '')} {tags['addr:housenumber']}")
+        key += tags.get("addr:postcode") or f"@{tags.get('addr:city', '').casefold()}"
+        if key in wanted and key not in found and (point := _location(item)):
+            found[key] = point
+    return found
 
 
 def _record_path(path: Path) -> Path:
