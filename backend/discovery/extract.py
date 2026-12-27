@@ -596,6 +596,13 @@ def _vacancy_scope(title: str, near: str, workplace: str, city: str) -> str:
     return "city" if local and (here or not elsewhere) else "unspecified"
 
 
+def why_not_current(signal_type: str, excerpt: str, today: dt.date) -> str:
+    """What the saved words of a signal say against it: expired, planned or cancelled."""
+    if signal_type == "office_or_hr_vacancy":
+        return "expired" if _has(_FILLED, excerpt) or _expired(excerpt, today) else ""
+    return _not_done(excerpt, today)
+
+
 def signals(text: str, city: str, kind: str, today: dt.date) -> list[Signal]:
     """Current office or HR vacancies on career pages, and office openings or moves anywhere."""
     return [s for s in _signals(text, city, kind, today) if not s.reason]

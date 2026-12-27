@@ -43,6 +43,25 @@ Imports can be repeated safely. An import that disagrees with the CRM stops and 
 
 A draft for a company that is not a qualified lead is labelled as an internal preview. Reviewing needs the permission "Can approve or reject drafts". The wording lives in `outreach/copy/email_de.json`.
 
+## Demo: message sequences
+
+`draft_sequences` drafts three emails and three LinkedIn messages for the ten best-ranked employers of a saved run:
+
+```sh
+uv run --offline python manage.py draft_sequences --folder my-sequences
+```
+
+- `--run RUN_ID` uses an older run, `--limit 5` changes the number of employers. The persona, language, channels and number of steps come from the campaign settings saved with the run.
+- Only eligible research companies count. Excluded companies and a second record of the same employer are left out. If fewer than ten remain, the command shows the shortfall and does not fill it up.
+- `--include-unverified` adds companies that still need checking, as an internal preview. It only works with a separate database: copy a pilot database, set `BACKEND_DB` to the copy and run `migrate` first.
+- The first message opens with the newest current signal, such as a job advert, or else with the published address. Without a source there is no draft.
+- A signal is current if it is verified, local and dated, and its date is recent enough and not after the day the page was read, which cannot be in the future. For a move, enter the day it happened as the event date; for a job advert, the day it was published. The day of checking never makes old news current. Signals whose saved excerpt says cancelled, planned, expired or filled are not used, and neither are signals withdrawn or corrected since the run.
+- The limits are 60 days for a job advert and 180 for an opening or move. These are assumptions, set in `config/settings.py` (`SIGNAL_MAX_AGE_DAYS`). A campaign can change them under later settings: `"outreach": {"signal_max_age_days": {"office_or_hr_vacancy": 30}}`. The next scoring run uses the new value.
+- Review the drafts in the admin as described above. Running the command again keeps edits and decisions. Name a new folder each time; `sequences.csv` there shows the current status.
+- If a fact, its source, the date of a signal or the wording changes, new drafts are created next to the old ones.
+- Rank, score, eligibility, buyer and run ID in the export belong to the selected run. The admin shows the run a draft was first made from.
+- The wording and suggested days are in `outreach/copy/sequence_de.json`. These are fixed templates: no AI model writes them. The days are suggestions only and nothing is scheduled or sent.
+
 ## Demo: request form
 
 The form is a separate local site without any CRM pages:
@@ -110,7 +129,9 @@ unset BACKEND_DB
 | `crm/importers.py`, `crm/exports.py` | Files in and out |
 | `crm/safety.py` | The simulation-only decision |
 | `crm/admin.py`, `crm/management/commands/` | Thin entry points |
-| `outreach/` | Draft template, provenance, approval |
+| `outreach/services.py`, `models.py` | Single draft, sources, approval |
+| `outreach/signals.py` | Decides whether a signal is current enough to write about |
+| `outreach/sequences.py`, `outreach/copy/` | Message sequences and their export, all wording |
 | `inbound/`, `config/form_settings.py` | Request form, test leads and tasks |
 | `discovery/osm.py`, `matching.py`, `services.py` | Extract, duplicates, sample, copy into the CRM |
 | `discovery/sources.py` | Chosen pages about known employers, results for review only |
@@ -165,3 +186,7 @@ The other seven cases (A08, A09, A11, A16, A17, A21, A22) belong to later milest
 ## Personal data
 
 The database, secret key and exports live in `var/`, which is private to your user account and ignored by Git. To erase a person, delete the contact in the admin, remove them from the research CSV (otherwise the next import restores them) and delete old exports. Do not type names into evidence values: run history copies the values and links (not the excerpts) and cannot be edited. The website cache in `var/cache/` can hold names for up to 24 hours, or until the next audit. Delete that folder to clear it at once.
+
+## Milestone 3A type check
+
+With development dependencies installed, run `uv run --offline pyright --pythonpath .venv/bin/python outreach crm/exports.py` from this directory. The lockfile pins Pyright and Django stubs for development. The wider diagnostic check adds the other apps with `uv run --offline pyright --pythonpath .venv/bin/python config crm discovery inbound outreach`. Existing diagnostics outside the outreach scope are tracked separately.

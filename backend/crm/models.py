@@ -374,6 +374,8 @@ class CampaignRun(ImmutableModel):
     coverage_warning = models.TextField(blank=True)
     notes = models.JSONField(default=list)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Django adds this from ScoreResult.run. Declared for type checkers only.
+    results: "models.Manager[ScoreResult]"
 
     class Meta:
         ordering = ["-created_at"]
@@ -385,6 +387,7 @@ class CampaignRun(ImmutableModel):
 
 class ScoreResult(ImmutableModel):
     run = models.ForeignKey(CampaignRun, on_delete=models.PROTECT, related_name="results")
+    run_id: uuid.UUID  # Django adds this from run. Declared for type checkers only.
     site = models.ForeignKey(Site, on_delete=models.PROTECT, related_name="results")
     rank = models.PositiveIntegerField()
     site_ref = models.CharField(max_length=120)

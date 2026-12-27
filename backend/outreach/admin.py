@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib import admin, messages
+from django.contrib.auth.models import PermissionsMixin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import HttpResponseRedirect
 from django.utils.html import format_html_join
@@ -7,6 +8,11 @@ from django.utils.html import format_html_join
 from crm.admin import link
 
 from .models import Draft
+from .services import fact_status
+
+
+def can_review(user: object) -> bool:
+    return isinstance(user, PermissionsMixin) and user.has_perm("outreach.review_draft")
 
 
 class DraftForm(forms.ModelForm):
@@ -33,8 +39,18 @@ class DraftForm(forms.ModelForm):
 class DraftAdmin(admin.ModelAdmin):
     """Review one draft at a time. The buttons act on the text shown on the page."""
 
-    list_display = ("result", "persona", "channel", "step", "status", "preview", "reviewed_by")
-    list_filter = ("status", "persona", "channel")
+    list_display = (
+        "company",
+        "result",
+        "persona",
+        "channel",
+        "step",
+        "status",
+        "preview",
+        "reviewed_by",
+    )
+    list_filter = ("status", "persona", "channel", "step")
+    search_fields = ("result__company_name", "result__site_ref")
     list_select_related = ("result__run", "reviewed_by")
     form = DraftForm
     fields = (
@@ -49,6 +65,7 @@ class DraftAdmin(admin.ModelAdmin):
         "buyer",
         "channel",
         "step",
+        "timing",
         "result",
         "run",
         "template_version",
@@ -58,6 +75,10 @@ class DraftAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False  # Drafts come from the generator, so they always carry their sources.
+
+    @admin.display(description="Company", ordering="result__company_name")
+    def company(self, obj):
+        return obj.result.company_name
 
     @admin.display(description="Use")
     def preview(self, obj):
@@ -77,11 +98,12 @@ class DraftAdmin(admin.ModelAdmin):
     def sources(self, obj):
         return format_html_join(
             "",
-            "<p>{}: {}<br>{}</p>",
+            "<p>{}: {} ({})<br>{}</p>",
             (
                 (
                     f["field"],
                     f["value"],
+                    fact_status(f) if "confidence" in f else "from the brief",
                     link(f["source_url"]) if "source_url" in f else f["source"],
                 )
                 for f in obj.provenance
@@ -89,12 +111,12 @@ class DraftAdmin(admin.ModelAdmin):
         )
 
     def render_change_form(self, request, context, *args, **kwargs):
-        context["can_review"] = request.user.has_perm("outreach.review_draft")
+        context["can_review"] = can_review(request.user)
         return super().render_change_form(request, context, *args, **kwargs)
 
     def save_model(self, request, obj, form, change):
         deciding = {"_approve", "_reject"} & set(request.POST)
-        if deciding and not request.user.has_perm("outreach.review_draft"):
+        if deciding and not can_review(request.user):
             raise PermissionDenied
         shown = {name: getattr(obj, name).replace("\r\n", "\n") for name in Draft.CONTENT}
         stored = Draft.objects.filter(pk=obj.pk).values(*Draft.CONTENT).get()

@@ -84,6 +84,10 @@ AUTH_PASSWORD_VALIDATORS = [
 LANGUAGE_CODE = "en-gb"
 TIME_ZONE = "Europe/Berlin"
 USE_TZ = True
+
+# Outreach: how many days a dated signal stays a reason to write. These are assumptions, not
+# from the brief. A campaign can override them: outreach -> signal_max_age_days.
+SIGNAL_MAX_AGE_DAYS = {"office_or_hr_vacancy": 60, "office_opening_or_move": 180}
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Mail is discarded. Nothing in this project sends messages.

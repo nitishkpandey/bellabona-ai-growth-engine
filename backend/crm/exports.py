@@ -24,7 +24,7 @@ def safe_cell(value):
     return _RISKY_INSIDE.sub(r"\1'", value)
 
 
-def _yes(value: bool) -> str:
+def yes_no(value: bool) -> str:
     return "yes" if value else "no"
 
 
@@ -68,7 +68,7 @@ def _row(result) -> dict:
         "eligibility": result.eligibility,
         "eligibility_reasons": " | ".join(result.eligibility_reasons),
         "score": result.score,
-        "low_priority": _yes(result.low_priority),
+        "low_priority": yes_no(result.low_priority),
     }
     for factor in result.factors:
         row[f"{factor['factor']}_points"] = factor["points"]
@@ -78,7 +78,7 @@ def _row(result) -> dict:
         **row,
         **_contact(result),
         "evidence_links": " | ".join(sources),
-        "qualified": _yes(result.qualified),
+        "qualified": yes_no(result.qualified),
         "outbound_allowed": "no",
         "data_class": result.run.data_class,
         "campaign_version": result.run.campaign_version,
@@ -86,17 +86,19 @@ def _row(result) -> dict:
     }
 
 
+def rows_to_csv(rows: list[dict]) -> str:
+    """The byte order mark makes Excel read umlauts correctly."""
+    out = io.StringIO(newline="")
+    if rows:
+        writer = csv.DictWriter(out, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows({k: safe_cell(v) for k, v in row.items()} for row in rows)
+    return "\ufeff" + out.getvalue()
+
+
 def run_to_csv(run: CampaignRun) -> str:
     results = run.results.order_by("rank").select_related("run", "site__company")
     rows = [_row(r) for r in results.prefetch_related("site__company__contacts")]
-    # The byte order mark makes Excel read umlauts correctly.
-    out = io.StringIO("\ufeff", newline="")
-    out.seek(0, io.SEEK_END)
     if not rows:
-        csv.writer(out).writerow(["warning"])
-        csv.writer(out).writerow([safe_cell(run.coverage_warning or "This run has no results.")])
-        return out.getvalue()
-    writer = csv.DictWriter(out, fieldnames=list(rows[0]))
-    writer.writeheader()
-    writer.writerows({k: safe_cell(v) for k, v in row.items()} for row in rows)
-    return out.getvalue()
+        rows = [{"warning": run.coverage_warning or "This run has no results."}]
+    return rows_to_csv(rows)
