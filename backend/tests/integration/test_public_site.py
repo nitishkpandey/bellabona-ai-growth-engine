@@ -139,6 +139,12 @@ print(Lead.objects.count(), FollowUpTask.objects.count())
     assert not [word for word in ("Erika", "Musterwerk", "erika@") if word in done.stderr]
 
 
+def test_production_makes_no_spreadsheet_of_the_leads(production):
+    done = production("-c", VISIT + 'call_command("export_leads", csv=True)')
+    assert "Make the spreadsheet in your own CRM" in done.stderr
+    assert done.returncode != 0 and done.stdout == ""
+
+
 def test_production_serves_only_the_page_over_https(production):
     done = production(
         "-c",
