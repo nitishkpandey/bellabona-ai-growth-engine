@@ -34,7 +34,7 @@ def _speak(call: VoiceCall, text: str, keep_as: Path | None) -> bytes | None:
     try:
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "reply.wav"
-            speech.say(text, path)
+            speech.say(text, path, language=voice.language_of(call))
             sound = path.read_bytes()
     except speech.SpeechProblem as problem:
         logger.warning("Call %s: no sound for a reply. %s", call.pk, problem)
@@ -97,7 +97,7 @@ def _hear(call: VoiceCall, number: int, path: Path, recording: bytes) -> str:
     path.touch(mode=0o600)
     path.write_bytes(recording)
     try:
-        return speech.hear(path)
+        return speech.hear(path, language=voice.language_of(call))
     except speech.SpeechProblem as problem:
         logger.warning("Call %s: turn %s was not heard. %s", call.pk, number, problem)
         raise

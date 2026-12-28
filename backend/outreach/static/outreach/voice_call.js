@@ -2,6 +2,8 @@
 // The microphone is requested in exactly one place, and only for a call with consent.
 const base = document.body.dataset.base;
 const byId = (id) => document.getElementById(id);
+const words = JSON.parse(byId("words").textContent);  // In the language of the call.
+const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, name) => values[name]);
 const LOUD = 0.015, SILENCE_MS = 900, MAX_MS = 25000, NOTHING_MS = 9000;
 let audio, stream, capture = null, over = false;
 let turn = Number(document.body.dataset.turn || 0);
@@ -14,7 +16,7 @@ function show(text, live = false) {
 function log(who, text, note = "") {
   const item = document.createElement("li");
   item.className = who;
-  item.textContent = (who === "prospect" ? "Sie: " : "KI: ") + text;
+  item.textContent = (who === "prospect" ? words.you : words.assistant) + text;
   if (note) item.append(Object.assign(document.createElement("small"), { textContent: note }));
   byId("log").append(item);
 }
@@ -23,8 +25,8 @@ async function send(path, body) {
   const response = await fetch(base + path, {
     method: "POST", body, headers: { "X-CSRFToken": document.body.dataset.token },
   });
-  const data = await response.json().catch(() => ({ error: "Unerwartete Antwort." }));
-  if (!response.ok) throw new Error(data.error || "Fehler " + response.status);
+  const data = await response.json().catch(() => ({ error: words.bad_answer }));
+  if (!response.ok) throw new Error(data.error || words.error + " " + response.status);
   return data;
 }
 
@@ -35,22 +37,6 @@ async function play(sound) {
   source.buffer = await audio.decodeAudioData(bytes.buffer);
   source.connect(audio.destination);
   await new Promise((resolve) => { source.onended = resolve; source.start(); });
-}
-
-function wav(chunks, rate) {
-  const length = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
-  const view = new DataView(new ArrayBuffer(44 + length * 2));
-  const word = (at, text) => [...text].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
-  word(0, "RIFF"); view.setUint32(4, 36 + length * 2, true); word(8, "WAVEfmt ");
-  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
-  view.setUint32(24, rate, true); view.setUint32(28, rate * 2, true);
-  view.setUint16(32, 2, true); view.setUint16(34, 16, true);
-  word(36, "data"); view.setUint32(40, length * 2, true);
-  let at = 44;
-  for (const chunk of chunks) for (const value of chunk) {
-    view.setInt16(at, Math.max(-1, Math.min(1, value)) * 32767, true); at += 2;
-  }
-  return new Blob([view], { type: "audio/wav" });
 }
 
 function listen() {
@@ -85,25 +71,33 @@ function hangUp() {
   over = true;
   if (stream) stream.getTracks().forEach((track) => track.stop());
   if (byId("controls")) byId("controls").hidden = true;
-  show("Gespräch beendet. Das Mikrofon ist aus.");
+  show(words.ended);
+}
+
+function showResult(summary) {
+  byId("summary").textContent = summary;
+  byId("result").hidden = !summary;
 }
 
 async function answer(data) {
   const s = data.seconds;
   const note = s.listen === undefined ? "" :
-    `Hören ${s.listen} s, Verstehen ${s.understand} s, Sprechen ${s.speak} s`;
+    fill(words.times, s);
   log("assistant", data.text, note);
-  if (data.ended) hangUp(); else show("KI spricht. Es wird nicht aufgenommen.");
+  if (data.ended) {
+    hangUp();
+    showResult(data.summary);
+  } else show(words.speaking);
   // The text is on the page, so a sound that cannot be played ends nothing.
   await play(data.sound).catch(() => {});
 }
 
 async function talk() {
   while (!over) {
-    show("Mikrofon ist an. Bitte sprechen.", true);
+    show(words.listening, true);
     const recording = await listen();
     if (over) return;
-    show("Einen Moment …");
+    show(words.wait);
     // Only the sending is repeated, with the same number: the server answers it only once.
     const path = `turn/${turn + 1}/`;
     let data;
@@ -112,11 +106,11 @@ async function talk() {
     } catch (error) {
       hangUp();
       byId("controls").hidden = false;
-      show(error.message + " Das Gespräch ist noch offen. Bitte beenden oder die Seite neu laden.");
+      show(`${error.message} ${words.open_after_error}`);
       return;
     }
     turn = data.turn;
-    log("prospect", data.heard || "(nichts verstanden)");
+    log("prospect", data.heard || words.nothing_heard);
     await answer(data);
   }
 }
@@ -124,9 +118,8 @@ async function talk() {
 async function checkTools() {
   const data = await fetch(base + "status/").then((r) => r.json()).catch(() => null);
   if (data && !data.missing.length) return;
-  const what = data ? data.missing.join(", ") : "Prüfung fehlgeschlagen";
-  byId("missing").textContent = `Sprechen ist gerade nicht möglich. Es fehlt: ${what}. ` +
-    "Hinweis und Einwilligung funktionieren als Text, und das Gespräch lässt sich beenden.";
+  const what = data ? data.missing.join(", ") : words.check_failed;
+  byId("missing").textContent = fill(words.missing, { what });
   byId("missing").hidden = false;
 }
 
@@ -149,7 +142,7 @@ if (byId("controls")) {
       await answer(await send("consent/", new URLSearchParams({ agreed: "no" })));
     } catch (error) {
       byId("consent").hidden = false;
-      show("Ihr Nein wurde nicht gespeichert. Es wird nichts aufgenommen. Bitte noch einmal wählen.");
+      show(words.no_not_saved);
     }
   };
   if (byId("agree")) byId("agree").onclick = async () => {
@@ -161,7 +154,7 @@ if (byId("controls")) {
       await talk();
     } catch (error) {
       hangUp();
-      await end("Abgebrochen: " + error.message);
+      await end(words.cancelled + reason(error));
     }
   };
   if (byId("resume")) byId("resume").onclick = async () => {
@@ -175,7 +168,7 @@ if (byId("controls")) {
       byId("controls").hidden = false;
       byId("resume").disabled = false;
       over = false;
-      show("Das Mikrofon ist nicht verfügbar: " + error.message);
+      show(words.microphone_missing + reason(error));
     }
   };
   byId("done").onclick = () => capture && capture();
@@ -183,7 +176,7 @@ if (byId("controls")) {
     hangUp();
     if (byId("resume")) byId("resume").disabled = true;
     if (capture) capture();
-    await end("Gespräch beendet. Das Mikrofon ist aus.");
+    await end(words.ended);
   };
 }
 
@@ -191,21 +184,27 @@ if (byId("delete")) byId("delete").onclick = async () => {  // Also there after 
   hangUp();
   if (byId("resume")) byId("resume").disabled = true;
   if (capture) capture();
-  await end("Gespräch beendet und Aufnahme gelöscht. Das Mikrofon ist aus.", true);
+  await end(words.ended_deleted, true);
 };
 
 async function end(message, remove = false) {
   // Tell the server. If that fails, say so and keep the button, or the call would stay open.
   try {
-    log("assistant", (await send("stop/", new URLSearchParams({ delete: remove ? "yes" : "no" }))).text);
+    const data = await send("stop/", new URLSearchParams({ delete: remove ? "yes" : "no" }));
+    log("assistant", data.text);
+    showResult(data.summary);
     show(message);
     byId("deletion").hidden = remove;  // After a normal end the recording can still be deleted.
   } catch (error) {
     if (byId("controls")) byId("controls").hidden = false;
     byId("deletion").hidden = false;
-    if (remove) return show("Das Mikrofon ist aus, aber die Aufnahme wurde nicht gelöscht. Bitte erneut löschen.");
-    show("Das Mikrofon ist aus, aber das Ende wurde nicht gespeichert. Bitte erneut beenden.");
+    if (remove) return show(words.delete_failed);
+    show(words.stop_failed);
   }
+}
+
+function reason(error) {
+  return error.name === "NotAllowedError" ? words.microphone_denied : error.message;
 }
 
 async function openMicrophone() {

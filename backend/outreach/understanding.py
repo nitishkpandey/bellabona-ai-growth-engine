@@ -10,7 +10,8 @@ from pathlib import Path
 
 from core.llm.local_model import ModelProblem, ask_model
 
-PROMPT = Path(__file__).parent / "copy" / "voice_prompt_de.txt"
+PROMPTS = Path(__file__).parent / "copy"
+ASKED = {"de": "Frage: {} Antwort: {}", "en": "Question: {} Answer: {}"}
 INTENTS = [
     "answer",
     "has_canteen",
@@ -69,8 +70,12 @@ def read_answer(text: str) -> Understanding:
 
 
 def understand(
-    question: str, statement: str, ai: dict, timeout_s: float | None = None
+    question: str,
+    statement: str,
+    ai: dict,
+    timeout_s: float | None = None,
+    language: str = "de",
 ) -> Understanding:
-    system = PROMPT.read_text(encoding="utf-8")
-    user = f"Frage: {question} Antwort: {statement}"
+    system = (PROMPTS / f"voice_prompt_{language}.txt").read_text(encoding="utf-8")
+    user = ASKED[language].format(question, statement)
     return read_answer(ask_model(ai, system, user, SCHEMA, 120, timeout_s))

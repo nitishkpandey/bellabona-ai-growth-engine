@@ -1,43 +1,49 @@
 {% load static %}<!doctype html>
-<html lang="de">
+<html lang="{{ language }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Simuliertes Gespräch {{ call.pk }}</title>
+<title>{{ words.title }} {{ call.pk }}</title>
 <link rel="stylesheet" href="{% static 'outreach/voice_call.css' %}">
+<script src="{% static 'outreach/wav.js' %}" defer></script>
 <script src="{% static 'outreach/voice_call.js' %}" defer></script>
 </head>
 <body data-base="{% url 'admin:outreach_voicecall_talk' call.pk %}" data-token="{{ csrf_token }}" data-turn="{{ call.state.turn|default:0 }}">
-<p class="test"><strong>Simulation.</strong> Erfundene Firma: {{ call.site.company.name }}. Kein echter Anruf, kein echter Termin. Alles bleibt auf diesem Rechner. Bitte keine echten Namen oder Daten nennen.</p>
-<p><a href="{% url 'admin:outreach_voicecall_change' call.pk %}">CRM-Eintrag zu diesem Gespräch</a></p>
+{{ words.script|json_script:"words" }}
+<p class="test"><strong>{{ words.simulation }}</strong> {{ words.invented }} {{ call.site.company.name }}. {{ words.private }}</p>
+<p><a href="{% url 'admin:outreach_voicecall_change' call.pk %}">{{ words.crm }}</a></p>
 {% if not call.ended_at %}
 <p id="missing" class="test" hidden></p>
-<p id="status" role="status">Das Mikrofon ist aus.</p>
+<p id="status" role="status">{{ words.microphone_off }}</p>
 {% if call.consent_at %}
-<p>Dieses Gespräch läuft noch. {% if call.state.paused %}Die Aufnahme ist angehalten, bis Sie klar zustimmen.{% else %}Die Zustimmung zur Aufzeichnung gilt weiter.{% endif %} Zuletzt sagte die KI: {{ call.state.last_reply }}</p>
-<p><button id="resume">Gespräch fortsetzen, Mikrofon einschalten</button></p>
+<p>{{ words.still_open }} {% if call.state.paused %}{{ words.paused }}{% else %}{{ words.consent_stands }}{% endif %} {{ words.last_said }} {{ call.state.last_reply }}</p>
+<p><button id="resume">{{ words.resume }}</button></p>
 {% else %}
-<p><button id="begin">Gespräch beginnen</button></p>
+<p><button id="begin">{{ words.begin }}</button></p>
 <p id="consent" hidden>
-  <button id="agree">Ja, ich stimme der Aufzeichnung zu</button>
-  <button id="disagree">Nein, nicht aufzeichnen</button>
+  <button id="agree">{{ words.agree }}</button>
+  <button id="disagree">{{ words.disagree }}</button>
 </p>
 {% endif %}
 <p id="controls"{% if not call.consent_at %} hidden{% endif %}>
-  <button id="done" disabled>Fertig gesprochen</button>
-  <button id="stop">Gespräch beenden</button>
+  <button id="done" disabled>{{ words.done }}</button>
+  <button id="stop">{{ words.stop }}</button>
 </p>
 <p id="deletion"{% if not call.consent_at %} hidden{% endif %}>
-  <button id="delete">Beenden und Aufnahme löschen</button>
+  <button id="delete">{{ words.delete }}</button>
 </p>
 <ol id="log" aria-live="polite"></ol>
 {% else %}
-<p>Dieses Gespräch wurde schon geführt: {{ call.get_outcome_display }}. Ein neues Gespräch beginnt in der <a href="{% url 'admin:outreach_voicecall_changelist' %}">Liste der Gespräche</a>.</p>
+<p>{{ words.already }} {{ outcome }}. {{ words.again }} <a href="{% url 'admin:outreach_voicecall_changelist' %}">{{ words.list }}</a>.</p>
 {% if call.may_have_recording %}
-<p id="status" role="status">Das Mikrofon ist aus.</p>
-<p id="deletion"><button id="delete">Aufnahme löschen</button></p>
+<p id="status" role="status">{{ words.microphone_off }}</p>
+<p id="deletion"><button id="delete">{{ words.delete_later }}</button></p>
 <ol id="log" aria-live="polite"></ol>
 {% endif %}
 {% endif %}
+<section id="result"{% if not summary %} hidden{% endif %}>
+<h2>{{ words.result }}</h2>
+<p id="summary">{{ summary }}</p>
+</section>
 </body>
 </html>

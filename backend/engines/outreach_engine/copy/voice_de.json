@@ -25,6 +25,7 @@
     "ask_lunch": "Wie ist das Mittagessen heute bei Ihnen geregelt?",
     "thanks": "Danke.",
     "corrected": "Danke, das habe ich berichtigt.",
+    "go_on": "Natürlich, ich bin noch da.",
     "canteen": "Verstanden, Sie haben schon eine Kantine. Dann ginge es höchstens um eine Ergänzung, etwa für Tage oder Teams, für die die Kantine nicht passt.",
     "canteen_again": "Die Kantine habe ich notiert. Ob eine Ergänzung überhaupt sinnvoll ist, lässt sich im Termin klären.",
     "price": "Das kann ich nachvollziehen. Ein Gericht kostet {price}. Ob sich das für Sie rechnet, hängt davon ab, wie viele mitessen und welchen Anteil das Unternehmen übernimmt.",
@@ -52,5 +53,30 @@
     "no_slot": "Dann finden wir heute keinen passenden Termin. Vielen Dank für Ihre Zeit. Auf Wiederhören.",
     "not_understood": "Leider verstehe ich Sie nicht gut genug. Ich beende das Gespräch, ohne etwas zu vereinbaren. Auf Wiederhören.",
     "stopped": "Das Gespräch wurde beendet. Auf Wiederhören."
+  },
+  "summary": {
+    "title": "SIMULATION mit einer erfundenen Firma. Die Angaben sind ungeprüft.",
+    "people": "Personen vor Ort pro Tag: {value}.",
+    "about": "etwa {number}",
+    "below": ", unter den {minimum} Beschäftigten der Kampagne, die Firmengröße ist also zu prüfen",
+    "lunch": "Mittagessen heute: {value}.",
+    "decides": "Entscheidet über das Mittagessen: {value}.",
+    "objections": "Einwände: {objections}. Offene Fragen: {open}.",
+    "booked": "Bestätigt, nur als Simulation: {slot}.",
+    "nothing": "SIMULATION. Ohne Zustimmung zur Aufnahme wurde nichts behalten.",
+    "values": {
+      "unknown": "unbekannt",
+      "none": "keine",
+      "canteen": "Kantine",
+      "price": "Preis",
+      "delivery": "Lieferdienst oder Caterer",
+      "outside": "außer Haus",
+      "own_food": "selbst mitgebracht",
+      "allowance": "Zuschuss",
+      "nothing": "nicht organisiert",
+      "yes": "ja",
+      "shared": "gemeinsam mit anderen",
+      "no": "nein"
+    }
   }
 }

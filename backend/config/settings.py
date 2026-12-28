@@ -104,7 +104,9 @@ _SPEECH = Path(os.environ.get("VOICE_HOME", BASE_DIR.parent / "local"))
 VOICE = {
     "python": _SPEECH / ".venv" / "bin" / "python",
     "listen_model": _SPEECH / "models" / "ggml-small.bin",
-    "speak_model": _SPEECH / "models" / "thorsten.onnx",
+    "speak_model": _SPEECH / "models" / "thorsten.onnx",  # German.
+    "mac_say": Path("/usr/bin/say"),  # English, with a voice that comes with macOS.
+    "mac_voice": os.environ.get("VOICE_ENGLISH", "Samantha"),
     "model_url": os.environ.get("VOICE_MODEL_URL", "http://127.0.0.1:11567"),
     "model_timeout_s": 8,
     "model_load_timeout_s": 90,  # Only for prepare_voice, before a call starts.

@@ -3,7 +3,7 @@ from django.core.management import BaseCommand, CommandError
 from django.urls import reverse
 
 from crm.management.commands._shared import find_campaign
-from engines.outreach_engine.voice import create_call, withdraw_unanswered
+from engines.outreach_engine.voice import COPIES, create_call, withdraw_unanswered
 
 
 class Command(BaseCommand):
@@ -13,10 +13,12 @@ class Command(BaseCommand):
         parser.add_argument("--campaign", help="Campaign version. Optional if there is only one.")
         parser.add_argument("--company", default="Musterwerk", help="An invented company name.")
 
-    def handle(self, *args, campaign, company, **options):
+        parser.add_argument("--language", choices=COPIES, default="de", help="Of the whole call.")
+
+    def handle(self, *args, campaign, company, language, **options):
         withdraw_unanswered()
         try:
-            call = create_call(find_campaign(campaign), company)
+            call = create_call(find_campaign(campaign), company, language)
         except ValidationError as error:
             raise CommandError("; ".join(error.messages)) from error
         self.stdout.write(f"Simulated call {call.pk} for {call.site.company.name}")

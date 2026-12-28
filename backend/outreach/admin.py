@@ -10,6 +10,7 @@ from crm.coverage import main_name, same_place
 from crm.models import Campaign, CampaignRun
 from engines.outreach_engine.approval import can_review, review_shown_text
 from engines.outreach_engine.personalisation import fact_status
+from engines.outreach_engine.voice import language_of
 
 from . import voice_views
 from .models import Draft, SimulatedBooking, VoiceCall
@@ -179,7 +180,15 @@ class SimulatedBookingInline(admin.TabularInline):
 class VoiceCallAdmin(admin.ModelAdmin):
     """The result of simulated calls. Everything here was written by the call itself."""
 
-    list_display = ("__str__", "company", "outcome", "next_action", "created_at", "talk")
+    list_display = (
+        "__str__",
+        "company",
+        "language",
+        "outcome",
+        "next_action",
+        "created_at",
+        "talk",
+    )
     change_list_template = "admin/outreach/voicecall/change_list.html"
     list_filter = ("outcome", "next_action")
     list_select_related = ("site__company",)
@@ -187,6 +196,7 @@ class VoiceCallAdmin(admin.ModelAdmin):
     fields = (
         "company",
         "site",
+        "language",
         "outcome",
         "next_action",
         "summary",
@@ -208,6 +218,10 @@ class VoiceCallAdmin(admin.ModelAdmin):
     @admin.display(description="Company", ordering="site__company__name")
     def company(self, obj):
         return obj.site.company.name
+
+    @admin.display(description="Language")
+    def language(self, obj):
+        return {"de": "Deutsch", "en": "English"}[language_of(obj)]
 
     @admin.display(description="Simulation")
     def talk(self, obj):

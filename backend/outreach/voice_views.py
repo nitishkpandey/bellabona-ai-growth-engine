@@ -1,6 +1,8 @@
 """The staff page for a simulated call. The admin wraps these views with its login."""
 
 import base64
+import json
+from pathlib import Path
 
 from django.contrib import messages
 from django.contrib.auth.models import PermissionsMixin
@@ -19,6 +21,13 @@ from . import voice_audio
 from .models import VoiceCall
 from .speech import MAX_BYTES, SpeechProblem, missing_tools
 
+PAGE = Path(__file__).parent / "copy" / "call_page.json"
+
+
+def _words(call: VoiceCall) -> dict:
+    """Everything the page says, in the language of the call."""
+    return json.loads(PAGE.read_text(encoding="utf-8"))[voice.language_of(call)]
+
 
 def may_talk(user: object) -> bool:
     return isinstance(user, PermissionsMixin) and user.has_perm("outreach.change_voicecall")
@@ -34,7 +43,8 @@ def _sound(data: bytes | None) -> str | None:
     return base64.b64encode(data).decode() if data else None
 
 
-def _reply(result: voice_audio.SpokenReply) -> JsonResponse:
+def _reply(call: VoiceCall, result: voice_audio.SpokenReply) -> JsonResponse:
+    call.refresh_from_db()
     return JsonResponse(
         {
             "heard": result.heard,
@@ -43,18 +53,20 @@ def _reply(result: voice_audio.SpokenReply) -> JsonResponse:
             "ended": result.reply.ended,
             "sound": _sound(result.sound),
             "seconds": result.seconds,
+            "summary": voice.spoken_summary(call),
         }
     )
 
 
 @require_POST
 def simulate(request: HttpRequest, campaign: int) -> HttpResponse:
-    """A new invented company with one open call, as create_voice_call makes it."""
+    """A new invented company with one open call in the chosen language."""
     if not may_talk(request.user):
         raise PermissionDenied
     voice.withdraw_unanswered()
     try:
-        call = voice.create_call(get_object_or_404(Campaign, pk=campaign), "Musterwerk")
+        chosen = get_object_or_404(Campaign, pk=campaign)
+        call = voice.create_call(chosen, "Musterwerk", request.POST.get("language", "de"))
     except ValidationError as error:
         messages.error(request, "; ".join(error.messages))
         return redirect("admin:outreach_voicecall_changelist")
@@ -66,19 +78,30 @@ def simulate(request: HttpRequest, campaign: int) -> HttpResponse:
 def status(request: HttpRequest, pk: int) -> JsonResponse:
     """What a spoken conversation still lacks on this computer."""
     call = _call(request, pk)
-    missing = [f"Sprachwerkzeug {name}" for name in missing_tools()]
+    words = _words(call)
+    tools = missing_tools(voice.language_of(call))
+    missing = [f"{words['speech_tool']} {name}" for name in tools]
     if not has_model(call.settings["ai"]):
-        missing.append(f"Sprachmodell {call.settings['ai'].get('model', '')}".strip())
+        missing.append(f"{words['model']} {call.settings['ai'].get('model', '')}".strip())
     return JsonResponse({"missing": missing})
 
 
 @never_cache
 @require_GET
 def page(request: HttpRequest, pk: int) -> HttpResponse:
-    voice.withdraw_unanswered()
     call = _call(request, pk)
+    voice.withdraw_unanswered()
+    call.refresh_from_db()
     # After a reload the consent still stands, so an open call can go on or be ended.
-    return render(request, "outreach/voice_call.html", {"call": call})
+    words = _words(call)
+    context = {
+        "call": call,
+        "language": voice.language_of(call),
+        "words": words,
+        "outcome": words["outcomes"].get(call.outcome, ""),
+        "summary": voice.spoken_summary(call),
+    }
+    return render(request, "outreach/voice_call.html", context)
 
 
 @never_cache
@@ -94,8 +117,8 @@ def consent(request: HttpRequest, pk: int) -> JsonResponse:
     call = _call(request, pk)
     answer = request.POST.get("agreed")
     if answer not in ("yes", "no"):
-        return JsonResponse({"error": "Bitte Ja oder Nein wählen."}, status=400)
-    return _reply(voice_audio.start(call, answer == "yes"))
+        return JsonResponse({"error": _words(call)["choose"]}, status=400)
+    return _reply(call, voice_audio.start(call, answer == "yes"))
 
 
 @never_cache
@@ -103,19 +126,19 @@ def consent(request: HttpRequest, pk: int) -> JsonResponse:
 def turn(request: HttpRequest, pk: int, number: int) -> JsonResponse:
     call = _call(request, pk)
     if not call.consent_at:  # Refused before the recording is even read.
-        return JsonResponse({"error": "Ohne Zustimmung wird nichts angenommen."}, status=403)
+        return JsonResponse({"error": _words(call)["no_consent"]}, status=403)
     if int(request.headers.get("Content-Length") or 0) > MAX_BYTES:
-        return JsonResponse({"error": "Die Aufnahme ist zu lang."}, status=413)
+        return JsonResponse({"error": _words(call)["too_long"]}, status=413)
     try:
-        return _reply(voice_audio.turn(call, number, request.body))
+        return _reply(call, voice_audio.turn(call, number, request.body))
     except CallProblem:
-        return JsonResponse({"error": "Dieser Schritt passt nicht zum Gespräch."}, status=409)
+        return JsonResponse({"error": _words(call)["wrong_step"]}, status=409)
     except SpeechProblem as problem:
-        return JsonResponse({"error": f"Sprachproblem: {problem}"}, status=503)
+        return JsonResponse({"error": f"{_words(call)['speech_problem']} {problem}"}, status=503)
 
 
 @never_cache
 @require_POST
 def stop(request: HttpRequest, pk: int) -> JsonResponse:
-    delete = request.POST.get("delete") == "yes"
-    return _reply(voice_audio.stop(_call(request, pk), delete))
+    call = _call(request, pk)
+    return _reply(call, voice_audio.stop(call, request.POST.get("delete") == "yes"))

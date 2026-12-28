@@ -2,7 +2,8 @@
 
 import datetime as dt
 import re
-from dataclasses import dataclass
+
+from .named_time import NamedTime, Parts, next_date, next_days, settle
 
 _REFUSAL = re.compile(
     r"\bkein(?:e|en|erlei)?\s(?:\w+\s)?(?:interesse|bedarf)\b|\bnicht\s(?:\w+\s)?interessiert\b"
@@ -22,6 +23,15 @@ _REFUSAL = re.compile(
     r"|\bleg\w*\s(?:\w+\s){0,2}auf\W*$|\bbrech\w*\s(?:\w+\s){0,3}ab\W*$",
     re.I,
 )
+# "Bitte legen Sie nicht auf" asks for the opposite of a refusal.
+_STAY = re.compile(
+    r"\bleg\w*\s(?:\w+\s){0,2}nicht\s(?:\w+\s){0,2}auf\b|\bnicht\s(?:\w+\s)?auflegen\b"
+    r"|\bbeend\w*\s(?:\w+\s){0,3}(?:gespräch|telefonat|anruf)\s(?:\w+\s){0,2}nicht\b"
+    r"|\b(?:gespräch|telefonat|anruf)\s(?:\w+\s){0,2}nicht\s(?:\w+\s)?beenden\b"
+    r"|\bbleib\w*\s(?:\w+\s){0,2}(?:dran|in der leitung|am apparat)\b",
+    re.I,
+)
+_FILLER = re.compile(r"\b(?:bitte|nein|halt|stopp|moment|warten sie|noch|doch|jetzt)\b", re.I)
 _DOUBLE_NEGATIVE = re.compile(r"\bnicht\b[^.!?]{0,20}\bdass\b|\bnicht (?:etwa )?kein", re.I)
 # "We do not want you to call" is a plain refusal, "we do not want you to think" is not.
 _UNWANTED = re.compile(
@@ -46,6 +56,21 @@ _FAREWELL = re.compile(
 _RECORDING = re.compile(
     r"\b(?:auf(?:zu|ge)?zeichn|aufnahme|mit(?:zu|ge)?schn|tonband|mit(?:zu|ge)?lauf)\w*"
     r"|\b(?:ge)?speicher(?:n|t|e|st|ung)\b",
+    re.I,
+)
+_MICROPHONE_OFF = re.compile(
+    r"\bmikro(?:fon)?s?\W+(?:bitte\W+)?aus\b"
+    r"|\b(?:schalt|mach|stell|dreh)\w*\b(?![^.!?]*\bnicht\b)[^.!?]*\bmikro(?:fon)?s?\b"
+    r"[^.!?]*\b(?:ab|aus)\b"
+    r"|\bmikro(?:fon)?s?\b(?![^.!?]*\bnicht\b)[^.!?]*"
+    r"\b(?:ab|aus)(?:zu|ge)?(?:schalt|mach|stell|dreh)\w*",
+    re.I,
+)
+# "Without the approval of the management" is about their decision, not about this recording.
+_OTHERS_CONSENT = re.compile(
+    r"\b(?:einwilligung|zustimmung|einverständnis\w*|erlaubnis)\s"
+    r"(?:de[rs]|vo[nm]|meine\w*|unsere\w*)\s(?:\w+\s)?"
+    r"(?:geschäft\w*|chef\w*|vorstand\w*|betriebsr[aä]t\w*|leitung|personal\w*)",
     re.I,
 )
 _CONSENT = re.compile(
@@ -191,7 +216,16 @@ MONTHS = [
 ]
 
 
+def after_wish_to_stay(text: str) -> str | None:
+    """What is left after "please do not hang up", or None if nobody asked for that."""
+    if not _STAY.search(text):
+        return None
+    rest = _STAY.sub(" ", text)
+    return rest if re.search(r"\w", _FILLER.sub(" ", rest)) else ""
+
+
 def is_refusal(text: str) -> bool:
+    text = _STAY.sub(" ", text)
     one = _ONE_THING.search(text)
     if one and _WISH.search(_FAREWELL.sub(" ", one["wish"])) and not _NO.search(one["wish"]):
         text = text[: one.start()] + one["wish"]
@@ -216,8 +250,8 @@ def _means_this_call(text: str) -> bool:
 
 def withdraws_recording(text: str) -> bool:
     """A clear wish to end the recording or to take the consent back."""
-    text = _NO_OBJECTION.sub(" ", text)
-    if _REVOKE.search(text):
+    text = _OTHERS_CONSENT.sub(" ", _NO_OBJECTION.sub(" ", text))
+    if _REVOKE.search(text) or _MICROPHONE_OFF.search(text):
         return True
     ends = _STOP.search(text) or _SWITCH_OFF.search(text)
     return bool(ends) and _mentions_recording(text)
@@ -227,10 +261,11 @@ def doubts_recording(text: str) -> bool:
     """Speaks about the recording without agreeing to it and without clearly ending it."""
     if withdraws_recording(text):
         return False
+    text = _OTHERS_CONSENT.sub(" ", text)
     if _DISAGREES.search(text) and not _BUSINESS.search(text):
         return True
     plain = _NO_OBJECTION.sub(" ", text)
-    fine = "?" not in text if plain != text else _FINE.search(text) and not _UNEASY.search(text)
+    fine = (plain != text or _FINE.search(text)) and not _UNEASY.search(plain)
     return _mentions_recording(text) and not fine
 
 
@@ -266,7 +301,13 @@ def is_no(text: str) -> bool:
 
 def leaves_time_open(text: str) -> bool:
     """Mentions a day or time too loosely to know which appointment is meant."""
-    return bool(_LOOSE_TIME.search(text))
+    half = re.search(r"\bhalb\b(?: (\w+))?", text, re.I)
+    without_hour = half and _hour(half[1] or "") is None  # "Um halb" leaves out the hour.
+    return bool(_LOOSE_TIME.search(text) or without_hour)
+
+
+def _hour(word: str) -> int | None:
+    return int(word) if word.isdigit() else _word_number(word.lower())
 
 
 def _word_number(word: str) -> int | None:
@@ -290,7 +331,8 @@ def _word_number(word: str) -> int | None:
 def people_mentioned(text: str) -> set[int]:
     """Whole numbers in the statement, without percentages, times of day and periods."""
     text = re.sub(r"(?<=\d)\.(?=\d{3}\b)", "", text.lower())
-    text = re.sub(r"\S+\s?(?:%|prozent\b|uhr\b)", " ", text)
+    text = re.sub(r"\S+\s?(?:%|€|(?:prozent|uhr|euro)\b)", " ", text)
+    text = re.sub(r"\b(?:seit|jahr|anno) (?:19|20)\d\d\b", " ", text)
     text = re.sub(
         r"(?:\S+ (?:bis|oder|und|von) )?\S+ "
         r"(?:tage?n?|wochen?|monate?n?|jahre?n?|stunden?|minuten?|mal)\b",
@@ -301,15 +343,6 @@ def people_mentioned(text: str) -> set[int]:
     # "ein" and "eine" are articles far more often than a number of people.
     words = (_word_number(w) for w in re.findall(r"[a-zäöüß]+", text) if w not in ("ein", "eine"))
     return numbers | {n for n in words if n is not None}
-
-
-@dataclass(frozen=True)
-class NamedTime:
-    """What a statement says about the appointment. Missing parts come from the proposal."""
-
-    moment: dt.datetime | None = None  # None: no day or time was named, or it is unclear.
-    unclear: bool = False  # Impossible, contradicting or several dates.
-    leftover: bool = False  # Contains a number that is no part of the appointment.
 
 
 _MONTH = "|".join(MONTHS)
@@ -337,13 +370,13 @@ def _take_times(text: str) -> tuple[set[dt.time], str]:
 
     def take(match: re.Match) -> str:
         half, hour_text, minute_text, *after = match.groups()
-        hour = int(hour_text) if hour_text.isdigit() else _word_number(hour_text)
+        hour = _hour(hour_text)
         rest = after[0] if after and after[0] else ""
         later = int(rest) if rest.isdigit() else _word_number(rest)
         minute = 30 if half else int(minute_text or later or 0)
         if hour is None or not bool(half) <= hour <= 23 + bool(half) or minute > 59:
             return match[0]
-        hour -= bool(half)
+        hour = hour - bool(half) or 12 * bool(half)  # "Halb eins" is half past twelve.
         if 1 <= hour <= 6:
             hour += 12  # Nobody proposes an office appointment at three in the morning.
         found.add(dt.time(hour, minute))
@@ -372,13 +405,8 @@ def _take_dates(text: str, current: dt.date, today: dt.date) -> tuple[set[dt.dat
             continue
         year = year or next(iter(years), 0)
         try:
-            if year:
-                found.add(dt.date(year, month, day))
-            elif (day, month) == (current.day, current.month):
-                found.add(current)
-            else:
-                date = dt.date(today.year, month, day)
-                found.add(date if date >= today else date.replace(year=today.year + 1))
+            date = dt.date(year, month, day) if year else next_date(day, month, current, today)
+            found.add(date)
         except ValueError:
             wrong = True
     for day in _DAY_ONLY.findall(text):
@@ -393,19 +421,13 @@ def _take_dates(text: str, current: dt.date, today: dt.date) -> tuple[set[dt.dat
 def _relative_days(text: str, current: dt.date, today: dt.date) -> tuple[set[dt.date], set[int]]:
     """Days named without a date, and the weekdays among them."""
     weekdays = {n for n, name in enumerate(DAYS) if re.search(rf"\b{name}s?\b", text)}
-    found = {today + dt.timedelta((n - today.weekday() - 1) % 7 + 1) for n in weekdays}
-    if current.weekday() in weekdays:  # This means the proposal, not the same day a week earlier.
-        found = {day for day in found if day.weekday() != current.weekday()} | {current}
+    next_week = bool(re.search(r"\bnächste\w* woche\b", text))
+    found = next_days(weekdays, current, today, next_week)
     if "übermorgen" in text:
         found.add(today + dt.timedelta(2))
     elif not weekdays and re.search(r"(?<!am )(?<!guten )\bmorgen\b", text):
         found.add(today + dt.timedelta(1))
     return found, weekdays
-
-
-def _without_rejected[Part](options: set[Part], proposed: Part) -> set[Part]:
-    """In "nicht Dienstag, lieber Mittwoch" the rejected proposal is not the wish."""
-    return options - {proposed} if len(options) > 1 else options
 
 
 def read_time(text: str, current: dt.datetime, today: dt.date) -> NamedTime:
@@ -415,23 +437,21 @@ def read_time(text: str, current: dt.datetime, today: dt.date) -> NamedTime:
     days, weekdays = _relative_days(text, current.date(), today)
     times, rest = _take_times(text)
     dates, wrong, rest = _take_dates(rest, current.date(), today)
-    if contrast:
-        times = _without_rejected(times, current.time())
-        dates = _without_rejected(dates, current.date())
-        days = _without_rejected(days, current.date())
-        weekdays = weekdays - {current.weekday()}
-    if wrong or len(times) > 1 or len(dates) > 1 or (not dates and len(days) > 1):
-        return NamedTime(unclear=True)
-    if dates:
-        [day] = dates
-        if weekdays - {day.weekday()} or (not weekdays and days - {day} and not contrast):
-            return NamedTime(unclear=True)  # "Mittwoch, der 3." although the third is a Friday.
-        days = dates
     words = re.findall(r"[a-zäöüß]+", rest)
     leftover = bool(re.search(r"\d", rest)) or any(
         _word_number(word) is not None for word in words if word not in ("ein", "eine")
     )
-    if not times and not days:
-        return NamedTime(leftover=leftover)
-    day, time = next(iter(days), current.date()), next(iter(times), current.time())
-    return NamedTime(dt.datetime.combine(day, time, current.tzinfo), leftover=leftover)
+    return settle(Parts(times, dates, days, weekdays, wrong, leftover, contrast), current)
+
+
+def slot_words(slot: dt.datetime) -> str:
+    """The appointment as it is spoken, from a time in the campaign's time zone."""
+    day, month = DAYS[slot.weekday()].capitalize(), MONTHS[slot.month - 1].capitalize()
+    clock = f"{slot.hour} Uhr" + (f" {slot.minute:02}" if slot.minute else "")
+    zone = "Sommerzeit" if slot.dst() else "Zeit"
+    return f"{day}, der {slot.day}. {month} {slot.year}, um {clock} mitteleuropäischer {zone}"
+
+
+def price_words(low_cents: int, high_cents: int) -> str:
+    low, high = (divmod(cents, 100) for cents in (low_cents, high_cents))
+    return " bis ".join(f"{euros} Euro {cents:02}" for euros, cents in (low, high))

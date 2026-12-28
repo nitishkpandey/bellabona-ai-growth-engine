@@ -1,0 +1,82 @@
+{
+  "version": "voice-en-1",
+  "locale": "en-GB",
+  "product_source": "Case study brief, Product section",
+  "slots": {
+    "first_after_days": 2,
+    "hours": [10, 14],
+    "opening_hour": 9,
+    "closing_hour": 17,
+    "closed_days": ["01-01", "01-06", "05-01", "10-03", "11-01", "12-24", "12-25", "12-26", "12-31"],
+    "proposals": 3
+  },
+  "disclosure": "Hello. This is an AI assistant, not a human. This is a simulation for a case study about Bella&Bona. I would like to record this conversation on this computer and turn it into text. Do you agree? Please choose one of the two buttons.",
+  "personas": {
+    "Office Manager": "Are you the person who organises lunch at your office?",
+    "CFO": "Do you decide on the budget for food at the office?",
+    "HR": "Are you responsible for team benefits such as lunch?",
+    "Facility Manager": "Are you responsible for deliveries and rooms around lunch?",
+    "Managing Director": "Do you decide on lunch at your office?",
+    "Procurement": "Are you responsible for buying food for the office?"
+  },
+  "say": {
+    "intro": "Thank you. Bella&Bona delivers freshly cooked lunch to companies. Employees choose their own dish. I have three short questions.",
+    "ask_attendance": "How many people are on site on a normal day?",
+    "ask_lunch": "How is lunch organised at your office today?",
+    "thanks": "Thank you.",
+    "corrected": "Thank you, I have corrected that.",
+    "go_on": "Of course, I am still here.",
+    "canteen": "Understood, you already have a canteen. Then this would only be an addition, for example for days or teams the canteen does not suit.",
+    "canteen_again": "I have noted the canteen. Whether an addition makes sense at all can be settled in the meeting.",
+    "price": "I can understand that. A dish costs {price}. Whether that pays off for you depends on how many people eat and what share the company pays.",
+    "price_again": "I have noted your concern about the price. A comparison with your costs today belongs in the meeting.",
+    "asks_price": "A dish costs {price}.",
+    "asks_identity": "I am an AI assistant, not a human. This simulation is about office lunch from Bella&Bona.",
+    "asks_other": "I do not know that for certain and do not want to say anything wrong. I will note that one question is open.",
+    "propose": "Thank you for the information. I suggest a short presentation.",
+    "other_slot": "Of course, another time.",
+    "slot_unavailable": "Unfortunately no appointment is possible at that time.",
+    "ask_slot": "My suggestion is {slot}. Does exactly this time suit you? Please answer yes or no.",
+    "ask_recording": "I have paused the recording. May I go on recording? Please answer yes or no. Without a clear yes I will end the call and delete the recording.",
+    "recording_goes_on": "Thank you, then I will go on recording.",
+    "ask_refusal": "I want to understand you correctly: should we end the call here?",
+    "unclear": "Sorry, I did not understand that.",
+    "unclear_date": "The date was not clear to me. If you would like another time, please say the day, the month and the time.",
+    "technical": "Sorry, there was a technical problem. Could you please repeat that?"
+  },
+  "end": {
+    "booked": "Thank you. Noted, only as a simulation: {slot}. No real invitation will be sent. Goodbye.",
+    "refused": "I respect that. We will not contact you again. Goodbye.",
+    "no_consent": "No problem. Nothing will be recorded. Goodbye.",
+    "consent_withdrawn": "Of course. I will end the call and delete the recording. Goodbye.",
+    "wrong_contact": "Thank you for telling me. Then I have reached the wrong person and will note that. Goodbye.",
+    "no_slot": "Then we will not find a suitable time today. Thank you for your time. Goodbye.",
+    "not_understood": "Unfortunately I do not understand you well enough. I will end the call without agreeing on anything. Goodbye.",
+    "stopped": "The call has ended. Goodbye."
+  },
+  "summary": {
+    "title": "SIMULATION with an invented prospect. Statements are unverified.",
+    "people": "People on site per day: {value}.",
+    "about": "about {number}",
+    "below": ", below the campaign's {minimum} employees, so company size needs checking",
+    "lunch": "Lunch today: {value}.",
+    "decides": "Decides about lunch: {value}.",
+    "objections": "Objections: {objections}. Open questions: {open}.",
+    "booked": "Confirmed, simulated only: {slot}.",
+    "nothing": "SIMULATION. No consent to record, so nothing was kept.",
+    "values": {
+      "unknown": "unknown",
+      "none": "none",
+      "canteen": "canteen",
+      "price": "price",
+      "delivery": "delivery",
+      "outside": "outside",
+      "own_food": "own food",
+      "allowance": "allowance",
+      "nothing": "nothing",
+      "yes": "yes",
+      "shared": "shared",
+      "no": "no"
+    }
+  }
+}

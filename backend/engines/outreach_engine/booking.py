@@ -4,12 +4,11 @@ Only a clear yes to the exact time books it, see qualification.py. No invitation
 """
 
 import datetime as dt
+from collections.abc import Callable
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
 from outreach.models import SimulatedBooking, VoiceCall
-
-from . import german
 
 
 @dataclass(frozen=True)
@@ -18,14 +17,10 @@ class Calendar:
 
     rules: dict
     time_zone: str
+    spoken: Callable[[dt.datetime], str]  # From the language of the call.
 
     def words(self, slot: dt.datetime) -> str:
-        slot = slot.astimezone(ZoneInfo(self.time_zone))
-        day = german.DAYS[slot.weekday()].capitalize()
-        month = german.MONTHS[slot.month - 1].capitalize()
-        clock = f"{slot.hour} Uhr" + (f" {slot.minute:02}" if slot.minute else "")
-        zone = "Sommerzeit" if slot.dst() else "Zeit"
-        return f"{day}, der {slot.day}. {month} {slot.year}, um {clock} mitteleuropäischer {zone}"
+        return self.spoken(slot.astimezone(ZoneInfo(self.time_zone)))
 
     def is_bookable(self, slot: dt.datetime, now: dt.datetime) -> bool:
         rules = self.rules

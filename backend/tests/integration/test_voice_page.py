@@ -45,7 +45,7 @@ def speech_tools(settings, tmp_path, monkeypatch):
 
     monkeypatch.setattr(speech.worker, "ask", ask)
     meaning = Understanding(frozenset({"answer"}), attendance=90)
-    monkeypatch.setattr(voice, "understand", lambda *args: meaning)
+    monkeypatch.setattr(voice, "understand", lambda *args, **options: meaning)
     return tools
 
 
@@ -425,7 +425,7 @@ def test_stop_while_a_statement_is_being_heard(admin_client, call, monkeypatch, 
     """The statement is still understood, and only a withdrawal changes the ended call."""
     admin_client.post(url(call, "consent"), {"agreed": "yes"})
 
-    def hear(path):
+    def hear(path, language):
         admin_client.post(url(call, "stop"))
         assert path.exists()  # The stop has not taken the file away.
         return said
@@ -452,10 +452,10 @@ def test_a_deletion_while_the_reply_is_spoken_leaves_nothing(admin_client, call,
     admin_client.post(url(call, "consent"), {"agreed": "yes"})
     say = speech.say
 
-    def slow(text, path):
+    def slow(text, path, language):
         monkeypatch.setattr(speech, "say", say)
         voice.withdraw(call)
-        say(text, path)
+        say(text, path, language)
 
     monkeypatch.setattr(speech, "say", slow)
     assert send(admin_client, call, 1).status_code == 200

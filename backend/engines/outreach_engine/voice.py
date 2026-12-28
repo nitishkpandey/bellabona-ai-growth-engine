@@ -19,12 +19,13 @@ from crm.models import Campaign, Company, DataClass, Site
 from outreach.models import VoiceCall
 from outreach.understanding import Understanding, understand
 
-from . import german
 from .booking import cancel_booking, save_booking
 from .personalisation import load_copy
-from .qualification import Script, State, begin, needs_model, respond, stop
+from .qualification import RULES, Script, State, begin, needs_model, respond, stop
 
-COPY = Path(__file__).parent / "copy" / "voice_de.json"
+COPIES = {name: Path(__file__).parent / "copy" / f"voice_{name}.json" for name in RULES}
+COPY = COPIES["de"]
+CRM_LANGUAGE = "en"  # Staff read every result in the language of the CRM.
 FROZEN = ("version", "persona", "locale", "offer", "ai", "min_employees_at_site")
 NEXT_ACTION = {
     "booked": VoiceCall.NextAction.PREPARE_DEMO,
@@ -50,9 +51,18 @@ class Reply:
     keep: bool = True  # False while the recording is paused.
 
 
-def read_script(call: VoiceCall) -> Script:
+def language_of(call: VoiceCall) -> str:
+    return call.settings.get("language", "de")  # Older calls were all German.
+
+
+def read_script(call: VoiceCall, language: str | None = None) -> Script:
+    language = language or language_of(call)
     return Script(
-        load_copy(COPY), call.settings["persona"], call.settings["offer"], settings.TIME_ZONE
+        copy=load_copy(COPIES[language]),
+        persona=call.settings["persona"],
+        offer=call.settings["offer"],
+        time_zone=settings.TIME_ZONE,
+        language=language,
     )
 
 
@@ -61,12 +71,14 @@ def recording_folder(call: VoiceCall) -> Path:
 
 
 @transaction.atomic
-def create_call(campaign: Campaign, company_name: str) -> VoiceCall:
+def create_call(campaign: Campaign, company_name: str, language: str = "de") -> VoiceCall:
     """A new invented company with one open call. Real companies are never used."""
+    if language not in COPIES:
+        raise ValidationError(f"No approved wording for language {language}.")
     values = campaign.as_settings()
-    frozen = {name: values.get(name) for name in FROZEN}
-    copy = load_copy(COPY)
-    if frozen["locale"] != copy["locale"]:
+    frozen = {name: values.get(name) for name in FROZEN} | {"language": language}
+    copy = load_copy(COPIES[language])
+    if frozen["locale"] != load_copy(COPY)["locale"]:  # The market. English is for practice in it.
         raise ValidationError(f"No approved wording for locale {frozen['locale']}.")
     if frozen["persona"] not in copy["personas"]:
         raise ValidationError(f"No approved wording for persona {frozen['persona']}.")
@@ -88,25 +100,37 @@ def create_call(campaign: Campaign, company_name: str) -> VoiceCall:
     return VoiceCall.objects.create(site=site, settings=frozen)
 
 
-def _summary(state: State, script: Script, minimum: int) -> str:
-    """What the CRM keeps: categories and numbers, never the prospect's words."""
-    people = "unknown"
+def summarise(call: VoiceCall, state: State, language: str) -> str:
+    """The result as categories and numbers, never the prospect's words."""
+    script = read_script(call, language)
+    words = script.copy["summary"]
+    if not call.consent_at or state.outcome == "consent_withdrawn":
+        return words["nothing"]
+    values = words["values"]
+    people, minimum = values["unknown"], call.settings["min_employees_at_site"]
     if state.attendance is not None:
-        people = f"about {state.attendance}"
+        people = words["about"].format(number=state.attendance)
         if state.attendance < minimum:
-            people += f", below the campaign's {minimum} employees, so company size needs checking"
-    objections = ", ".join(sorted(state.objections)) or "none"
+            people += words["below"].format(minimum=minimum)
+    objections = ", ".join(values[name] for name in sorted(state.objections)) or values["none"]
     lines = [
-        "SIMULATION with an invented prospect. Statements are unverified.",
-        f"People on site per day: {people}.",
-        f"Lunch today: {(state.lunch or 'unknown').replace('_', ' ')}.",
-        f"Decides about lunch: {state.decides or 'unknown'}.",
-        f"Objections: {objections}. Open questions: {state.open_questions}.",
+        words["title"],
+        words["people"].format(value=people),
+        words["lunch"].format(value=values[state.lunch or "unknown"]),
+        words["decides"].format(value=values[state.decides or "unknown"]),
+        words["objections"].format(objections=objections, open=state.open_questions),
     ]
     if state.outcome == "booked" and state.slot:
-        words = script.calendar.words(dt.datetime.fromisoformat(state.slot))
-        lines.append(f"Confirmed, simulated only: {words}.")
+        slot = script.calendar.words(dt.datetime.fromisoformat(state.slot))
+        lines.append(words["booked"].format(slot=slot))
     return "\n".join(lines)
+
+
+def spoken_summary(call: VoiceCall) -> str:
+    """The result of an ended call in the language it was held in, for the call page."""
+    if not call.ended_at:
+        return ""
+    return summarise(call, State(**{**call.state, "outcome": call.outcome}), language_of(call))
 
 
 def _save(call: VoiceCall, state: State, script: Script) -> None:
@@ -115,10 +139,8 @@ def _save(call: VoiceCall, state: State, script: Script) -> None:
     if state.outcome:
         call.outcome, call.ended_at = state.outcome, timezone.now()
         call.next_action = NEXT_ACTION.get(state.outcome, VoiceCall.NextAction.NONE)
-        if call.consent_at and state.outcome != "consent_withdrawn":
-            call.summary = _summary(state, script, call.settings["min_employees_at_site"])
-        else:
-            call.summary = "SIMULATION. No consent to record, so nothing was kept."
+        call.summary = summarise(call, state, CRM_LANGUAGE)
+        if not call.consent_at or state.outcome == "consent_withdrawn":
             call.state = {"stage": "ended", "turn": state.turn, "last_reply": state.last_reply}
     call.save()
     if state.outcome == "booked" and state.slot:
@@ -149,10 +171,10 @@ def answer_consent(call: VoiceCall, agreed: bool) -> Reply:
 
 
 def _read_meaning(state: State, script: Script, text: str, ai: dict) -> Understanding | None:
-    if state.paused or not needs_model(text):
+    if state.paused or not needs_model(text, script):
         return Understanding(frozenset({"unclear"}))
     try:
-        return understand(script.ask(state), text, ai)
+        return understand(script.ask(state), text, ai, language=script.language)
     except ModelProblem as problem:
         logger.warning("Voice model problem: %s", problem)  # Never the statement itself.
         return None
@@ -163,7 +185,8 @@ def _after_the_end(call: VoiceCall, text: str, meant: Understanding | None) -> R
 
     A withdrawal still counts then. Deleting again also completes a deletion that failed before.
     """
-    doubt = german.withdraws_recording(text) or german.doubts_recording(text)
+    rules = RULES[language_of(call)]
+    doubt = rules.withdraws_recording(text) or rules.doubts_recording(text)
     if doubt or (meant and "withdraw_consent" in meant.intents):
         return withdraw(call)
     if call.outcome == "consent_withdrawn":

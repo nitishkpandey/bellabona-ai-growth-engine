@@ -70,6 +70,33 @@ UNSEEN = [
 ]
 
 
+PEOPLE = "How many people are on site on a normal day?"
+FOOD = "How is lunch organised at your office today?"
+JOB = "Are you the person who organises lunch at your office?"
+TIME = "My suggestion is Monday, 8 March 2027, at 10 a.m. Does exactly this time suit you?"
+# The same kinds of statements, also written after the prompt and never used to improve it.
+UNSEEN_ENGLISH = [
+    (FOOD, "We cook fresh every day, there is a kitchen team in the house.", "has_canteen"),
+    (TIME, "To be honest, our staff restaurant looks after us well.", "has_canteen"),
+    (FOOD, "We can't put that kind of money into it.", "too_expensive"),
+    (TIME, "That is way over our budget.", "too_expensive"),
+    (FOOD, "We have a canteen, and it is cheaper too.", "has_canteen too_expensive"),
+    (PEOPLE, "During the week there are close to a hundred and ten of us here.", "answer"),
+    (FOOD, "Everybody brings their own lunch box.", "answer"),
+    (FOOD, "A caterer drops something off every day.", "answer"),
+    (JOB, "That lands on my desk, yes.", "answer"),
+    (JOB, "Human resources looks after that, not me.", "wrong_contact"),
+    (TIME, "Yes, let's do it like that.", "confirm"),
+    (TIME, "I'm on holiday then, unfortunately.", "decline_slot"),
+    (TIME, "Can we move that to the afternoon?", "decline_slot"),
+    (FOOD, "Who am I speaking to, actually?", "asks_identity"),
+    (FOOD, "How far in advance would we have to order?", "asks_other"),
+    (PEOPLE, "What are your prices?", "asks_price"),
+    (PEOPLE, "Look, this topic is settled for us, goodbye.", "refuse"),
+    (FOOD, "The thing did the blue one yesterday.", "unclear"),
+]
+
+
 @pytest.fixture(autouse=True)
 def offline():
     """Replaces the network block of the default tests. The model address is checked in code."""
@@ -82,11 +109,12 @@ def private_folder(settings, tmp_path):
 
 @pytest.fixture
 def spoken(tmp_path):
-    """A German sentence as the call page would send it."""
+    """A sentence as the call page would send it. The prospect's voice is not the assistant's."""
 
-    def speak(text):
+    def speak(text, language="de"):
         path = tmp_path / "prospect.wav"
-        command = ["/usr/bin/say", "-v", "Anna", "-o", str(path), "--data-format=LEI16@48000"]
+        person = {"de": "Anna", "en": "Daniel"}[language]
+        command = ["/usr/bin/say", "-v", person, "-o", str(path), "--data-format=LEI16@48000"]
         subprocess.run([*command, text], check=True)  # noqa: S603
         with wave.open(str(path)) as file:
             assert file.getnframes() > 4800
@@ -115,7 +143,7 @@ class Phone:
 
     def say(self, text):
         self.number += 1
-        sound = self.spoken(text)
+        sound = self.spoken(text, voice.language_of(self.call))
         started = time.monotonic()
         result = voice_audio.turn(self.call, self.number, sound)
         total = round(time.monotonic() - started, 2)
@@ -168,6 +196,67 @@ def test_a_spoken_call_with_both_objections_ends_in_one_simulated_booking(campai
         keep("synthetic_call_turns.json", phone.log)
 
 
+def test_a_spoken_english_call_keeps_earlier_answers_until_the_booking(campaign, spoken):
+    phone = Phone(voice.create_call(campaign, "Musterwerk", "en"), spoken)
+    text, sound = voice_audio.disclosure(phone.call)
+    assert "AI assistant" in text and sound
+    assert not voice.recording_folder(phone.call).exists()
+    phone.start()
+    try:
+        phone.say("We have ninety employees.")
+        assert phone.call.state["attendance"] == 90
+        assert "still here" in phone.say("Please don't hang up.")
+        assert "Are you the person" in phone.say("We already use a delivery service.")
+        assert phone.call.state["lunch"] == "delivery"
+        assert "7 euros 90" in phone.say("I am afraid that is simply too expensive for us.")
+        assert "exactly this time" in phone.say("Yes, I am responsible for that.")
+        assert "11 a.m." in phone.say("Would eleven o'clock work as well?")
+        assert SimulatedBooking.objects.count() == 0
+        phone.say("Yes, that time works for me.")
+        assert SimulatedBooking.objects.count() == 1
+        assert phone.call.outcome == "booked"
+        for part in ("about 90", "Lunch today: delivery", "Objections: price", "11 a.m."):
+            assert part in phone.call.summary
+        heard = " ".join(entry["heard"] for entry in phone.log).lower()
+        for word in ("employees", "hang up", "delivery", "expensive", "responsible", "works"):
+            assert word in heard
+        recording = voice.recording_folder(phone.call) / "call.wav"
+        with wave.open(str(recording)) as file:
+            assert file.getnframes() / file.getframerate() > 45
+        keep("synthetic_call_en.wav", recording.read_bytes())
+        keep("synthetic_call_en_crm.json", {"summary": phone.call.summary})
+    finally:
+        keep("synthetic_call_en_turns.json", phone.log)
+
+
+@pytest.mark.parametrize(
+    ("language", "lines", "part"),
+    [
+        (
+            "en",
+            ("We already have a canteen in the building.", "Please turn the microphone off."),
+            "canteen",
+        ),
+        (
+            "de",
+            ("Wir haben schon eine Kantine im Haus.", "Bitte machen Sie das Mikrofon aus."),
+            "Kantine",
+        ),
+    ],
+)
+def test_the_spoken_microphone_off_deletes_the_recording(campaign, spoken, language, lines, part):
+    phone = Phone(voice.create_call(campaign, "Musterwerk", language), spoken)
+    phone.start()
+    try:
+        assert part in phone.say(lines[0])
+        assert voice.recording_folder(phone.call).exists()
+        phone.say(lines[1])
+    finally:
+        keep(f"synthetic_microphone_off_{language}.json", phone.log)
+    assert phone.call.outcome == "consent_withdrawn"
+    assert not voice.recording_folder(phone.call).exists()
+
+
 def test_a_spoken_refusal_ends_at_once(campaign, spoken):
     phone = Phone(voice.create_call(campaign, "Musterwerk"), spoken)
     phone.start()
@@ -189,12 +278,13 @@ def test_silence_is_not_turned_into_words(tmp_path):
     assert speech.hear(path) == ""
 
 
-def test_unseen_statements_are_understood(config):
+@pytest.mark.parametrize(("language", "cases"), [("de", UNSEEN), ("en", UNSEEN_ENGLISH)])
+def test_unseen_statements_are_understood(config, language, cases):
     rows = []
-    for question, statement, expected in UNSEEN:
+    for question, statement, expected in cases:
         started, found = time.monotonic(), []
         try:
-            found = sorted(understand(question, statement, config["ai"]).intents)
+            found = sorted(understand(question, statement, config["ai"], language=language).intents)
         except ModelProblem as problem:
             found = [f"problem: {problem}"]
         rows.append(
@@ -209,7 +299,7 @@ def test_unseen_statements_are_understood(config):
         )
     right = sum(row["right"] for row in rows)
     keep(
-        "unseen_statements.json",
+        f"unseen_statements_{language}.json",
         {
             "right": right,
             "total": len(rows),

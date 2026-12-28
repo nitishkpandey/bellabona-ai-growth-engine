@@ -72,7 +72,7 @@ uv run --offline python manage.py draft_sequences --folder my-sequences
 
 ## Demo: simulated voice call
 
-A German voice agent talks to a person at this computer who plays an invented prospect. There is no telephone, calendar or outside service. Speech recognition (Whisper), the language model (Qwen on Ollama) and the voice (Piper) all run locally.
+A voice agent talks to a person at this computer who plays an invented prospect, in German or in English. You choose the language before the call, and the page, the questions, the spoken replies and the result on the page follow it. Both languages use the same call: same consent, questions, objections, booking and CRM record. The CRM entry itself is always in English. There is no telephone, calendar or outside service. Speech recognition (Whisper), the language model (Qwen on Ollama) and the voice (Piper for German, the voice built into macOS for English) all run locally. If one voice is missing, the other language still works.
 
 Terminal 1, the language model on a private address:
 
@@ -92,7 +92,7 @@ uv run --offline python manage.py runserver 127.0.0.1:8000
 
 `prepare_voice` loads the campaign's model with its context size, which may take up to 90 seconds, and then checks one request against the normal limit of 8 seconds per turn. It stops with an error if the server or the model is missing. The model stays loaded for 15 minutes without use. After a longer break, run it again.
 
-`create_voice_call` creates a new synthetic company and prints the address of the call page. The button above the list of simulated voice calls in the admin does the same. The call page says which speech tool or model is missing. Add `--campaign VERSION` to both commands if there are several campaigns. Use headphones, so the microphone does not pick up the agent.
+`create_voice_call` creates a new synthetic company and prints the address of the call page. The form above the list of simulated voice calls in the admin does the same. For an English call add `--language en`, or choose English in the form. The call page says which speech tool or model is missing. Add `--campaign VERSION` to both commands if there are several campaigns. Use headphones, so the microphone does not pick up the agent.
 
 1. The agent says that it is an AI and asks for permission to record. The browser only asks for the microphone after the consent button.
 2. It asks about people on site, lunch today and the person's role, and answers objections about a canteen or the price.
@@ -103,12 +103,14 @@ uv run --offline python manage.py runserver 127.0.0.1:8000
 | Decided by the language model | Decided by fixed rules |
 |---|---|
 | What a statement means: answer, objection, question, wish for another time | AI disclosure, consent, clear refusals, withdrawn consent |
-| Which facts were stated. A number counts only if it was really said | Every spoken sentence (`engines/outreach_engine/copy/voice_de.json`) and prices (campaign) |
+| Which facts were stated. A number counts only if it was really said | Every spoken sentence (`voice_de.json` and `voice_en.json` in `engines/outreach_engine/copy/`) and prices (campaign) |
 | A vague refusal, which leads to a question whether to stop | Confirmation, booking, outcome, next action and all CRM writes |
 
 The model does not write replies. This keeps it from inventing prices or promises, but unexpected questions only get a note that the question is open.
 
-Recordings and transcripts are in `var/voice/SESSION_ID/`, readable only by the current user and outside Git. They are deleted by "Aufnahme löschen" on the call page, during the call and at any time after it, and at once when the person withdraws consent. If the agent asked whether to go on recording and nobody answered for an hour, the recording is deleted when a call page is next opened or a call is created. Finished calls are otherwise kept until someone deletes them. The CRM keeps categories and numbers, not the words spoken.
+Recordings and transcripts are in `var/voice/SESSION_ID/`, readable only by the current user and outside Git. They are deleted by "Aufnahme löschen" or "Delete the recording" on the call page, during the call and at any time after it, and at once when the person withdraws consent. If the agent asked whether to go on recording and nobody answered for an hour, the recording is deleted when a call page is next opened or a call is created. Finished calls are otherwise kept until someone deletes them. The CRM keeps categories and numbers, not the words spoken.
+
+The English voice is `Samantha`; `VOICE_ENGLISH` names another one from `say -v '?'`.
 
 Settings: `VOICE_HOME` (speech tools, by default the ignored folder `local/` in the project) and `VOICE_MODEL_URL` (only an address on this computer is accepted). The persona, prices and model come from the campaign, and each call keeps the values it started with.
 
@@ -276,7 +278,8 @@ unset BACKEND_DB
 | `outreach/models.py` | Drafts, calls and bookings. An edit withdraws the approval |
 | `engines/outreach_engine/validation.py` | What must hold before a message is written, such as a current signal |
 | `engines/outreach_engine/sequences.py`, `copy/` | Message sequences and their export, their wording |
-| `engines/outreach_engine/qualification.py`, `german.py` | Questions, answers and rules of the simulated call |
+| `engines/outreach_engine/qualification.py` | Questions and answers of the simulated call, the same for both languages |
+| `engines/outreach_engine/german.py`, `english.py`, `named_time.py` | What a statement means: refusal, consent, a clear yes, numbers and times |
 | `engines/outreach_engine/booking.py` | Invented calendar and the simulated booking |
 | `core/llm/local_model.py` | The only request to the language model, and only on this computer |
 | `outreach/understanding.py` | What a prospect meant, with strict checks of the model's answer |

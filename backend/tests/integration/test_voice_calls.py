@@ -36,7 +36,7 @@ class Typed:
         self.call, self.turn, self.meaning, self.asked = call, 0, None, 0
         monkeypatch.setattr(voice, "understand", self._understand)
 
-    def _understand(self, question, statement, ai):
+    def _understand(self, question, statement, ai, language="de"):
         self.asked += 1
         if self.meaning is None:
             raise ModelProblem("The model did not answer.")
@@ -606,7 +606,7 @@ def test_a_withdrawal_counts_even_if_the_stop_button_was_faster(talk, monkeypatc
         text = "Das war mir so nicht recht, bitte alles weg."
         meaning = Understanding(frozenset({"withdraw_consent"}))
 
-        def slow(*args):
+        def slow(*args, **options):
             voice.stop_call(talk.call)
             return meaning
 

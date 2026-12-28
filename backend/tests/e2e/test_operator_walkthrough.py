@@ -32,6 +32,12 @@ SAID = {
     "Ja, dafür bin ich zuständig.": {"intents": ["answer"], "decides": "yes"},
     "Ja, genau dieser Termin passt.": {"intents": ["confirm"]},
 }
+SAID_IN_ENGLISH = {
+    "We have ninety employees.": {"intents": ["answer"], "attendance": 90},
+    "We already use a delivery service.": {"intents": ["answer"], "lunch": "delivery"},
+    "Yes, I am responsible for that.": {"intents": ["answer"], "decides": "yes"},
+    "Yes, that time works for me.": {"intents": ["confirm"]},
+}
 SPEECH = """#!{python}
 import json, sys, wave
 said = iter({said})
@@ -63,7 +69,7 @@ def number(pattern, text):
 
 
 class Model(BaseHTTPRequestHandler):
-    """Stands in for the local language model and knows the four sentences above."""
+    """Stands in for the local language model and knows the sentences above."""
 
     def _send(self, content):
         body = json.dumps(content).encode()
@@ -77,8 +83,9 @@ class Model(BaseHTTPRequestHandler):
 
     def do_POST(self):
         asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        said = asked["messages"][-1]["content"].partition(" Antwort: ")[2]
-        answer = {"attendance": None, "lunch": None, "decides": None, **SAID[said]}
+        said = re.split(" (?:Antwort|Answer): ", asked["messages"][-1]["content"], maxsplit=1)[1]
+        meant = {**SAID, **SAID_IN_ENGLISH}[said]
+        answer = {"attendance": None, "lunch": None, "decides": None, **meant}
         self._send({"message": {"content": json.dumps(answer)}})
 
     def log_message(self, format, *args):
@@ -93,7 +100,8 @@ def voice(tmp_path_factory):
     for name in ("ggml-small.bin", "thorsten.onnx"):
         (home / "models" / name).touch()
     python = home / ".venv/bin/python"
-    python.write_text(SPEECH.format(python=sys.executable, said=list(SAID)), encoding="utf-8")
+    said = [*SAID, *SAID_IN_ENGLISH]  # In the order of the two calls.
+    python.write_text(SPEECH.format(python=sys.executable, said=said), encoding="utf-8")
     python.chmod(0o700)
     server = ThreadingHTTPServer(("127.0.0.1", 0), Model)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -288,29 +296,38 @@ def test_an_approval_survives_a_reload_and_nothing_is_sent(operator):
     operator.note("05-approved-draft", "Approved, by founder, after a reload")
 
 
-def test_a_simulated_call_ends_in_the_crm(operator):
+@pytest.mark.parametrize(
+    ("language", "said", "record", "deleted"),
+    [
+        ("Deutsch", SAID, "CRM-Eintrag zu diesem Gespräch", "Aufnahme gelöscht"),
+        ("English", SAID_IN_ENGLISH, "CRM record of this call", "recording is deleted"),
+    ],
+)
+def test_a_simulated_call_ends_in_the_crm(operator, language, said, record, deleted):
     page = operator.home()
     operator.follow(page.get_by_role("link", name="Simulated voice calls"))
+    page.get_by_label(language, exact=True).check()
     operator.follow(page.get_by_role("button", name="Start a simulated call for Nürnberg, HR"))
     page.click("#begin")
     page.click("#agree")
-    for number in range(1, len(SAID) + 1):
+    for number in range(1, len(said) + 1):
         page.wait_for_selector("#done:enabled")
         page.click("#done")
         page.wait_for_function(f"document.querySelectorAll('li.prospect').length === {number}")
-    page.wait_for_function("document.getElementById('status').textContent.includes('beendet')")
+    page.wait_for_selector("#result:visible")
     assert page.locator("#missing").is_hidden()
-    operator.note("06-simulated-call", page.locator("#log").inner_text())
-    operator.follow(page.get_by_role("link", name="CRM-Eintrag zu diesem Gespräch"))
+    operator.note(f"06-simulated-call-{language}", page.locator("main, body").first.inner_text())
+    operator.follow(page.get_by_role("link", name=record))
     seen = operator.text()
     assert "about 90" in seen and "Lunch today: delivery" in seen
     assert "SIMULATION with an invented prospect" in seen
     assert page.locator(".field-outcome .readonly").inner_text() == "Simulated booking"
-    operator.note("07-call-outcome", "Simulated booking, about 90 people")
+    assert page.locator(".field-language .readonly").inner_text() == language
+    operator.note(f"07-call-outcome-{language}", "Simulated booking, about 90 people")
     page.go_back()
     page.reload()
     page.click("#delete")
-    page.wait_for_selector("text=Aufnahme gelöscht")
+    page.wait_for_selector(f"text={deleted}")
 
 
 def test_an_ad_shows_its_own_recommendation(operator):
