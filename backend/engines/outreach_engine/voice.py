@@ -14,9 +14,10 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from core.llm.local_model import ModelProblem
 from crm.models import Campaign, Company, DataClass, Site
 from outreach.models import VoiceCall
-from outreach.understanding import ModelProblem, Understanding, understand
+from outreach.understanding import Understanding, understand
 
 from . import german
 from .booking import cancel_booking, save_booking

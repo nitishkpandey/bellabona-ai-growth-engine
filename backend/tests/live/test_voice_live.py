@@ -16,10 +16,11 @@ from pathlib import Path
 import pytest
 from django.conf import settings as project
 
+from core.llm.local_model import ModelProblem
 from engines.outreach_engine import voice
 from outreach import speech, voice_audio
 from outreach.models import SimulatedBooking
-from outreach.understanding import ModelProblem, understand
+from outreach.understanding import understand
 
 pytestmark = pytest.mark.live_ai
 EVIDENCE = Path(os.environ.get("VOICE_EVIDENCE", project.VAR_DIR / "voice_evidence"))

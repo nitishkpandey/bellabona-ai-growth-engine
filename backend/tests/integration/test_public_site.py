@@ -216,7 +216,7 @@ import sys
 visitor.get("/bericht/", **https)
 call_command("export_leads")
 heavy = {"PIL", "osmium", "imageio_ffmpeg", "urllib3", "certifi"}
-heavy |= {"discovery", "outreach", "creative"}
+heavy |= {"discovery", "outreach", "creative", "core"}
 print(sorted(heavy & {name.split(".")[0] for name in sys.modules}))
 print(sorted(name for name in sys.modules if name.startswith("engines.") and "inbound" not in name))
 """

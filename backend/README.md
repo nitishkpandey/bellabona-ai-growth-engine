@@ -278,7 +278,8 @@ unset BACKEND_DB
 | `engines/outreach_engine/sequences.py`, `copy/` | Message sequences and their export, their wording |
 | `engines/outreach_engine/qualification.py`, `german.py` | Questions, answers and rules of the simulated call |
 | `engines/outreach_engine/booking.py` | Invented calendar and the simulated booking |
-| `outreach/understanding.py` | One request to the local model and strict checks of its answer |
+| `core/llm/local_model.py` | The only request to the language model, and only on this computer |
+| `outreach/understanding.py` | What a prospect meant, with strict checks of the model's answer |
 | `engines/outreach_engine/voice.py` | Consent, turns, recording and CRM result of a call |
 | `outreach/voice_audio.py`, `speech.py`, `speech_worker.py` | Listening, speaking and private recordings |
 | `outreach/voice_views.py` | Staff page for the call |
@@ -344,7 +345,7 @@ uv lock --check
 uv run --offline python manage.py check
 uv run --offline python manage.py makemigrations --check --dry-run
 uv run --offline pytest -q
-uv run --offline pytest --cov=crm --cov=outreach --cov=inbound --cov=discovery --cov=creative --cov=planning --cov=engines --cov-report=term-missing
+uv run --offline pytest --cov=crm --cov=outreach --cov=inbound --cov=discovery --cov=creative --cov=planning --cov=engines --cov=core --cov-report=term-missing
 uv run --offline ruff check .
 uv run --offline ruff format --check .
 ```
@@ -379,7 +380,7 @@ The database, secret key and exports live in `var/`, which is private to your us
 ## Type check
 
 ```sh
-uv run --offline pyright --pythonpath .venv/bin/python config crm discovery inbound outreach creative planning engines
+uv run --offline pyright --pythonpath .venv/bin/python config crm discovery inbound outreach creative planning engines core
 uv run --offline pyright --pythonpath ../local/.venv/bin/python outreach/speech_worker.py
 ```
 

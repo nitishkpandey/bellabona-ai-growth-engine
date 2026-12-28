@@ -9,12 +9,13 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from core.llm.local_model import ModelProblem
 from crm.models import CampaignRun, Company, Contact, Evidence, Site
 from crm.safety import external_action
 from engines.lead_engine.verification import run_campaign
 from engines.outreach_engine import german, voice
 from outreach.models import Draft, SimulatedBooking, VoiceCall
-from outreach.understanding import ModelProblem, Understanding
+from outreach.understanding import Understanding
 
 ANSWERS = [
     ("Rund neunzig.", "answer", {"attendance": 90}),

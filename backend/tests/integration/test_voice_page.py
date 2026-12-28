@@ -13,6 +13,7 @@ from django.contrib.auth.models import Permission
 from django.core.management import CommandError
 from django.urls import reverse
 
+from core.llm import local_model
 from engines.outreach_engine import voice
 from outreach import speech, understanding
 from outreach.models import SimulatedBooking, VoiceCall
@@ -282,7 +283,7 @@ def test_missing_speech_tools_are_named(settings, tmp_path):
     ],
 )
 def test_a_malformed_model_answer_is_refused(answer):
-    with pytest.raises(understanding.ModelProblem):
+    with pytest.raises(local_model.ModelProblem):
         understanding.read_answer(answer)
 
 
@@ -301,8 +302,8 @@ def test_the_model_request(settings, config, monkeypatch):
         sent.append((address, options))
         return answers.pop(0)
 
-    monkeypatch.setattr(understanding.urllib3, "request", request)
-    monkeypatch.setattr(understanding.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(local_model.urllib3, "request", request)
+    monkeypatch.setattr(local_model.time, "sleep", lambda seconds: None)
     found = understanding.understand("Wie viele?", "Neunzig.", config["ai"])
     assert found == Understanding(frozenset({"answer"}), attendance=90)
     address, options = sent[1]
@@ -310,15 +311,15 @@ def test_the_model_request(settings, config, monkeypatch):
     assert options["json"]["model"] == config["ai"]["model"]
     assert options["timeout"].total == settings.VOICE["model_timeout_s"]
     answers.append(Answer(404))
-    with pytest.raises(understanding.ModelProblem, match="not installed"):
+    with pytest.raises(local_model.ModelProblem, match="not installed"):
         understanding.understand("Wie viele?", "Neunzig.", config["ai"])
     answers += [Answer(503), Answer(503)]
-    with pytest.raises(understanding.ModelProblem, match="503"):
+    with pytest.raises(local_model.ModelProblem, match="503"):
         understanding.understand("Wie viele?", "Neunzig.", config["ai"])
     settings.VOICE = {**settings.VOICE, "model_url": "https://models.example.com"}
-    with pytest.raises(understanding.ModelProblem, match="this computer"):
+    with pytest.raises(local_model.ModelProblem, match="this computer"):
         understanding.understand("Wie viele?", "Neunzig.", config["ai"])
-    with pytest.raises(understanding.ModelProblem, match="no local model"):
+    with pytest.raises(local_model.ModelProblem, match="no local model"):
         understanding.understand("Wie viele?", "Neunzig.", {"runtime": "hosted", "model": "x"})
 
 
@@ -330,7 +331,7 @@ def model(monkeypatch):
     def understand(question, statement, ai, timeout_s=None):
         asked.append((ai, timeout_s))
         if model.problem:
-            raise understanding.ModelProblem(model.problem)
+            raise local_model.ModelProblem(model.problem)
         return Understanding(frozenset({"answer"}))
 
     model.problem = None

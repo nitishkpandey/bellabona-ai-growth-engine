@@ -10,6 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
+from core.llm.local_model import has_model
 from crm.models import Campaign
 from engines.outreach_engine import voice
 from engines.outreach_engine.voice import CallProblem
@@ -17,7 +18,6 @@ from engines.outreach_engine.voice import CallProblem
 from . import voice_audio
 from .models import VoiceCall
 from .speech import MAX_BYTES, SpeechProblem, missing_tools
-from .understanding import has_model
 
 
 def may_talk(user: object) -> bool:

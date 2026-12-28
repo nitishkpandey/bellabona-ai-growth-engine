@@ -106,6 +106,9 @@ def test_changed_brief_is_selectively_rendered(settings, tmp_path):
         "engines/creative_engine/settings/formats.json",
         "creative/draw.py",
         "creative/layouts.py",
+        "creative/layouts_around.py",
+        "creative/layouts_office.py",
+        "creative/assets/Caveat.ttf",
         "creative/assets/Figtree.ttf",
     ],
 )
