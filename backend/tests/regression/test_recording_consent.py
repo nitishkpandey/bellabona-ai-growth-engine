@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from engines.outreach_engine import german, voice
+from outreach import voice_audio
 from tests.integration.test_voice_calls import private_folder, talk  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -122,3 +123,19 @@ def test_a_file_written_during_the_deletion_does_not_stop_it(talk, monkeypatch):
     monkeypatch.setattr(voice.shutil, "rmtree", busy)
     voice.delete_recording(talk.call)
     assert not folder.exists()
+
+
+def test_a_deletion_while_the_call_starts_leaves_no_recording(talk, monkeypatch):  # noqa: F811
+    agree = voice.answer_consent
+
+    def deleted_meanwhile(call, agreed):
+        reply = agree(call, agreed)
+        voice.withdraw(call)  # A second request, before the folder exists.
+        return reply
+
+    monkeypatch.setattr(voice, "answer_consent", deleted_meanwhile)
+    monkeypatch.setattr(voice_audio.speech, "say", lambda text, path, language: path.touch())
+    voice_audio.start(talk.call, True)
+    talk.call.refresh_from_db()
+    assert talk.call.outcome == "consent_withdrawn"
+    assert not voice.recording_folder(talk.call).exists()

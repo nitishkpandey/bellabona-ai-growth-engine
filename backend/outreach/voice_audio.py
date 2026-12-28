@@ -90,6 +90,9 @@ def start(call: VoiceCall, agreed: bool) -> SpokenReply:
     reply = voice.answer_consent(call, agreed)
     if agreed and not reply.ended and not reply.repeated:
         voice.recording_folder(call).mkdir(parents=True, mode=0o700)
+        call.refresh_from_db()
+        if call.outcome == "consent_withdrawn":  # Deleted before there was a folder to delete.
+            voice.delete_recording(call)
     return _answer(call, reply, "", {})
 
 
