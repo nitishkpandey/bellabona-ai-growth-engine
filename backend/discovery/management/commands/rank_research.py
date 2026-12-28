@@ -16,8 +16,7 @@ from discovery.management.commands.check_sources import _csv
 from discovery.models import ResearchRank
 from discovery.research import save_research
 from discovery.services import candidates_of
-
-CRITERIA = Path(shortlist.__file__).parent / "research_ranking.json"
+from discovery.shortlist import CRITERIA
 
 
 def _as_text(fact: dict) -> dict:

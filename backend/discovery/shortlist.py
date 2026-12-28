@@ -22,6 +22,7 @@ from .services import candidates_of
 from .sources import OWN_PAGES
 from .targets import _place as address_form
 
+CRITERIA = Path(__file__).parent / "research_ranking.json"
 FIELDS = ("site_staff", "address", "contact", "buyer_authority", "canteen", "lunch_gap")
 FIELDS += ("attendance", "signal", "distance_km", "single_workplace")
 SCOPES = {"site", "company", "city", "group"}

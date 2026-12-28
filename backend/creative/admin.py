@@ -5,23 +5,14 @@ from django.http import FileResponse, Http404
 from django.urls import path, reverse
 from django.utils.html import format_html_join
 
+from crm.admin import ReadOnlyAdmin
+
 from .experiments.metrics import SettingsProblem, load_settings, recommend
 from .experiments.report import REPORTED, SIMULATED
 from .experiments.results import load_performance
 from .models import CreativeRelease, CreativeVersion, PerformanceResult
 from .rules import Creative, texts_without_source
 from .studio import find_file
-
-
-class ReadOnlyAdmin(admin.ModelAdmin):
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
 
 
 @admin.register(CreativeVersion)
@@ -43,6 +34,7 @@ class CreativeVersionAdmin(ReadOnlyAdmin):
         "created_at",
     )
     readonly_fields = fields
+    related = {"recommendation": "creative.view_performanceresult"}
     actions = ("release",)
 
     @admin.display(description="Review")
@@ -56,13 +48,6 @@ class CreativeVersionAdmin(ReadOnlyAdmin):
         texts = {name: value for name, value in obj.content.items() if name != "words"}
         ad = Creative(creative_id=obj.creative_id, **texts)
         return format_html_join("", "<p>{}</p>", ((text,) for text in texts_without_source(ad)))
-
-    def get_fields(self, request, obj=None):
-        """Results need the right to open the results themselves."""
-        user, right = request.user, "creative.view_performanceresult"
-        may_see = isinstance(user, PermissionsMixin) and user.has_perm(right)
-        fields = super().get_fields(request, obj)
-        return [name for name in fields if may_see or name != "recommendation"]
 
     @admin.display(description="Rendered ad")
     def rendered(self, obj):

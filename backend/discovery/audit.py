@@ -7,7 +7,6 @@ import json
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from pathlib import Path
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -18,7 +17,7 @@ from crm.models import CampaignRun, Company, DataClass, Evidence, Site
 from crm.services import build_facts
 from crm.signals import signal_age_limits
 
-from . import extract
+from . import extract, shortlist
 from .matching import contains_address, mentions, similar_name
 from .models import Candidate, DiscoveryRun
 from .names import hide_names, hide_page, with_last_names
@@ -27,7 +26,7 @@ from .web import Forbidden, Page, Skipped, base_domain
 
 # The legal pages come first, because they may forbid reading the rest.
 ORDER = ("imprint", "terms", "location", "about", "career", "news")
-CRITERIA = json.loads((Path(__file__).parent / "research_ranking.json").read_text("utf-8"))
+CRITERIA = json.loads(shortlist.CRITERIA.read_text("utf-8"))
 FIELDS = ("address", "industry", "site_staff", "canteen", "decision_maker")
 REMOVED = "A person removed the manager, so the name was not saved again"
 DIFFERS = "The legal notice names another manager than the saved contact. Check which is right"

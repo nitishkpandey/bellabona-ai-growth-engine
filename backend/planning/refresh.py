@@ -16,7 +16,6 @@ from crm.models import Campaign, CampaignRun, DataClass
 from crm.safety import is_working_database
 from crm.services import run_campaign
 from discovery import shortlist
-from discovery.management.commands.rank_research import CRITERIA
 from discovery.research import facts_on_file, save_research
 from outreach.sequences import Batch, create_sequences
 
@@ -42,7 +41,7 @@ def refresh(campaign: Campaign, previews: bool | None = None) -> Refreshed:
         run = run_campaign(campaign, DataClass.RESEARCH)  # Keeps the warning, without results.
         return Refreshed(run, problem=run.coverage_warning)
     today = timezone.localdate()
-    criteria = json.loads(CRITERIA.read_text(encoding="utf-8"))
+    criteria = json.loads(shortlist.CRITERIA.read_text(encoding="utf-8"))
     raw = facts_on_file(campaign)
     facts, _ = shortlist.parse_usable(raw, {row["site_id"] for row in raw})
     rows = shortlist.build_shortlist(campaign, facts, criteria, today)

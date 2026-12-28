@@ -154,7 +154,7 @@ class EvidenceAdmin(admin.ModelAdmin):
 
 
 class ReadOnlyAdmin(admin.ModelAdmin):
-    """Run history can be read and exported, never edited."""
+    """Saved results can be read, never edited."""
 
     # Fields filled from another table, and the right to open that table.
     related: dict[str, str] = {}

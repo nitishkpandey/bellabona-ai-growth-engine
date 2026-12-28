@@ -15,7 +15,6 @@ from discovery import shortlist
 from discovery.audit import audit_sample, sampled
 from discovery.management.commands.audit_sample import _write_private, read_limits
 from discovery.management.commands.check_sources import _csv
-from discovery.management.commands.rank_research import CRITERIA
 from discovery.matching import split_name
 from discovery.models import Candidate, DiscoveryRun, ResearchRank
 from discovery.osm import SourceProblem, fetch_extract
@@ -121,7 +120,7 @@ class Command(BaseCommand):
             raise CommandError(f"No approved copy for persona {campaign.persona}.")
         if campaign.locale != copy["locale"]:
             raise CommandError(f"No approved copy for locale {campaign.locale}.")
-        criteria = json.loads(CRITERIA.read_text(encoding="utf-8"))
+        criteria = json.loads(shortlist.CRITERIA.read_text(encoding="utf-8"))
         folder = settings.VAR_DIR / folder
         try:
             choose_steps(copy, campaign.as_settings())
