@@ -39,7 +39,7 @@ footer { background: var(--cream); border-radius: 6px; padding: 1.6mm 3mm; }
 </style>
 </head>
 <body>
-<header>
+{% if nav %}{{ nav }}{% endif %}<header>
   <div><h1>{{ city }} | {{ days }}-Day Growth Plan</h1><p>Forecast, not results. Euros without VAT. Qualified so far: {% if so_far is None %}unknown{% else %}{{ so_far }}{% endif %}</p></div>
   <div class="key">
     <div><b>{{ target }}</b>target</div>

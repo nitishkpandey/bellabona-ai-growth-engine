@@ -266,6 +266,26 @@ def test_the_overview_leads_to_all_engines_and_the_launch_plan(operator):
     operator.note("02-launch-plan", page.title())
 
 
+def test_the_navigation_reaches_every_engine_and_a_saved_run(operator):
+    page = operator.home()
+    names = ["Overview", "Leads", "Outreach", "Voice", "Creatives", "Inbound"]
+    for name in [*names[1:], "Overview"]:
+        links = page.get_by_role("navigation", name="Growth engine").get_by_role("link")
+        assert links.all_inner_texts() == names
+        operator.follow(links.filter(has_text=name))
+        assert page.locator("nav [aria-current=page]").all_inner_texts() == [name]
+    seen = operator.overview()
+    operator.follow(page.get_by_role("link", name="Leads", exact=True))
+    row = page.locator("#result_list tbody tr").first
+    assert "Nürnberg, HR" in row.inner_text() and "Simulated" in row.inner_text()
+    assert row.locator(".field-employers").inner_text() == str(seen["companies"])
+    operator.follow(row.get_by_role("link", name="Open run"))
+    assert seen["run"] in page.url and "Nürnberg, HR" in page.locator("h1").last.inner_text()
+    operator.follow(page.get_by_role("link", name=f"{seen['companies']} sites"))
+    assert page.locator("#result_list tbody tr").count() == seen["companies"]
+    operator.note("02b-saved-run", "opened from the navigation")
+
+
 def test_leads_show_why_an_employer_is_ready_or_not(operator):
     page = operator.home()
     assert set(operator.overview()["ready"]) == NUREMBERG_HR | {"Demo Celesta Medien GmbH"}

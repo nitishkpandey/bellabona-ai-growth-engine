@@ -26,13 +26,15 @@ Starting reads no website, loads no AI model, and sends, calls and publishes not
 
 ### A short tour of the demo
 
+Every page has the same six sections at the top: Overview, Leads, Outreach, Voice, Creatives and Inbound.
+
 All employers, people, ads and results in it are invented. Names start with "Demo".
 
-1. **Leads:** the start page shows the saved run for Nuremberg and HR. Open "Demo Ahorn Software GmbH" (ready) and "Demo Distel Finanz AG" (incomplete) for evidence, fit, missing facts and reasons.
-2. **Outreach:** on the ranked employer choose "Open the drafts", open one and approve it. For the voice agent choose "Simulated voice calls" and "Start a simulated call". Talking needs the [speech tools](backend/README.md#demo-simulated-voice-call).
+1. **Leads:** the start page shows the saved run for Nuremberg and HR. Open "Demo Ahorn Software GmbH" (ready) and "Demo Distel Finanz AG" (incomplete) for evidence, fit, missing facts and reasons. "Leads" lists all saved runs with what each one produced.
+2. **Outreach:** on the ranked employer choose "Open the drafts", open one and approve it. For the voice agent open "Voice", choose English or Deutsch and then "Start a simulated call". Talking needs the [speech tools](backend/README.md#demo-simulated-voice-call).
 3. **Ads:** open "Ads" and one ad for its picture, brief and the recommendation from simulated results. To release it, tick it in the list and choose the action "Release".
 4. **Inbound:** choose "Open the calculator page", compare costs, open the report and send invented contact details. The request and its follow-up task are linked on the start page.
-5. **Change the target:** choose "Change city or persona", set the persona to `CFO` and save. Then choose "Rank and draft for Nürnberg, CFO". Try the city `Bremen` with `HR` too. Older runs keep their results under "All saved runs".
+5. **Change the target:** choose "Change city or persona", set the persona to `CFO` and save. Then choose "Rank and draft for Nürnberg, CFO". Try the city `Bremen` with `HR` too. Older runs keep their results under "Leads".
 
 ## Reproduce the baseline
 
@@ -58,7 +60,7 @@ See [the operator guide](backend/README.md) for running the staff CRM on loopbac
 1. Campaign settings select the city, source, persona and scoring weights. Discovery uses a regional OpenStreetMap extract, resolves duplicate locations and samples employers. The optional audit reads public websites. Check source permissions before using it. Map data © OpenStreetMap contributors, ODbL 1.0, via Geofabrik.
 2. The CRM links evidence to locations and saves a ranked snapshot. Unknown facts earn no points. A researched company alone does not count as a qualified lead.
 3. One German email preview supports staff approval and rejection. An edit clears approval. The separate request form writes a test lead and one internal task per submission key.
-4. `draft_sequences` writes three emails and three LinkedIn messages per employer from fixed templates. A German voice agent talks to a person who plays an invented prospect, on this computer only.
+4. `draft_sequences` writes three emails and three LinkedIn messages per employer from fixed templates. A voice agent talks German or English with a person who plays an invented prospect, on this computer only.
 5. `make_creatives` turns a brief into 30 ads. They need a person's review and release. The calculator compares employer costs and saves test requests.
 6. `build_launch_plan` prints a one-page plan. Its base forecast is 6 qualified companies, not the target of 20. No researched company is a qualified lead yet.
 7. `run_city` runs the research for the campaign's city. In trials with 60 offices each in Nuremberg and Bremen and 94 hand-picked employers, no website published enough for a draft. The 43 companies ready for Nuremberg needed facts from further sources, such as a business directory.

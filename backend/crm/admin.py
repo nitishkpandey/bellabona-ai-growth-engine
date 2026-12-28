@@ -4,8 +4,12 @@ from django.contrib import admin, messages
 from django.contrib.auth.models import PermissionsMixin
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import Count, Exists, OuterRef, Subquery
+from django.db.models.functions import Coalesce
 from django.http import HttpResponse
 from django.urls import reverse
+from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 
 from engines.lead_engine.export import run_to_csv
@@ -154,20 +158,30 @@ class EvidenceAdmin(admin.ModelAdmin):
         return link(obj.source_url)
 
 
+def _number(rows, of: str) -> Coalesce:
+    """How many different values the rows of one run have, counted inside the query."""
+    counted = rows.order_by().values("run").annotate(number=Count(of, distinct=True))
+    return Coalesce(Subquery(counted.values("number")), 0)
+
+
+def _run_link(page: str, field: str, run, text: str):
+    url = f"{reverse(f'admin:{page}_changelist')}?{field}__id__exact={run.pk}"
+    return format_html('<a class="runlink" href="{}">{}</a>', url, text)
+
+
 class ReadOnlyAdmin(admin.ModelAdmin):
     """Saved results can be read, never edited."""
 
     # Fields filled from another table, and the right to open that table.
     related: dict[str, str] = {}
 
-    def get_fields(self, request, obj=None):
+    def _allowed(self, request, names) -> list:
         user = request.user
         rights = user.get_all_permissions() if isinstance(user, PermissionsMixin) else set()
-        return [
-            name
-            for name in super().get_fields(request, obj)
-            if name not in self.related or self.related[name] in rights
-        ]
+        return [n for n in names if n not in self.related or self.related[n] in rights]
+
+    def get_fields(self, request, obj=None):
+        return self._allowed(request, super().get_fields(request, obj))
 
     def has_add_permission(self, request):
         return False
@@ -182,30 +196,82 @@ class ReadOnlyAdmin(admin.ModelAdmin):
 @admin.register(CampaignRun)
 class CampaignRunAdmin(ReadOnlyAdmin):
     list_display = (
-        "created_at",
-        "campaign_version",
-        "city",
-        "persona",
-        "data_class",
-        "minimum",
-        "sites",
-        "coverage_warning",
+        "campaign_name",
+        "saved",
+        "employers",
+        "ready",
+        "qualified",
+        "drafted",
+        "approved",
+        "records",
+        "open_run",
     )
+    list_display_links = ("open_run",)
+    ordering = ("-created_at",)
     list_filter = ("data_class", "campaign_version")
     fields = (
-        "contents",
+        "sites",
+        "drafts",
         "city",
         "persona",
+        "saved",
+        "records",
+        "coverage_warning",
         "campaign_version",
         "data_class",
-        "coverage_warning",
         "notes",
         "settings",
-        "created_at",
     )
+    technical = ("campaign_version", "data_class", "notes", "settings")
     readonly_fields = fields
-    related = {"contents": "outreach.view_draft"}
+    related = {
+        "sites": "crm.view_scoreresult",
+        "drafts": "outreach.view_draft",
+        "employers": "crm.view_scoreresult",
+        "records": "crm.view_scoreresult",
+        "qualified": "crm.view_scoreresult",
+        "ready": "discovery.view_researchrank",
+        "drafted": "outreach.view_draft",
+        "approved": "outreach.view_draft",
+    }
     actions = ("export_csv",)
+
+    def get_queryset(self, request):
+        """With what each run produced. A company with several offices counts once."""
+        results = ScoreResult.objects.filter(run=OuterRef("pk"))
+        drafts = results.filter(drafts__isnull=False)
+        return (
+            super()
+            .get_queryset(request)
+            .annotate(
+                employer_count=_number(results, "site__company"),
+                ready_count=_number(results.filter(research_rank__group="ready"), "pk"),
+                qualified_count=_number(results.filter(qualified=True), "site__company"),
+                draft_count=_number(drafts, "drafts"),
+                approved_count=_number(drafts.filter(drafts__status="approved"), "drafts"),
+                ranked=Exists(results.filter(research_rank__isnull=False)),
+                invented=Exists(results.filter(site_ref__startswith="demo-")),
+            )
+        )
+
+    def get_list_display(self, request):
+        return self._allowed(request, self.list_display)
+
+    def render_change_form(self, request, context, *args, obj=None, **kwargs):
+        if obj:
+            context |= {"title": f"{self.campaign_name(obj)}, saved {self.saved(obj)}"}
+            context["subtitle"] = None
+        return super().render_change_form(request, context, *args, obj=obj, **kwargs)
+
+    def get_fieldsets(self, request, obj=None):
+        names = self.get_fields(request, obj)
+        return [
+            (None, {"fields": [name for name in names if name not in self.technical]}),
+            (
+                "Technical details",
+                {"classes": ["collapse"], "fields": [n for n in names if n in self.technical]},
+            ),
+        ]
 
     def has_export_permission(self, request):
         """The export contains contact names, so seeing runs alone is not enough."""
@@ -219,36 +285,55 @@ class CampaignRunAdmin(ReadOnlyAdmin):
     def persona(self, obj):
         return obj.settings["persona"]
 
-    @admin.display(description="Employers and drafts of this run")
-    def contents(self, obj):
-        sites = ("crm_scoreresult", "run__id__exact", "sites", obj.results.count())
+    @admin.display(description="Employers of this run")
+    def sites(self, obj):
+        return _run_link("crm_scoreresult", "run", obj, f"{obj.results.count()} sites")
+
+    @admin.display(description="Drafts of this run")
+    def drafts(self, obj):
         # Ranking the same target again keeps a draft with the run that first wrote it.
         written = obj.results.filter(drafts__isnull=False).count()
-        links = [
-            sites,
-            (
-                "outreach_draft",
-                "result__run__id__exact",
-                "drafts first written in this run",
-                written,
-            ),
-        ]
-        return format_html_join(
-            ", ",
-            '<a href="{}?{}={}">{} {}</a>',
-            (
-                (reverse(f"admin:{page}_changelist"), name, obj.pk, number, kind)
-                for page, name, kind, number in links
-            ),
-        )
+        text = f"{written} drafts first written in this run"
+        return _run_link("outreach_draft", "result__run", obj, text)
 
-    @admin.display(description="Minimum staff")
-    def minimum(self, obj):
-        return obj.settings["min_employees_at_site"]
+    @admin.display(description="Campaign")
+    def campaign_name(self, obj):
+        return f"{obj.settings['city']}, {obj.settings['persona']}"
 
-    @admin.display(description="Sites")
-    def sites(self, obj):
-        return obj.results.count()
+    @admin.display(description="Saved", ordering="created_at")
+    def saved(self, obj):
+        return date_format(timezone.localtime(obj.created_at), "j M Y, H:i")
+
+    @admin.display(description="Employers", ordering="employer_count")
+    def employers(self, obj):
+        return obj.employer_count or "None on file"
+
+    @admin.display(description="Research-ready", ordering="ready_count")
+    def ready(self, obj):
+        return obj.ready_count if obj.ranked or not obj.employer_count else "Not ranked"
+
+    @admin.display(description="Qualified", ordering="qualified_count")
+    def qualified(self, obj):
+        return obj.qualified_count
+
+    @admin.display(description="Drafted", ordering="draft_count")
+    def drafted(self, obj):
+        return obj.draft_count
+
+    @admin.display(description="Approved", ordering="approved_count")
+    def approved(self, obj):
+        return obj.approved_count
+
+    @admin.display(description="Records")
+    def records(self, obj):
+        if obj.invented or obj.data_class == DataClass.SYNTHETIC:
+            return "Simulated, invented employers"
+        return "Public research" if obj.employer_count else "No data for this city"
+
+    @admin.display(description="Next step")
+    def open_run(self, obj):
+        which = f"{self.campaign_name(obj)}, {self.saved(obj)}"
+        return format_html('Open run<span class="visually-hidden">: {}</span>', which)
 
     @admin.action(description="Export one run as ranked CSV", permissions=["export"])
     def export_csv(self, request, queryset):
@@ -271,7 +356,7 @@ class ScoreResultAdmin(ReadOnlyAdmin):
         "site_ref",
         "city",
         "industry",
-        "score",
+        "verified_score",
         "eligibility",
         "why",
         "low_priority",
@@ -293,7 +378,7 @@ class ScoreResultAdmin(ReadOnlyAdmin):
         "canteen",
         "eligibility",
         "why",
-        "score",
+        "verified_score",
         "score_reasons",
         "evidence_used",
         "low_priority",
@@ -310,6 +395,10 @@ class ScoreResultAdmin(ReadOnlyAdmin):
         "people": "crm.view_contact",
         "drafts": "outreach.view_draft",
     }
+
+    @admin.display(description="Verified score", ordering="score")
+    def verified_score(self, obj):
+        return f"{obj.score} of 100, from confirmed facts only"
 
     @admin.display(description="City and persona of this run")
     def target(self, obj):

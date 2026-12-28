@@ -9,6 +9,7 @@
 .overview .numbers { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 6px 0 10px; }
 .overview .cards { display: flex; flex-wrap: wrap; gap: 24px; }
 .overview .cards section { flex: 1 1 200px; }
+@media (max-width: 767px) { .overview table { display: block; overflow-x: auto; } }
 </style>
 <script src="{% static "planning/overview.js" %}" defer></script>
 {% endblock %}

@@ -1,0 +1,6 @@
+{% extends "admin/change_form.html" %}
+{% block extrastyle %}{{ block.super }}<style>
+.runlink { background: var(--button-bg); border-radius: 4px; color: var(--button-fg) !important; display: inline-block; margin: 0 4px 6px 0; padding: 8px 14px; }
+.runlink:hover { background: var(--button-hover-bg); }
+.runlink:focus-visible { outline: 3px solid var(--link-fg); outline-offset: 2px; }
+</style>{% endblock %}

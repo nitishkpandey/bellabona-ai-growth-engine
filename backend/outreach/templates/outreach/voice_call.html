@@ -1,4 +1,4 @@
-{% load static %}<!doctype html>
+{% load static worknav %}<!doctype html>
 <html lang="{{ language }}">
 <head>
 <meta charset="utf-8">
@@ -9,6 +9,7 @@
 <script src="{% static 'outreach/voice_call.js' %}" defer></script>
 </head>
 <body data-base="{% url 'admin:outreach_voicecall_talk' call.pk %}" data-token="{{ csrf_token }}" data-turn="{{ call.state.turn|default:0 }}">
+{% worknav %}
 {{ words.script|json_script:"words" }}
 <p class="test"><strong>{{ words.simulation }}</strong> {{ words.invented }} {{ call.site.company.name }}. {{ words.private }}</p>
 <p><a href="{% url 'admin:outreach_voicecall_change' call.pk %}">{{ words.crm }}</a></p>

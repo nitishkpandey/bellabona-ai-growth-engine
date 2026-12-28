@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import ValidationError
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
+from django.template.loader import render_to_string
 from django.views.decorators.http import require_GET, require_POST
 
 from crm.models import Campaign
@@ -54,4 +55,5 @@ def launch_plan(request: HttpRequest, pk: int) -> HttpResponse:
     except PlanProblem as problem:
         messages.error(request, str(problem))
         return redirect("admin:index")
-    return HttpResponse(report.render(page))
+    nav = render_to_string("planning/worknav_only.html", request=request)
+    return HttpResponse(report.render({**page, "nav": nav}))

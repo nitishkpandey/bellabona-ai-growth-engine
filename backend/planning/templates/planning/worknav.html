@@ -1,0 +1,4 @@
+{% load static %}{% if links %}<link rel="stylesheet" href="{% static "planning/worknav.css" %}">
+<nav class="worknav" aria-label="Growth engine" lang="en"><ul>
+{% for link in links %}<li><a href="{{ link.url }}"{% if link.current %} aria-current="{{ link.current }}"{% endif %}>{{ link.label }}</a></li>
+{% endfor %}</ul></nav>{% endif %}

@@ -1,0 +1,42 @@
+{% extends "admin/change_list.html" %}
+{% block content_title %}<h1>Saved runs</h1>{% endblock %}
+{% block content %}
+<div class="runs-help">
+<p>Each run is one city and one persona, ranked and saved at one moment. Open a run to see its employers and drafts. Older runs never change.</p>
+<dl>
+<div><dt>Research-ready</dt><dd>Offices with enough facts on file to prepare outreach. Not a lead yet.</dd></div>
+<div><dt>Qualified</dt><dd>Confirmed fit, a verified buyer and real interest in talking. Research alone never reaches this.</dd></div>
+<div><dt>Drafted</dt><dd>Messages first written by this run. A repeated run keeps the earlier drafts, which count there.</dd></div>
+<div><dt>Approved</dt><dd>Drafts a person has approved. Nothing is sent.</dd></div>
+</dl>
+</div>
+{% if not cl.result_count and not cl.params %}<p class="runs-empty">No run is saved yet. On the <a href="{% url "admin:index" %}">overview</a>, choose "Rank and draft" for your city and persona.</p>{% endif %}
+{{ block.super }}
+{% endblock %}
+{% block extrastyle %}{{ block.super }}<style>
+.runs-help { max-width: 70rem; margin-bottom: 20px; }
+.runs-help dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 24px; margin: 14px 0 0; }
+.runs-help dt { font-weight: 600; margin: 0; }
+.runs-help dd { margin: 2px 0 0; color: var(--body-quiet-color); }
+#result_list td, #result_list th { padding: 12px 10px; vertical-align: middle; white-space: nowrap; }
+#result_list td.field-records { white-space: normal; min-width: 110px; }
+#result_list .field-campaign_name { font-weight: 600; font-size: .9375rem; }
+#result_list .field-open_run a { background: var(--button-bg); border-radius: 4px; color: var(--button-fg); display: inline-block; font-weight: 400; padding: 8px 14px; }
+#result_list .field-open_run a:hover { background: var(--button-hover-bg); }
+#result_list .field-open_run a:focus-visible { outline: 3px solid var(--link-fg); outline-offset: 2px; }
+@media (max-width: 767px) {
+  #result_list thead { display: none; }
+  #result_list, #result_list tbody { display: block; }
+  #result_list tr { border: 1px solid var(--hairline-color); border-radius: 6px; display: block; margin-bottom: 12px; padding: 8px 12px; }
+  #result_list td, #result_list th { border: 0; display: flex; gap: 12px; justify-content: space-between; padding: 5px 0; white-space: normal; }
+  #result_list .action-checkbox { display: none; }
+  #result_list .field-saved::before { content: "Saved"; }
+  #result_list .field-employers::before { content: "Employers"; }
+  #result_list .field-ready::before { content: "Research-ready"; }
+  #result_list .field-qualified::before { content: "Qualified"; }
+  #result_list .field-drafted::before { content: "Drafted"; }
+  #result_list .field-approved::before { content: "Approved"; }
+  #result_list .field-records::before { content: "Records"; }
+  #result_list .field-open_run a { flex: 1; padding: 12px; text-align: center; }
+}
+</style>{% endblock %}

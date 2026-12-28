@@ -64,6 +64,7 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [BASE_DIR / "config" / "templates"],  # The navigation of all admin pages.
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [

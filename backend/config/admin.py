@@ -9,6 +9,7 @@ class OverviewSite(admin.AdminSite):
     site_header = "Growth engine CRM (simulation only)"
     site_title = "Growth engine CRM"
     index_template = "planning/overview.html"
+    enable_nav_sidebar = False  # Every page has the six sections instead. The start page has all.
 
     def index(self, request, extra_context=None):
         from planning.overview import overview  # Needs the models, which load after this module.
