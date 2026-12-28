@@ -6,6 +6,11 @@ from urllib.parse import unquote, urlsplit
 
 from crm.contacts import plain_words
 
+STREET_OF = re.compile(
+    r"\b\w+(?:-\w+)*-(?:stra(?:ß|ss)e|str|platz|weg|allee|ring|ufer|damm|gasse|chaussee|promenade)\b",
+    re.I,
+)
+
 
 def _plain(text: str) -> str:
     """So that "/erika-beispiel" and "Erika Beispiel" are alike."""
@@ -22,6 +27,16 @@ def names_somebody(text: str, people: list[str], company: str) -> bool:
     """A last name that is also the company's name says nothing about a person."""
     known = _plain(company)
     return any(_plain(p) in _plain(text) and _plain(p) not in known for p in people)
+
+
+def without_street_names(address: str, people: list[str]) -> str:
+    """The address without streets named after somebody, such as "Clara-Beispiel-Platz".
+
+    German joins such a name with hyphens and ends it with the kind of street. A person whose own
+    last name looks like that is no street.
+    """
+    own = {_plain(person) for person in people}
+    return STREET_OF.sub(lambda found: found[0] if _plain(found[0]) in own else " ", address)
 
 
 def hide_names(text: str, people: list[str]) -> str:

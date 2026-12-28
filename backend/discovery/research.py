@@ -22,7 +22,7 @@ from crm.services import build_facts, run_campaign
 from .audit import NAME_WITHHELD
 from .extract import bare_role, is_person, redact
 from .models import ResearchRank
-from .names import hide_names, hide_page, names_somebody, with_last_names
+from .names import hide_names, hide_page, names_somebody, with_last_names, without_street_names
 from .services import candidates_of, existing_site, site_for
 
 SCOPES = {"site": "site", "city": "city", "company": "group", "group": "group"}
@@ -65,7 +65,10 @@ def without_names(facts: list[dict], company: str) -> list[dict]:
     """
     people, cleaned = with_last_names(f.get("person", "") for f in facts), []
     for fact in facts:
-        if "@" in fact["value"] or names_somebody(fact["value"], people, company):
+        text = fact["value"]
+        if fact["field"] == "address":
+            text = without_street_names(text, people)
+        if "@" in text or names_somebody(text, people, company):
             raise ValidationError(
                 f"the value of '{fact['field']}' names a person. Move it to the person column."
             )
