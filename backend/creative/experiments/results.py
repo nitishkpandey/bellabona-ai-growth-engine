@@ -17,10 +17,15 @@ from django.db import transaction
 from django.utils import timezone
 
 from creative.models import CreativeVersion, PerformanceResult
-from creative.rules import Creative, prepare, read_batch
-from creative.studio import content_digest, draw_creative, file_digest, last_run, output_folder
-
-from .metrics import Performance
+from engines.creative_engine.copywriter import Creative, prepare, read_batch
+from engines.creative_engine.export import (
+    content_digest,
+    draw_creative,
+    file_digest,
+    last_run,
+    output_folder,
+)
+from engines.creative_engine.feedback import Performance
 
 COLUMNS = (
     *("creative_id", "variant_id", "platform", "period_start", "period_end", "impressions"),

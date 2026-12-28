@@ -5,8 +5,8 @@ import json
 import pytest
 from django.core.management import CommandError
 
-from creative.experiments import metrics
 from creative.models import CreativeVersion
+from engines.creative_engine import feedback
 
 pytestmark = pytest.mark.django_db
 
@@ -35,17 +35,17 @@ def test_first_registration_checks_rendered_hook(edit, settings, tmp_path, campa
 
 @pytest.mark.parametrize("minimum", [{}, {"impressions": 1}])
 def test_zero_denominator_is_safe(tmp_path, minimum):
-    rules = metrics.load_settings()
+    rules = feedback.load_settings()
     rules["minimum"] = minimum
     rules["primary_metric"] = "click_to_lead_rate"
     path = tmp_path / "rules.json"
     path.write_text(json.dumps(rules))
     try:
-        rules = metrics.load_settings(path)
-    except metrics.SettingsProblem:
+        rules = feedback.load_settings(path)
+    except feedback.SettingsProblem:
         return
     ads = [
-        metrics.Performance(key, key, key, "hr", "static", "meta", (), 6000, 0, 0, 0, 0)
+        feedback.Performance(key, key, key, "hr", "static", "meta", (), 6000, 0, 0, 0, 0)
         for key in ("first", "second")
     ]
-    assert all(row["comparison"] is None for row in metrics.recommend(ads, rules))
+    assert all(row["comparison"] is None for row in feedback.recommend(ads, rules))

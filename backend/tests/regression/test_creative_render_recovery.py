@@ -2,10 +2,11 @@
 
 import contextlib
 import json
+from pathlib import Path
 
 import pytest
 
-from creative import rules, studio
+from engines.creative_engine import copywriter, export
 
 
 @pytest.fixture
@@ -19,7 +20,7 @@ def pilot(settings, tmp_path):
     def render():
         path = tmp_path / "input.json"
         path.write_text(json.dumps(story))
-        return studio.make_batch(path, "review", campaign, set())
+        return export.make_batch(path, "review", campaign, set())
 
     return story, render
 
@@ -34,7 +35,7 @@ def test_unrelated_files_survive_rerender(pilot, tmp_path, location):
         root.mkdir(parents=True)
     file = root / location
     file.write_text('{"my_review": "keep"}')
-    with contextlib.suppress(rules.BriefProblem):
+    with contextlib.suppress(copywriter.BriefProblem):
         render()
     assert file.exists() and "keep" in file.read_text()
 
@@ -57,7 +58,7 @@ def test_failed_final_rename_preserves_previous_batch(pilot, monkeypatch):
         return original(path, target)
 
     monkeypatch.setattr(type(index), "rename", fail_install)
-    with pytest.raises((OSError, rules.BriefProblem)):
+    with pytest.raises((OSError, copywriter.BriefProblem)):
         render()
     assert index.exists() and index.read_bytes() == before
 
@@ -78,14 +79,43 @@ def test_changed_brief_is_selectively_rendered(settings, tmp_path):
     settings.VAR_DIR = tmp_path
     source = settings.BASE_DIR / "creative/briefs/pilot.json"
     campaign = json.loads((settings.CAMPAIGNS_DIR / "campaign.json").read_text())
-    first = studio.make_batch(source, "fresh", campaign, set())
+    first = export.make_batch(source, "fresh", campaign, set())
     data = json.loads(source.read_text())
     data["stories"][0]["hook"] = "Wer bestellt heute?"
     path = tmp_path / "changed.json"
     path.write_text(json.dumps(data))
-    second = studio.make_batch(path, "fresh", campaign, set())
+    second = export.make_batch(path, "fresh", campaign, set())
     assert len(second.entries) == 6
     for old, new in zip(first.entries, second.entries, strict=True):
         changed = old["story"] == data["stories"][0]["story"]
         assert new["approved"] and new["reused"] != changed
         assert (old["digests"] != new["digests"]) == changed
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "engines/creative_engine/copywriter.py",
+        "engines/creative_engine/quality.py",
+        "engines/creative_engine/export.py",
+        "engines/creative_engine/renderers/static.py",
+        "engines/creative_engine/renderers/carousel.py",
+        "engines/creative_engine/renderers/video.py",
+        "engines/creative_engine/settings/brand.json",
+        "engines/creative_engine/settings/facts.json",
+        "engines/creative_engine/settings/formats.json",
+        "creative/draw.py",
+        "creative/layouts.py",
+        "creative/assets/Figtree.ttf",
+    ],
+)
+def test_an_ad_is_rendered_again_after_a_change_of_the_program(settings, pilot, monkeypatch, name):
+    _, render = pilot
+    render()
+    assert render().entries[0]["reused"]
+    changed, plain = settings.BASE_DIR / name, Path.read_bytes
+    assert changed.is_file()
+    monkeypatch.setattr(
+        Path, "read_bytes", lambda self: plain(self) + b" " * (self.resolve() == changed)
+    )
+    assert not render().entries[0]["reused"]

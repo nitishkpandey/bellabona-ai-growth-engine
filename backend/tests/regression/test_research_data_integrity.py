@@ -13,13 +13,13 @@ from django.contrib.auth.models import Permission, User
 from django.urls import reverse
 from django.utils import timezone
 
-from creative import rules
 from crm import contacts
 from crm.importers import import_sites
 from crm.models import Company, Contact, Evidence, Site
 from discovery.models import Candidate, DiscoveryRun
 from discovery.targets import import_targets
 from discovery.web import Fetcher, Forbidden, Reply
+from engines.creative_engine import copywriter
 from engines.lead_engine import decision_makers, discovery, enrichment, headcount
 from inbound.models import FollowUpTask, Lead
 from planning import overview, report
@@ -238,10 +238,10 @@ def test_a_hand_picked_company_in_the_next_town_is_researched(campaign, extract)
 
 def test_a_delivery_claim_is_found_in_any_spelling_of_the_city(campaign):
     settings = campaign.as_settings()
-    _, creatives = rules.read_batch(BRIEFS / "pilot.json", settings["offer"]["cta"])
+    _, creatives = copywriter.read_batch(BRIEFS / "pilot.json", settings["offer"]["cta"])
     ad = replace(creatives[0], hook="Frisch gekocht in Nürnberg")
     for city in ("Nürnberg", "Nuremberg"):
-        found = rules.check_copy(ad, {**settings, "city": city}, set())
+        found = copywriter.check_copy(ad, {**settings, "city": city}, set())
         assert any("Frisch gekocht" in reason for reason in found), city
 
 

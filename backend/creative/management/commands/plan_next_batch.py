@@ -4,15 +4,15 @@ from pathlib import Path
 from django.core.exceptions import ValidationError
 from django.core.management import BaseCommand, CommandError
 
-from creative.experiments.feedback import plan_next_batch
-from creative.experiments.metrics import SettingsProblem, load_settings, recommend
 from creative.experiments.report import experiment_folder, write_report
 from creative.experiments.results import ResultProblem, load_performance, register_batch
 from creative.models import CreativeVersion
-from creative.rules import BriefProblem
-from creative.studio import last_run, make_batch, output_folder
 from crm.management.commands._shared import find_campaign
 from crm.models import Company
+from engines.creative_engine.copywriter import BriefProblem
+from engines.creative_engine.export import last_run, make_batch, output_folder
+from engines.creative_engine.feedback import SettingsProblem, load_settings, recommend
+from engines.creative_engine.regeneration import plan_next_batch
 from inbound.models import identifier
 
 

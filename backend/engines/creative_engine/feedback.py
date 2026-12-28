@@ -49,7 +49,7 @@ class Performance:
     origin: str = ""  # The first ad, if this one only shows it with a new price or button.
 
 
-def load_settings(path: Path = Path(__file__).parent / "settings.json") -> dict:
+def load_settings(path: Path = Path(__file__).parent / "feedback_settings.json") -> dict:
     data = json.loads(path.read_text(encoding="utf-8"))
     plan = data["next_batch"]
     shares = [data["primary_metric"], *plan["change_for_weak_metric"]]

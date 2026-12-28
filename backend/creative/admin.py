@@ -6,13 +6,13 @@ from django.urls import path, reverse
 from django.utils.html import format_html_join
 
 from crm.admin import ReadOnlyAdmin
+from engines.creative_engine.copywriter import Creative, texts_without_source
+from engines.creative_engine.export import find_file
+from engines.creative_engine.feedback import SettingsProblem, load_settings, recommend
 
-from .experiments.metrics import SettingsProblem, load_settings, recommend
 from .experiments.report import REPORTED, SIMULATED
 from .experiments.results import load_performance
 from .models import CreativeRelease, CreativeVersion, PerformanceResult
-from .rules import Creative, texts_without_source
-from .studio import find_file
 
 
 @admin.register(CreativeVersion)

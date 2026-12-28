@@ -129,10 +129,10 @@ open var/creatives/launch-1/index.html
 - A brief holds one story or a batch. Each ad has its own `creative_id`, format and platform. Once an ad was shown to people, a new text needs a new ID, otherwise results get mixed up.
 - `approved/` holds ads that passed the automatic checks. They still need a person's review, whatever the folder is called. `rejected/` holds those that failed. The command ends with an error if any ad was rejected. `index.html` still works after moving the folder.
 - The checks refuse typed prices, offers, reviews, customers and companies from the CRM. They also refuse text that does not fit, is covered, is too small or has too little contrast. Every video is decoded.
-- They also refuse repeated ads, simple spelling slips, and a call to action that does not fit the persona (`creative/settings/brand.json`).
+- They also refuse repeated ads, simple spelling slips, and a call to action that does not fit the persona (`engines/creative_engine/settings/brand.json`).
 - The checks only find known kinds of mistakes, so passing them never means an ad is true. For each ad, `index.html` and `index.csv` list every visible text that has no source (`texts_to_check`). A person must review those, and spelling and brand use.
-- Colours, product statements with their sources, and picture sizes are in `creative/settings/`. Colours and font match the public website. The logo is not used. Check the sizes in the ad managers before any upload.
-- The website does not list Nuremberg, so any text that promises delivery is refused until the city is added to `delivery_confirmed_in` in `creative/settings/facts.json`.
+- Colours, product statements with their sources, and picture sizes are in `engines/creative_engine/settings/`. Colours and font match the public website. The logo is not used. Check the sizes in the ad managers before any upload.
+- The website does not list Nuremberg, so any text that promises delivery is refused until the city is added to `delivery_confirmed_in` in `engines/creative_engine/settings/facts.json`.
 - In the admin, "Release: I read every text and every claim is true" on a registered ad records who released it and lists its unsourced texts first. Real results are refused for an ad nobody released. Simulated ones are not.
 - `?creative_id=…` in the address of the request form stores the ID with the test lead.
 - Ten stories are planned in `creative/briefs/story_plan.json`. All ten are in `creative/briefs/launch.json`, each as a static ad, a carousel and a video. `pilot.json` holds the first two only.
@@ -159,7 +159,7 @@ unset BACKEND_DB
 
 - To try your own numbers, edit a CSV and import it with a new `--source`. Stored results are never changed. To repeat the demo, use new source names and a new database file.
 - `--no-model` keeps original brief hooks and uses only written alternatives from the story in `hooks.json`. It skips saved model hooks, including button-only changes that would keep them. Older hooks without source metadata must match the written list. Use a fresh `--output` name when switching modes to preserve earlier reports.
-- Limits, comparison groups and the number of variants are in `creative/experiments/settings.json`, written hooks in `hooks.json`. The limits are assumptions.
+- Limits, comparison groups and the number of variants are in `engines/creative_engine/feedback_settings.json`, written hooks in `hooks.json`. The limits are assumptions.
 - If the price, button or approved wording changed, the next batch first renews the affected ads with nothing else changed. New headlines are tested after the renewed ads have their own results. A renewed ad is never compared with its older version.
 - Ads are registered only if the brief and prices still match the finished files. Batches made before this check are drawn again for the comparison, so the first registration can take about a minute.
 
@@ -282,9 +282,10 @@ unset BACKEND_DB
 | `engines/outreach_engine/voice.py` | Consent, turns, recording and CRM result of a call |
 | `outreach/voice_audio.py`, `speech.py`, `speech_worker.py` | Listening, speaking and private recordings |
 | `outreach/voice_views.py` | Staff page for the call |
-| `creative/rules.py`, `settings/`, `briefs/` | What a brief needs and what an ad may say |
-| `creative/draw.py`, `layouts.py` | Text, illustrations and compositions |
-| `creative/checks.py`, `studio.py` | Checks of finished files, output folder and index |
+| `engines/creative_engine/copywriter.py`, `settings/` | What a brief needs and what an ad may say |
+| `creative/draw.py`, `layouts.py`, `briefs/` | Text, illustrations, compositions and the planned ads |
+| `engines/creative_engine/quality.py` | Checks of finished files |
+| `engines/creative_engine/export.py`, `renderers/` | Output folder, index and the files of each format |
 | `engines/inbound_engine/calculator.py` | Employer costs and break-even. No Django or database |
 | `engines/inbound_engine/lead_capture.py` | Saves requests once, limits them per hour, deletes them when their time is over |
 | `engines/inbound_engine/followup.py` | The internal task behind every request |

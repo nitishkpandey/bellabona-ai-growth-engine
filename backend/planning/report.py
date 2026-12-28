@@ -286,7 +286,7 @@ def build(assumptions: dict, campaign: dict, so_far: int | None) -> tuple[dict, 
         model = Model(assumptions, market)
         forecasts = {name: model.forecast(name) for name in SCENARIOS}
         base = forecasts["base"]
-        ads = read_json(settings.BASE_DIR / "creative" / "experiments" / "settings.json")
+        ads = read_json(settings.BASE_DIR / "engines/creative_engine/feedback_settings.json")
         minimum = {
             **ads["minimum"],
             **{key: ads[key] for key in ("highest_cost_ratio", "significance_level")},

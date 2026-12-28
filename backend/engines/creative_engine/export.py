@@ -19,16 +19,15 @@ from django.core.exceptions import ValidationError
 from django.template.loader import render_to_string
 from PIL import Image
 
+from creative.draw import MissingAsset, Page
+from creative.layouts import LAYOUTS as FIRST
+from creative.layouts import Film, Sheet
+from creative.layouts_around import AROUND
+from creative.layouts_office import OFFICE
+from creative.models import CreativeVersion
 from inbound.models import identifier
 
-from .checks import check_film, check_index, check_message, check_page, check_picture, measure
-from .draw import MissingAsset, Page
-from .layouts import LAYOUTS as FIRST
-from .layouts import Film, Sheet
-from .layouts_around import AROUND
-from .layouts_office import OFFICE
-from .models import CreativeVersion
-from .rules import (
+from .copywriter import (
     BriefProblem,
     Creative,
     check_copy,
@@ -39,6 +38,15 @@ from .rules import (
     read_batch,
     texts_without_source,
 )
+from .quality import (
+    check_film,
+    check_index,
+    check_message,
+    check_page,
+    check_picture,
+    measure,
+)
+from .renderers import carousel, static, video
 
 LAYOUTS = {**FIRST, **OFFICE, **AROUND}
 INDEX_FILES = re.compile(
@@ -156,10 +164,10 @@ def content_digest(creative: Creative, words: dict) -> str:
 
 def _fingerprint(creative: Creative, words: dict) -> str:
     """Changes whenever the brief, the campaign, the settings, a font or the program changes."""
-    here = Path(__file__).parent
     parts = [_content(creative, words)]
-    for pattern in ("*.py", "settings/*.json", "assets/*.ttf"):
-        parts += [path.read_bytes() for path in sorted(here.glob(pattern))]
+    for folder in (Path(__file__).parent, settings.BASE_DIR / "creative"):
+        for pattern in ("*.py", "renderers/*.py", "settings/*.json", "assets/*.ttf"):
+            parts += [path.read_bytes() for path in sorted(folder.glob(pattern))]
     return hashlib.sha256(b"\0".join(parts)).hexdigest()[:16]
 
 
@@ -176,25 +184,6 @@ def find_file(version: CreativeVersion, name: str) -> Path | None:
     return next((path for path in found if file_digest(path) == version.files[name]), None)
 
 
-def _write_film(film: Film, path: Path, size: tuple[int, int], fps: int) -> None:
-    writer = imageio_ffmpeg.write_frames(
-        str(path),
-        size,
-        fps=fps,
-        codec="libx264",
-        pix_fmt_in="rgb24",
-        pix_fmt_out="yuv420p",
-        macro_block_size=2,
-        output_params=["-crf", "18", "-movflags", "+faststart", "-loglevel", "error"],
-    )
-    writer.send(None)
-    try:
-        for number in range(round(film.seconds * fps)):
-            writer.send(film.frame(number / fps).tobytes())
-    finally:
-        writer.close()
-
-
 def draw_creative(
     creative: Creative, words: dict, folder: Path
 ) -> tuple[list[Path], list[str], dict]:
@@ -206,17 +195,12 @@ def draw_creative(
     drawn = LAYOUTS[creative.layout][creative.format](sheet, words)
     folder.mkdir(parents=True)
     if isinstance(drawn, Film):
-        path = folder / "video.mp4"
-        _write_film(drawn, path, size, formats["video"]["fps"])
-        pages, files = drawn.stills, [path]
-        problems = check_film(path, size, drawn.seconds, formats["video"])
+        pages, files = drawn.stills, video.save(drawn, folder, size, formats["video"]["fps"])
+        problems = check_film(files[0], size, drawn.seconds, formats["video"])
     else:
-        pages = [drawn] if isinstance(drawn, Page) else drawn
-        names = ["static.png"] if isinstance(drawn, Page) else None
-        files = []
-        for number, page in enumerate(pages, 1):
-            files.append(folder / (names[0] if names else f"slide-{number}.png"))
-            page.image.save(files[-1])
+        single = isinstance(drawn, Page)
+        pages = [drawn] if single else drawn
+        files = static.save(drawn, folder) if single else carousel.save(drawn, folder)
         problems = [problem for path in files for problem in check_picture(path, size)]
     for page in pages:
         problems += check_page(page, sheet.safe)

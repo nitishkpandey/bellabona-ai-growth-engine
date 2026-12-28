@@ -11,15 +11,16 @@ from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError
 
-from creative.experiments import feedback, metrics, results
+from creative.experiments import results
 from creative.models import CreativeRelease, CreativeVersion, PerformanceResult
-from creative.rules import price_words, read_batch
 from crm.models import Company, Contact
+from engines.creative_engine import feedback, regeneration
+from engines.creative_engine.copywriter import price_words, read_batch
 from inbound.models import FollowUpTask, Lead
 
 pytestmark = pytest.mark.django_db
 BRIEF = project.BASE_DIR / "creative" / "briefs" / "launch.json"
-RULES = metrics.load_settings()
+RULES = feedback.load_settings()
 
 
 @pytest.fixture(autouse=True)
@@ -76,15 +77,15 @@ def ad(key, clicks: int | None = 200, **changes):
     values = {"story": key, "persona": "p", "format": "static", "platform": "meta"}
     values |= {"periods": (("a", "b"),), "impressions": 20000, "spend_cents": 30000}
     values |= {"leads": 20, "qualified_leads": 10, **changes}
-    return metrics.Performance(key, f"v-{key}", clicks=clicks, **values)
+    return feedback.Performance(key, f"v-{key}", clicks=clicks, **values)
 
 
 def judged(*found):
-    return {row["ad"].creative_id: row for row in metrics.recommend(list(found), RULES)}
+    return {row["ad"].creative_id: row for row in feedback.recommend(list(found), RULES)}
 
 
 def test_metrics_match_a_calculation_by_hand():
-    assert metrics.calculate_metrics(vars(ad("a"))) == {
+    assert feedback.calculate_metrics(vars(ad("a"))) == {
         "click_through_rate": 0.01,
         "click_to_lead_rate": 0.1,
         "cost_per_click": 1.5,
@@ -95,29 +96,29 @@ def test_metrics_match_a_calculation_by_hand():
 
 def test_zero_and_missing_values_give_no_rate_instead_of_an_error():
     zero = ad("a", 0, impressions=0, leads=0, qualified_leads=0, spend_cents=0)
-    assert set(metrics.calculate_metrics(vars(zero)).values()) == {None}
-    assert metrics.calculate_metrics(vars(ad("a", None)))["click_through_rate"] is None
-    assert judged(zero, ad("b"))["a"]["recommendation"] == metrics.INSUFFICIENT
+    assert set(feedback.calculate_metrics(vars(zero)).values()) == {None}
+    assert feedback.calculate_metrics(vars(ad("a", None)))["click_through_rate"] is None
+    assert judged(zero, ad("b"))["a"]["recommendation"] == feedback.INSUFFICIENT
 
 
 def test_the_chance_of_a_difference_matches_a_known_example():
     # 200 and 300 of 20,000: share 0.0125, z = 4.5004, two-sided p = 6.8e-6
-    assert metrics.probability_of_chance(200, 20000, 300, 20000) == pytest.approx(6.8e-6, rel=0.01)
+    assert feedback.probability_of_chance(200, 20000, 300, 20000) == pytest.approx(6.8e-6, rel=0.01)
 
 
 def test_clear_differences_and_small_samples():
     found = judged(ad("good", 300, leads=30, qualified_leads=15), ad("bad", 150), ad("mid"))
-    assert found["good"]["recommendation"] == metrics.PROMISING
-    assert found["bad"]["recommendation"] == metrics.UNDERPERFORMING
+    assert found["good"]["recommendation"] == feedback.PROMISING
+    assert found["bad"]["recommendation"] == feedback.UNDERPERFORMING
     small = judged(ad("good", 45, impressions=3000), ad("mid"))
-    assert small["good"]["recommendation"] == metrics.INSUFFICIENT
+    assert small["good"]["recommendation"] == feedback.INSUFFICIENT
     assert "3000 impressions" in small["good"]["reason"]
 
 
 def test_tied_ads_have_no_winner_and_a_stable_order():
-    rows = metrics.recommend([ad("b"), ad("a")], RULES)
-    assert {row["recommendation"] for row in rows} == {metrics.CONTINUE}
-    assert [r["ad"].creative_id for r in feedback.rank_parents(rows, RULES)] == ["a", "b"]
+    rows = feedback.recommend([ad("b"), ad("a")], RULES)
+    assert {row["recommendation"] for row in rows} == {feedback.CONTINUE}
+    assert [r["ad"].creative_id for r in regeneration.rank_parents(rows, RULES)] == ["a", "b"]
 
 
 @pytest.mark.parametrize("field", ["platform", "persona", "format", "periods"])
@@ -128,9 +129,9 @@ def test_unlike_ads_are_never_compared(field):
 
 def test_a_renewed_ad_is_never_compared_with_the_one_showing_the_old_price():
     old, new, again = ad("a"), ad("b", 400, origin="a"), ad("c", 300, origin="a")
-    rows = {r["ad"].creative_id: r for r in metrics.recommend([old, new, again], RULES)}
+    rows = {r["ad"].creative_id: r for r in feedback.recommend([old, new, again], RULES)}
     assert all(row["comparison"] is None for row in rows.values())
-    rows = {r["ad"].creative_id: r for r in metrics.recommend([old, new, ad("x")], RULES)}
+    rows = {r["ad"].creative_id: r for r in feedback.recommend([old, new, ad("x")], RULES)}
     assert rows["a"]["comparison"]["against"] == rows["b"]["comparison"]["against"] == ["x"]
 
 
@@ -218,8 +219,8 @@ def test_simulated_and_real_results_stay_apart_and_make_no_leads(write, ads):
 def plan(write, config, changes, source, use_model=False):
     results.import_results(write(*changes), source)
     found, simulated = results.load_performance(source)
-    rows = metrics.recommend(found, RULES)
-    return feedback.plan_next_batch(rows, source, simulated, config, set(), RULES, use_model)
+    rows = feedback.recommend(found, RULES)
+    return regeneration.plan_next_batch(rows, source, simulated, config, set(), RULES, use_model)
 
 
 GROUP = ("NUE-06-STATIC", "NUE-08-STATIC", "NUE-10-STATIC")
@@ -262,7 +263,7 @@ def test_claims_invented_by_the_model_are_refused(write, config, monkeypatch):
         "Wir liefern täglich",
         "Schon 300 Teams",
     ]
-    monkeypatch.setattr(feedback, "ask_model", lambda *a: json.dumps({"hooks": bad}))
+    monkeypatch.setattr(regeneration, "ask_model", lambda *a: json.dumps({"hooks": bad}))
     made = plan(write, config, with_best(GROUP[0]), "one", use_model=True)
     assert len(made.variants) == 3
     assert not {item["new_value"] for item in made.variants} & set(bad)
@@ -273,7 +274,7 @@ def test_claims_invented_by_the_model_are_refused(write, config, monkeypatch):
 
 @pytest.mark.parametrize("answer", ["no json", "[]", '{"hooks": [1]}', '{"hooks": "a"}'])
 def test_a_broken_model_answer_falls_back(write, config, monkeypatch, answer):
-    monkeypatch.setattr(feedback, "ask_model", lambda *a: answer)
+    monkeypatch.setattr(regeneration, "ask_model", lambda *a: answer)
     made = plan(write, config, with_best(GROUP[0]), "one", use_model=True)
     assert len(made.variants) == 3
     assert any("written alternatives are used" in note for note in made.notes)
@@ -370,16 +371,16 @@ def test_an_unchanged_old_batch_registers_once(rendered, run_command):
 def test_no_clicks_are_insufficient_evidence_without_any_minimum():
     rules = {**RULES, "minimum": {}, "primary_metric": "click_to_lead_rate"}
     none = ad("a", 0, leads=0, qualified_leads=0)
-    found = {r["ad"].creative_id: r for r in metrics.recommend([none, ad("b"), ad("c")], rules)}
-    assert found["a"]["recommendation"] == metrics.INSUFFICIENT
+    found = {r["ad"].creative_id: r for r in feedback.recommend([none, ad("b"), ad("c")], rules)}
+    assert found["a"]["recommendation"] == feedback.INSUFFICIENT
     assert found["b"]["comparison"]["against"] == ["c"]
 
 
 def test_a_handful_of_events_is_never_significant():
     # The formula alone would give p = 0.046 for 2 of 2 against 0 of 2.
-    assert metrics.probability_of_chance(2, 2, 0, 2) == 1
-    assert metrics.probability_of_chance(4, 1000, 0, 1000) == 1
-    assert metrics.probability_of_chance(0, 0, 5, 10) == 1
+    assert feedback.probability_of_chance(2, 2, 0, 2) == 1
+    assert feedback.probability_of_chance(4, 1000, 0, 1000) == 1
+    assert feedback.probability_of_chance(0, 0, 5, 10) == 1
 
 
 def test_a_weak_lead_rate_changes_only_the_call_to_action(campaign, write, ads, run_command):
@@ -396,18 +397,18 @@ def test_a_weak_lead_rate_changes_only_the_call_to_action(campaign, write, ads, 
 
 @pytest.mark.urls("inbound.urls")
 def test_the_new_id_reaches_the_form(client, ads):
-    key = feedback.variant_name("NUE-06-STATIC", "hook", "Neu")
+    key = regeneration.variant_name("NUE-06-STATIC", "hook", "Neu")
     assert f'value="{key}"' in client.get("/", {"creative_id": key}).content.decode()
 
 
 def test_no_model_skips_saved_model_hooks(campaign, write, run_command, monkeypatch, tmp_path):
     hook = "Wer kümmert sich heute um das Mittagessen?"
-    monkeypatch.setattr(feedback, "suggest_hooks", lambda *args: [hook])
+    monkeypatch.setattr(regeneration, "suggest_hooks", lambda *args: [hook])
     run_command("import_performance", str(write(*with_best(GROUP[0]))), source="mixed")
     run_command("plan_next_batch", source="mixed", output="model")
     saved = CreativeVersion.objects.filter(content__hook=hook)
     assert saved.count() == 3
-    monkeypatch.setattr(feedback, "suggest_hooks", lambda *args: pytest.fail("model called"))
+    monkeypatch.setattr(regeneration, "suggest_hooks", lambda *args: pytest.fail("model called"))
     for _ in range(2):
         run_command("plan_next_batch", source="mixed", output="written", no_model=True)
     brief = json.loads((tmp_path / "experiments/written/next_batch.json").read_text())
@@ -420,7 +421,7 @@ def test_no_model_skips_saved_model_hooks(campaign, write, run_command, monkeypa
 @pytest.mark.parametrize("source,allowed", [(None, True), ("written", True), ("model", False)])
 def test_no_model_checks_inherited_hook(ads, source, allowed):
     original = ads[GROUP[0]]
-    hook = feedback._written_hooks(original.story)[0]
+    hook = regeneration._written_hooks(original.story)[0]
     variant = CreativeVersion(
         parent=original,
         content={"hook": hook},
@@ -430,9 +431,9 @@ def test_no_model_checks_inherited_hook(ads, source, allowed):
     if source:
         variant.experiment["hook_source"] = source
     button = CreativeVersion(parent=variant, experiment={"changed_variable": "cta"})
-    assert feedback._written_version(button) is allowed
+    assert regeneration._written_version(button) is allowed
     variant.content["hook"] = "Unbekannte Herkunft"
-    assert not feedback._written_version(button)
+    assert not regeneration._written_version(button)
 
 
 @pytest.mark.parametrize(
@@ -505,13 +506,13 @@ def test_a_renewal_may_change_nothing_but_the_offer(rendered, campaign, run_comm
 
 
 def test_a_renewal_says_what_really_changed(write, config, monkeypatch):
-    real = feedback.visible_content
+    real = regeneration.visible_content
 
     def reworded(ad, campaign):
         content = real(ad, campaign)
         return {**content, "words": {**content["words"], "persona": "Neue Zeile."}}
 
-    monkeypatch.setattr(feedback, "visible_content", reworded)
+    monkeypatch.setattr(regeneration, "visible_content", reworded)
     made = plan(write, config, with_best(GROUP[0]), "one")
     for item in made.variants:
         assert item["new_value"] == "Neue Zeile." != item["old_value"]
