@@ -32,11 +32,15 @@ def names_somebody(text: str, people: list[str], company: str) -> bool:
 def without_street_names(address: str, people: list[str]) -> str:
     """The address without streets named after somebody, such as "Clara-Beispiel-Platz".
 
-    German joins such a name with hyphens and ends it with the kind of street. A person whose own
-    last name looks like that is no street.
+    German joins such a name with hyphens and ends it with the kind of street. If somebody's own
+    last name ends like that, it could be the person, so nothing is taken out.
     """
-    own = {_plain(person) for person in people}
-    return STREET_OF.sub(lambda found: found[0] if _plain(found[0]) in own else " ", address)
+    endings = {words[-1] for person in people if (words := _plain(person).split())}
+
+    def replace(found: re.Match) -> str:
+        return found[0] if _plain(found[0]).split()[-1] in endings else " "
+
+    return STREET_OF.sub(replace, address)
 
 
 def hide_names(text: str, people: list[str]) -> str:

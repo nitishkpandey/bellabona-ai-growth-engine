@@ -58,6 +58,7 @@ def test_other_streets_named_after_people(employers, save, name, address):  # no
         ("Erika Beispiel", "address", "Erika Beispiel, Testweg 1"),
         ("Erika Beispiel", "address", "Frau Beispiel, Clara-Beispiel-Platz 1"),
         ("Erika Muster-Weg", "address", "Erika Muster-Weg, Testweg 1"),
+        ("Eva Beispiel Damm", "address", "Eva Beispiel-Damm, Testweg 1"),
         ("Erika Beispiel", "lunch_gap", "Frau Beispiel vermisst eine Kantine"),
         ("Erika Beispiel", "attendance", "Clara-Beispiel-Platz"),
     ],
