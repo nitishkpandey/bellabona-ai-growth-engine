@@ -1,0 +1,9 @@
+{% extends "inbound/base.html" %}
+{% block title %}Mittagessen im Büro: Kostenvergleich (Test){% endblock %}
+{% block content %}
+<p class="screen"><a href="{% url 'inbound-form' %}?{{ query }}#ergebnis">Zahlen ändern</a></p>
+<h1>Mittagessen im Büro: Kostenvergleich</h1>
+<p class="quiet">Stand {{ today|date:"d.m.Y" }}, berechnet aus den eingegebenen Zahlen.</p>
+{% include "inbound/_result.html" %}
+<p class="screen"><button type="button" onclick="window.print()">Drucken oder als PDF sichern</button></p>
+{% endblock %}

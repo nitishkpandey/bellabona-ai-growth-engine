@@ -1,0 +1,39 @@
+{% load german_numbers %}
+<div class="wide">
+<table>
+<thead><tr><th scope="col">Kosten für das Unternehmen</th><th scope="col">Pro Monat</th><th scope="col">Pro Jahr</th><th scope="col">Pro Person, die mitisst, im Monat</th><th scope="col">Mehr als die niedrigste Option, im Monat</th></tr></thead>
+<tbody>{% for cost in result.costs %}
+<tr{% if cost.lowest %} class="lowest"{% endif %}><th scope="row">{{ cost.option.name }}</th>
+<td data-label="Pro Monat"><strong>{{ cost.monthly|euro }}</strong></td>
+<td data-label="Pro Jahr">{{ cost.annual|euro }}</td>
+<td data-label="Pro Person, die mitisst, im Monat">{% if cost.per_participant is None %}nicht berechenbar{% else %}{{ cost.per_participant|euro }}{% endif %}</td>
+<td data-label="Mehr als die niedrigste Option, im Monat">{% if cost.lowest %}niedrigste Kosten{% else %}{{ cost.more_than_lowest|euro }}{% endif %}</td></tr>{% endfor %}
+</tbody>
+</table>
+</div>
+{% if examples %}<p class="examples"><strong>Noch Beispielwerte, keine Marktpreise:</strong> {{ examples|join:"; " }}. Mit euren eigenen Zahlen kann das Ergebnis anders aussehen.</p>{% endif %}
+
+<h2>Ab wann kippt der Vergleich?</h2>
+<ul>
+{% for point in result.break_evens %}<li><strong>{{ point.first }} und {{ point.second }}:</strong>
+{% if point.meals is not None %}gleich teuer bei {{ point.meals|threshold }} Essen im Monat, also {{ point.per_day|threshold }} pro Arbeitstag. Darunter kostet „{{ point.cheaper_below }}“ weniger, darüber „{{ point.cheaper_above }}“.{% if not point.within_reach %} So viele Essen sind mit eurer Teamgröße nicht möglich.{% endif %}
+{% elif point.cheaper_above and point.equal_at_zero %}Bei 0 Essen sind beide gleich teuer. Ab dem ersten Essen kostet „{{ point.cheaper_above }}“ weniger.
+{% elif point.cheaper_above %}kein Break-even. „{{ point.cheaper_above }}“ kostet mit diesen Angaben bei jeder Zahl von Essen weniger.
+{% else %}kein einzelner Break-even. Beide kosten mit diesen Angaben immer gleich viel.{% endif %}</li>
+{% endfor %}</ul>
+
+<h2>So wurde gerechnet</h2>
+{% with place=result.workplace %}
+<ul>
+<li>{{ place.headcount|number }} Mitarbeitende × {{ place.attendance_percent|number }} % im Büro × {{ place.participation_percent|number }} % essen mit = {{ place.daily_meals|meals }} Essen pro Arbeitstag</li>
+<li>{{ place.daily_meals|meals }} Essen × {{ place.working_days }} Arbeitstage = {{ place.monthly_meals|meals }} Essen im Monat</li>
+{% for cost in result.costs %}<li>{{ cost.option.name }}: {{ cost.option.fixed_monthly|euro }} fix + {{ place.monthly_meals|meals }} × {{ cost.option.per_meal|euro }} = {{ cost.monthly|euro }} im Monat</li>
+{% endfor %}</ul>
+{% endwith %}
+<h3>Annahmen</h3>
+<ul>
+<li>Verglichen werden nur Kosten des Unternehmens. Was Mitarbeitende selbst zahlen, ist nicht enthalten.</li>
+<li>Ein Jahr sind zwölf gleiche Monate. Monatsbeträge sind auf Cent gerundet.</li>
+<li>„Pro Person“ teilt die Monatskosten durch die Zahl der Essen an einem durchschnittlichen Arbeitstag.</li>
+<li>Steuern, Sozialabgaben und einmalige Investitionen sind nicht berücksichtigt. Das ist keine Steuerberatung.</li>
+</ul>

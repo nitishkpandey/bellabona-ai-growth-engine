@@ -1,13 +1,30 @@
 import uuid
+from functools import wraps
+from urllib.parse import urlencode
 
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
+from django.utils import timezone, translation
 from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_GET, require_http_methods
 
-from .forms import RequestForm
+from crm.models import Campaign
+
+from .forms import SETTINGS, CalculatorForm, RequestForm
 from .models import identifier
-from .services import KeyReused, save_submission
+from .services import KeyReused, TooManyRequests, save_submission
+
+
+def in_german(view):
+    """Error messages of the public pages. The CRM keeps its own language."""
+
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        with translation.override("de"):
+            return view(request, *args, **kwargs)
+
+    return wrapped
 
 
 def _creative_from_link(request) -> str:
@@ -20,22 +37,73 @@ def _creative_from_link(request) -> str:
     return value
 
 
+def _calculation(request) -> dict:
+    """The calculator and, once its numbers are valid, the comparison. Both come from the link."""
+    entered = any(name in request.GET for name in CalculatorForm.base_fields)
+    form = CalculatorForm(request.GET if entered else None)
+    context = {"calculator": form, "creative_id": _creative_from_link(request), "query": ""}
+    if entered:
+        values = {name: request.GET.get(name, "") for name in form.fields}
+        if context["creative_id"]:
+            values["creative_id"] = context["creative_id"]
+        context["query"] = urlencode(values)
+        if form.is_valid():
+            context["result"] = form.comparison()
+            context["examples"] = form.unchanged_examples()
+    return context
+
+
+def _campaign_words() -> dict:
+    """City and call to action of the campaign. The page also works without one."""
+    campaigns = list(Campaign.objects.all()[:2])
+    if len(campaigns) != 1:
+        return {}
+    return {"city": campaigns[0].city, "cta": campaigns[0].offer_cta}
+
+
 @never_cache
+@sensitive_post_parameters()
 @require_http_methods(["GET", "HEAD", "POST"])
+@in_german
 def request_form(request):
-    if request.method != "POST":
-        start = {"submission_key": uuid.uuid4().hex, "creative_id": _creative_from_link(request)}
-        return render(request, "inbound/form.html", {"form": RequestForm(initial=start)})
-    form = RequestForm(request.POST)
-    status = 400
-    if form.is_valid():
-        try:
-            save_submission(form.cleaned_data)
-            return redirect("inbound-thanks")
-        except KeyReused:
-            form.add_error(None, "Diese Anfrage wurde schon gespeichert. Bitte neu laden.")
-            status = 409
-    return render(request, "inbound/form.html", {"form": form}, status=status)
+    context = {**_calculation(request), **_campaign_words()}
+    form, status = None, 200
+    if request.method == "POST":
+        form, status = RequestForm(request.POST), 400
+        if form.is_valid():
+            if form.cleaned_data["website"]:
+                return redirect("inbound-thanks")  # A program gets no hint that nothing was saved.
+            try:
+                save_submission(form.details, SETTINGS["new_requests_per_hour"])
+                return redirect("inbound-thanks")
+            except KeyReused:
+                form.add_error(None, "Diese Anfrage wurde schon gespeichert. Bitte neu laden.")
+                status = 409
+            except TooManyRequests:
+                form.add_error(
+                    None, "Gerade kommen zu viele Anfragen an. Bitte später noch einmal versuchen."
+                )
+                status = 429
+    elif context["calculator"].is_bound and "result" not in context:
+        status = 400
+    if form is None:
+        start = {"submission_key": uuid.uuid4().hex, "creative_id": context["creative_id"]}
+        if "result" in context:
+            start["headcount"] = context["result"].workplace.headcount
+        form = RequestForm(initial=start)
+    return render(request, "inbound/form.html", {**context, "form": form}, status=status)
+
+
+@never_cache
+@require_GET
+@in_german
+def report(request):
+    """The comparison on one printable page. Without valid numbers, back to the calculator."""
+    context = _calculation(request)
+    if "result" not in context:
+        return redirect("inbound-form")
+    context["today"] = timezone.localdate()
+    return render(request, "inbound/report.html", context)
 
 
 @require_GET

@@ -1,9 +1,46 @@
 {% extends "inbound/base.html" %}
 {% block content %}
-<h1>Office Lunch Business Case Builder</h1>
-<form method="post" action="{% url 'inbound-form' %}">
+<h1>Was kostet Mittagessen {% if city %}für euer Büro in {{ city }}{% else %}für euer Büro{% endif %}?</h1>
+<p>Vergleicht eine eigene Kantine, geliefertes Office Lunch und einen Essenszuschuss mit euren eigenen Zahlen. Das Ergebnis seht ihr sofort, ohne Anmeldung.</p>
+
+<form method="get" action="{% url 'inbound-form' %}#ergebnis" novalidate>
+{% if creative_id %}<input type="hidden" name="creative_id" value="{{ creative_id }}" id="calc_creative_id">{% endif %}
+{% if calculator.errors %}<p class="errorlist" role="alert">Bitte prüft die markierten Felder.</p>{% endif %}
+<fieldset><legend>Euer Team</legend><div class="fields">{% for field in calculator.people_fields %}{% include "inbound/_field.html" %}{% endfor %}</div></fieldset>
+{% if not calculator.is_bound %}<p class="examples">Alle Felder sind mit Beispielwerten gefüllt. Die Kosten sind keine Marktpreise, bitte ersetzt sie durch eure eigenen.</p>{% endif %}
+<div class="options">{% for name, fields in calculator.option_fields %}
+<fieldset><legend>{{ name }}</legend><div class="fields">{% for field in fields %}{% include "inbound/_field.html" %}{% endfor %}</div></fieldset>{% endfor %}
+</div>
+<button type="submit">{{ cta|default:"Kosten vergleichen" }}</button>
+</form>
+
+{% if result %}
+<section id="ergebnis">
+<h2>Euer Vergleich</h2>
+{% include "inbound/_result.html" %}
+<a class="button" href="{% url 'inbound-report' %}?{{ query }}">Bericht zum Drucken öffnen</a>
+</section>
+{% endif %}
+
+<section class="request" id="anfrage">
+<h2>Den Business Case besprechen</h2>
+<p>Hinterlasst eure Angaben, wenn ihr den Vergleich mit jemandem durchgehen möchtet.</p>
+<form method="post" action="{% url 'inbound-form' %}{% if query %}?{{ query }}{% endif %}#anfrage">
 {% csrf_token %}
-{{ form.as_div }}
+{{ form.non_field_errors }}
+{{ form.submission_key }}{{ form.submission_key.errors }}
+{{ form.creative_id }}{{ form.creative_id.errors }}
+<div class="fields">
+{% include "inbound/_field.html" with field=form.name %}
+{% include "inbound/_field.html" with field=form.company %}
+{% include "inbound/_field.html" with field=form.email %}
+{% include "inbound/_field.html" with field=form.headcount %}
+</div>
+<div class="trap" aria-hidden="true">{{ form.website.label_tag }}<input type="text" name="website" id="id_website" tabindex="-1" autocomplete="off"></div>
+<h3>Was mit den Angaben passiert</h3>
+<p>Gespeichert werden Name, Unternehmen, E-Mail, Mitarbeitende, der Zeitpunkt und, falls ihr über eine Anzeige kommt, deren Kennung. Die übrigen Vergleichswerte werden nicht mit der Anfrage gespeichert. Sie stehen in der Seitenadresse und können im Browserverlauf und in Serverprotokollen erscheinen.</p>
+<p>Daraus entsteht eine interne Aufgabe, die Anfrage anzusehen. Dieser Prototyp verschickt nichts und gibt nichts weiter. Nur wer Zugang zum internen Testsystem hat, kann die Angaben sehen und löschen. Sie werden nicht automatisch gelöscht.</p>
 <button type="submit">Anfrage speichern</button>
 </form>
+</section>
 {% endblock %}

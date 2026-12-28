@@ -152,15 +152,24 @@ unset BACKEND_DB
 - Limits, comparison groups and the number of variants are in `creative/experiments/settings.json`, written hooks in `hooks.json`. The limits are assumptions.
 - Ads are registered only if the brief and prices still match the finished files. Batches made before this check are drawn again for the comparison, so the first registration can take about a minute.
 
-## Demo: request form
+## Demo: business case page
 
-The form is a separate local site without any CRM pages:
+The public page is a separate local site without any CRM pages. It compares the employer costs of a canteen, delivered office lunch and a meal allowance, and needs no AI:
 
 ```sh
+export BACKEND_DB="$PWD/var/business-case.sqlite3"   # optional, keeps test entries apart
+uv run --offline python manage.py migrate
+uv run --offline python manage.py import_campaign   # optional, gives the city and the button text
 uv run --offline python manage.py runserver 127.0.0.1:8001 --settings config.form_settings
 ```
 
-Open http://127.0.0.1:8001/?creative_id=SIM-07 and enter invented details. The CRM then shows one inbound test lead and one follow-up task, even after a double click.
+Open http://127.0.0.1:8001/?creative_id=SIM-07 and enter invented details. The report button opens one printable page. After a request, the CRM shows one inbound test lead and one follow-up task, even after a double click.
+
+- The example values, the highest allowed costs and the number of new requests per hour are in `inbound/settings.json`. The examples come from the acceptance cases. They are not market prices, and the page says which costs are still examples.
+- The calculator uses query parameters. Comparison inputs can appear in browser history and server logs. Only the contact form fields and attribution are saved with the request. The form submits contact details by POST.
+- Costs per meal are what the employer pays. The part employees pay, taxes and one-off investments are left out.
+- Monthly amounts are rounded to cents, a year is twelve of them.
+- Colours, font and spacing are variables at the top of `inbound/templates/inbound/style.css`.
 
 ## Demo: discovery pilot
 
@@ -232,7 +241,8 @@ unset BACKEND_DB
 | `creative/rules.py`, `settings/`, `briefs/` | What a brief needs and what an ad may say |
 | `creative/draw.py`, `layouts.py` | Text, illustrations and compositions |
 | `creative/checks.py`, `studio.py` | Checks of finished files, output folder and index |
-| `inbound/`, `config/form_settings.py` | Request form, test leads and tasks |
+| `inbound/calculator.py` | Employer costs and break-even. No Django or database |
+| `inbound/`, `config/form_settings.py` | Public comparison page, report, test leads and tasks |
 | `discovery/osm.py`, `matching.py`, `services.py` | Extract, duplicates, sample, copy into the CRM |
 | `discovery/sources.py` | Chosen pages about known employers, results for review only |
 | `discovery/targets.py` | Hand-picked employers, same audit as the random sample |
@@ -261,7 +271,7 @@ uv run --offline ruff check .
 uv run --offline ruff format --check .
 ```
 
-`uv run --offline pytest -m live_ai tests/live` checks real speech and the real model. It needs macOS, the speech tools and the running model, takes about one minute and saves its results in `var/voice_evidence/`. Run `prepare_voice` first. Set `VOICE_EVIDENCE` to another folder to keep earlier results. `uv run pytest -m e2e` is reserved for a later milestone. No such tests exist yet, so it ends with exit code 5 (nothing collected).
+`uv run --offline pytest -m live_ai tests/live` checks real speech and the real model. It needs macOS, the speech tools and the running model, takes about one minute and saves its results in `var/voice_evidence/`. Run `prepare_voice` first. Set `VOICE_EVIDENCE` to another folder to keep earlier results. `uv run --offline --with playwright==1.66.1 pytest -m e2e` tests the business case page in the installed Chrome.
 
 ## Acceptance cases
 
@@ -272,6 +282,8 @@ uv run --offline ruff format --check .
 | A05 | `tests/unit/test_scoring.py::test_acceptance_a05_confirmed_dissatisfaction` |
 | A06 | `tests/unit/test_scoring.py::test_acceptance_a06_simulated_interest_never_qualifies` |
 | A07 | `tests/unit/test_scoring.py::test_acceptance_a07_approval_does_not_enable_live_mode` |
+| A08, A21, A22 | `tests/unit/test_calculator.py::test_acceptance_…` |
+| A09 | `tests/integration/test_business_case.py::test_acceptance_a09_…` |
 | A10, A23 | `tests/integration/test_inbound_form.py::test_acceptance_a10_…` and `::test_acceptance_a23_…` |
 | A14 | `tests/integration/test_drafts.py::test_acceptance_a14_edit_clears_approval` |
 | E1 to E6 | `tests/unit/test_extract.py::test_extraction_cases` |
@@ -281,8 +293,6 @@ uv run --offline ruff format --check .
 | A15 | `tests/unit/test_scoring.py::test_acceptance_a15_signal_grants_no_permission` |
 | A18, A19 | `tests/unit/test_scoring.py::test_acceptance_signal_types_count_once` |
 | A20 | `tests/unit/test_scoring.py::test_acceptance_a20_full_score_is_still_not_qualified` |
-
-The other four cases (A08, A09, A21, A22) belong to later milestones and are untested.
 
 ## Personal data
 

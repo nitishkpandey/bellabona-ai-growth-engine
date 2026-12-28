@@ -20,7 +20,7 @@ class Lead(ValidatedModel):
     creative_id = models.CharField(max_length=64, blank=True, validators=[identifier])
     created_at = models.DateTimeField(auto_now_add=True)
 
-    class Meta:
+    class Meta(ValidatedModel.Meta):
         ordering = ["-created_at"]
         verbose_name = "inbound test lead"
 
@@ -38,7 +38,7 @@ class FollowUpTask(ValidatedModel):
     status = models.CharField(max_length=20, choices=Status, default=Status.OPEN)
     created_at = models.DateTimeField(auto_now_add=True)
 
-    class Meta:
+    class Meta(ValidatedModel.Meta):
         ordering = ["-created_at"]
         verbose_name = "internal follow-up task"
 
