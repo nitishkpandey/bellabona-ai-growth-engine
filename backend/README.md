@@ -346,7 +346,7 @@ uv run --offline ruff format --check .
 | Case | Test |
 |---|---|
 | A01, A02, A03 | `tests/unit/test_scoring.py::test_acceptance_size` |
-| A04 | `tests/unit/test_scoring.py::test_acceptance_a04_group_canteen_is_no_lunch_gap` and `tests/regression/test_review_findings.py::test_acceptance_a04_group_canteen_evidence_changes_nothing` |
+| A04 | `tests/unit/test_scoring.py::test_acceptance_a04_group_canteen_is_no_lunch_gap` and `tests/regression/test_qualification_and_import_integrity.py::test_acceptance_a04_group_canteen_evidence_changes_nothing` |
 | A05 | `tests/unit/test_scoring.py::test_acceptance_a05_confirmed_dissatisfaction` |
 | A06 | `tests/unit/test_scoring.py::test_acceptance_a06_simulated_interest_never_qualifies` |
 | A07 | `tests/unit/test_scoring.py::test_acceptance_a07_approval_does_not_enable_live_mode` |
