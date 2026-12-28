@@ -29,8 +29,14 @@ from engines.lead_engine.discovery import (
     research_queue,
 )
 from engines.lead_engine.enrichment import audit_sample, sampled
-from outreach.sequences import COPY, Batch, choose_steps, create_sequences, sequences_to_csv
-from outreach.services import load_copy
+from engines.outreach_engine.personalisation import load_copy
+from engines.outreach_engine.sequences import (
+    COPY,
+    Batch,
+    choose_steps,
+    create_sequences,
+    sequences_to_csv,
+)
 
 STEP = 15  # Companies read before checking whether enough are ready.
 

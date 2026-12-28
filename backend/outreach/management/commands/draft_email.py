@@ -2,7 +2,7 @@ from django.core.exceptions import ValidationError
 from django.core.management import BaseCommand, CommandError
 
 from crm.management.commands._shared import find_run
-from outreach.services import create_email_draft
+from engines.outreach_engine.personalisation import create_email_draft
 
 
 class Command(BaseCommand):

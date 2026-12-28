@@ -17,7 +17,7 @@ from crm.safety import is_working_database
 from discovery import shortlist
 from discovery.research import facts_on_file, save_research
 from engines.lead_engine.verification import run_campaign
-from outreach.sequences import Batch, create_sequences
+from engines.outreach_engine.sequences import Batch, create_sequences
 
 EMPLOYERS = 10
 

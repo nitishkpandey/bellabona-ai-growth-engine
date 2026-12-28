@@ -57,7 +57,7 @@ def test_looking_is_not_a_right_to_release(client, ad):
 
 def test_every_persona_of_the_first_email_also_has_an_ad_text():
     """The six personas come from the outreach texts, so none can be forgotten here."""
-    from outreach.services import COPY, load_copy
+    from engines.outreach_engine.personalisation import COPY, load_copy
 
     assert set(load_copy(COPY)["questions"]) <= set(rules.load_settings("brand")["personas"])
 

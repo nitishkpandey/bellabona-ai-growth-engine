@@ -15,11 +15,11 @@ from django.db import transaction
 from django.utils import timezone
 
 from crm.models import Campaign, Company, DataClass, Site
+from engines.outreach_engine.personalisation import load_copy
 
 from . import german
 from .dialogue import Script, State, begin, needs_model, respond, stop
 from .models import SimulatedBooking, VoiceCall
-from .services import load_copy
 from .understanding import ModelProblem, Understanding, understand
 
 COPY = Path(__file__).parent / "copy" / "voice_de.json"

@@ -1,12 +1,31 @@
-"""Which verified signals of a saved result are still current enough to write about."""
+"""What must hold before a message is written: the run, the employer and how current a signal is."""
 
 import datetime as dt
 
-from crm.models import Evidence, ScoreResult
+from django.core.exceptions import ValidationError
+
+from crm.models import CampaignRun, DataClass, Evidence, ScoreResult
 from crm.signals import signal_age_limits, why_not_fresh
+from engines.lead_engine.scoring import EXCLUDE
 from engines.lead_engine.signals import why_not_current
 
 LOCAL = (Evidence.Scope.SITE, Evidence.Scope.CITY)
+
+
+def check_run(run: CampaignRun, copy: dict, personas: dict) -> None:
+    """Only research runs, and only wording written for this language and persona."""
+    if run.data_class != DataClass.RESEARCH:
+        raise ValidationError("Drafts are only made for research companies.")
+    if run.settings["locale"] != copy["locale"]:
+        raise ValidationError(f"No approved copy for locale {run.settings['locale']}.")
+    if run.settings["persona"] not in personas:
+        raise ValidationError(f"No approved copy for persona {run.settings['persona']}.")
+
+
+def check_result(result: ScoreResult, copy: dict, personas: dict) -> None:
+    check_run(result.run, copy, personas)
+    if result.eligibility == EXCLUDE:
+        raise ValidationError(f"{result.site_ref} is excluded, so no draft.")
 
 
 def _is_recent(item: dict, limits: dict[str, int], today: dt.date) -> bool:

@@ -6,9 +6,10 @@ import pytest
 
 from crm.models import CampaignRun
 from engines.lead_engine.verification import run_campaign
+from engines.outreach_engine import personalisation, sequences
+from engines.outreach_engine.personalisation import create_email_draft
 from outreach import calls
 from outreach.models import Draft
-from outreach.services import create_email_draft
 
 PERSONAS = [
     "Office Manager",
@@ -62,7 +63,7 @@ def test_every_persona_has_an_email_and_a_call(target, campaign, persona):
 
 
 def test_personas_do_not_share_their_wording():
-    from outreach.sequences import COPY
+    from engines.outreach_engine.sequences import COPY
 
     copy = json.loads(COPY.read_text(encoding="utf-8"))["personas"]
     assert set(copy) == set(PERSONAS)
@@ -91,19 +92,18 @@ def test_german_titles_find_their_persona(persona, role, fits):
     assert shortlist._fits_persona(rows, persona, criteria) is fits
 
 
-def test_the_shipped_campaign_writes_to_hr_and_can_be_changed(db, run_command, settings):
+def test_the_shipped_campaign_writes_to_hr_and_can_be_changed(db, run_command):
     from crm.models import Campaign
 
     run_command("import_campaign")
     campaign = Campaign.objects.get()
     assert campaign.persona == "HR"
-    for name, part in (
-        ("email_de", "questions"),
-        ("sequence_de", "personas"),
-        ("voice_de", "personas"),
+    for path, part in (
+        (personalisation.COPY, "questions"),
+        (sequences.COPY, "personas"),
+        (calls.COPY, "personas"),
     ):
-        path = settings.BASE_DIR / f"outreach/copy/{name}.json"
-        assert "HR" in json.loads(path.read_text(encoding="utf-8"))[part], name
+        assert "HR" in json.loads(path.read_text(encoding="utf-8"))[part], path
     campaign.persona = "Procurement"
     campaign.save()
     assert Campaign.objects.get().persona == "Procurement"

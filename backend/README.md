@@ -47,7 +47,7 @@ Imports can be repeated safely. An import that disagrees with the CRM stops and 
 3. Change a word and save. The approval disappears. Approving and editing in one step also needs a second look.
 4. The campaign writes to `HR` by default. Set its persona to `CFO`, run both commands again and compare the two drafts. Set it back to `HR` afterwards. A database made before 28 December 2026 keeps its persona until you change it there or run `import_campaign --update`.
 
-A draft for a company that is not a qualified lead is labelled as an internal preview. Reviewing needs the permission "Can approve or reject drafts". The wording lives in `outreach/copy/email_de.json`.
+A draft for a company that is not a qualified lead is labelled as an internal preview. Reviewing needs the permission "Can approve or reject drafts". The wording lives in `engines/outreach_engine/copy/email_de.json`.
 
 ## Demo: message sequences
 
@@ -68,7 +68,7 @@ uv run --offline python manage.py draft_sequences --folder my-sequences
 - Review the drafts in the admin as described above. Running the command again keeps edits and decisions. Name a new folder each time; `sequences.csv` there shows the current status.
 - If a fact, its source, the date of a signal or the wording changes, new drafts are created next to the old ones.
 - Rank, score, eligibility, buyer and run ID in the export belong to the selected run. The admin shows the run a draft was first made from.
-- The wording and suggested days are in `outreach/copy/sequence_de.json`. These are fixed templates: no AI model writes them. The days are suggestions only and nothing is scheduled or sent.
+- The wording and suggested days are in `engines/outreach_engine/copy/sequence_de.json`. These are fixed templates: no AI model writes them. The days are suggestions only and nothing is scheduled or sent.
 
 ## Demo: simulated voice call
 
@@ -272,9 +272,10 @@ unset BACKEND_DB
 | `crm/contacts.py` | The only way contacts are added, and the memory of deleted ones |
 | `crm/safety.py` | The simulation-only decision |
 | `crm/admin.py`, `crm/management/commands/` | Thin entry points |
-| `outreach/services.py`, `models.py` | Single draft, sources, approval |
-| `outreach/signals.py` | Decides whether a signal is current enough to write about |
-| `outreach/sequences.py`, `outreach/copy/` | Message sequences and their export, all wording |
+| `engines/outreach_engine/personalisation.py`, `approval.py` | Single draft with its sources, and who may approve it |
+| `outreach/models.py` | Drafts, calls and bookings. An edit withdraws the approval |
+| `engines/outreach_engine/validation.py` | What must hold before a message is written, such as a current signal |
+| `engines/outreach_engine/sequences.py`, `copy/` | Message sequences and their export, their wording |
 | `outreach/dialogue.py`, `german.py` | Rules of the simulated call. No database, audio or model |
 | `outreach/understanding.py` | One request to the local model and strict checks of its answer |
 | `outreach/calls.py` | Consent, turns, booking and CRM result of a call |

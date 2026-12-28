@@ -14,8 +14,8 @@ from django.utils import timezone
 
 from crm.models import CampaignRun, Contact, ScoreResult
 from engines.lead_engine.verification import run_campaign
+from engines.outreach_engine.personalisation import create_email_draft
 from outreach.models import Draft
-from outreach.services import create_email_draft
 
 NAMES = [
     "Ahorn",

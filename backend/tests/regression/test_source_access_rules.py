@@ -15,7 +15,7 @@ from engines.lead_engine.discovery import choose_sample, discover, promote_sampl
 from engines.lead_engine.enrichment import audit_sample, summary
 from engines.lead_engine.headcount import staff_claims
 from engines.lead_engine.verification import run_campaign
-from outreach.services import create_email_draft
+from engines.outreach_engine.personalisation import create_email_draft
 from tests.integration.test_audit import HOME, PAGES, FakeWeb, audit_of, sampled  # noqa: F401
 from tests.integration.test_discovery import extract, office  # noqa: F401
 from tests.unit.test_fetcher import URL, build, html  # noqa: F401

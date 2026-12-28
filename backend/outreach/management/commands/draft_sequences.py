@@ -7,7 +7,7 @@ from django.core.management import BaseCommand, CommandError
 from crm.management.commands._shared import find_run, refuse_working_database
 from discovery.management.commands.audit_sample import _write_private
 from discovery.models import ResearchRank
-from outreach.sequences import Batch, create_sequences, sequences_to_csv
+from engines.outreach_engine.sequences import Batch, create_sequences, sequences_to_csv
 
 
 def _estimate_notes(batch: Batch) -> list[str]:

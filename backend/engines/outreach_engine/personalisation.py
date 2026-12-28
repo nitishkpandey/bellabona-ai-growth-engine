@@ -1,4 +1,4 @@
-"""Fill the approved template with facts from a frozen score result."""
+"""Fill the approved template with facts from a frozen score result, and save it as a draft."""
 
 import hashlib
 import json
@@ -6,10 +6,10 @@ from pathlib import Path
 
 from django.core.exceptions import ValidationError
 
-from crm.models import CampaignRun, DataClass, Evidence, ScoreResult
-from engines.lead_engine.scoring import EXCLUDE
+from crm.models import Evidence, ScoreResult
+from outreach.models import Draft
 
-from .models import Draft
+from .validation import check_result
 
 COPY = Path(__file__).parent / "copy" / "email_de.json"
 
@@ -30,22 +30,6 @@ def address_fact(result: ScoreResult) -> dict:
 def fact_status(fact: dict) -> str:
     dated = f", dated {fact['event_date']}" if fact.get("event_date") else ""
     return f"{fact['confidence']}{dated}, checked {fact['checked_on']}"
-
-
-def check_run(run: CampaignRun, copy: dict, personas: dict) -> None:
-    """Only research runs, and only wording written for this language and persona."""
-    if run.data_class != DataClass.RESEARCH:
-        raise ValidationError("Drafts are only made for research companies.")
-    if run.settings["locale"] != copy["locale"]:
-        raise ValidationError(f"No approved copy for locale {run.settings['locale']}.")
-    if run.settings["persona"] not in personas:
-        raise ValidationError(f"No approved copy for persona {run.settings['persona']}.")
-
-
-def check_result(result: ScoreResult, copy: dict, personas: dict) -> None:
-    check_run(result.run, copy, personas)
-    if result.eligibility == EXCLUDE:
-        raise ValidationError(f"{result.site_ref} is excluded, so no draft.")
 
 
 def save_draft(

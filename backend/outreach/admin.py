@@ -1,6 +1,5 @@
 from django import forms
 from django.contrib import admin, messages
-from django.contrib.auth.models import PermissionsMixin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import HttpResponseRedirect
 from django.urls import path, reverse
@@ -9,14 +8,11 @@ from django.utils.html import format_html, format_html_join
 from crm.admin import link
 from crm.coverage import main_name, same_place
 from crm.models import Campaign, CampaignRun
+from engines.outreach_engine.approval import can_review, review_shown_text
+from engines.outreach_engine.personalisation import fact_status
 
 from . import voice_views
 from .models import Draft, SimulatedBooking, VoiceCall
-from .services import fact_status
-
-
-def can_review(user: object) -> bool:
-    return isinstance(user, PermissionsMixin) and user.has_perm("outreach.review_draft")
 
 
 class DraftForm(forms.ModelForm):
@@ -155,10 +151,8 @@ class DraftAdmin(admin.ModelAdmin):
         deciding = {"_approve", "_reject"} & set(request.POST)
         if deciding and not can_review(request.user):
             raise PermissionDenied
-        shown = {name: getattr(obj, name).replace("\r\n", "\n") for name in Draft.CONTENT}
-        stored = Draft.objects.filter(pk=obj.pk).values(*Draft.CONTENT).get()
-        if deciding and shown == stored:
-            obj.review(request.user, approve="_approve" in request.POST)
+        approve = "_approve" in request.POST
+        if deciding and review_shown_text(obj, request.user, approve=approve):
             return
         obj.save()
         if deciding:
