@@ -2,6 +2,8 @@
 
 import os
 import secrets
+import tempfile
+from contextlib import suppress
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -16,14 +18,17 @@ def _secret_key() -> str:
     if key := os.environ.get("BACKEND_SECRET_KEY"):
         return key
     path = VAR_DIR / "secret_key"
-    try:
-        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    except FileExistsError:
-        return path.read_text().strip()
-    key = secrets.token_urlsafe(50)
-    with os.fdopen(descriptor, "w") as handle:
-        handle.write(key)
-    return key
+    if not path.exists():
+        # Written in full under another name first, so nobody can read half a key.
+        descriptor, draft = tempfile.mkstemp(dir=VAR_DIR, prefix="secret_key.")
+        try:
+            with os.fdopen(descriptor, "w") as handle:
+                handle.write(secrets.token_urlsafe(50))
+            with suppress(FileExistsError):  # Another process was first: use its key.
+                os.link(draft, path)
+        finally:
+            os.unlink(draft)
+    return path.read_text().strip()
 
 
 SECRET_KEY = _secret_key()
