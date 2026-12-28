@@ -100,7 +100,7 @@ SIGNAL_MAX_AGE_DAYS = {"office_or_hr_vacancy": 60, "office_opening_or_move": 180
 
 # Simulated voice call. Everything runs on this computer: the speech tools live in their own
 # environment, and the language model must be on a loopback address.
-_SPEECH = Path(os.environ.get("VOICE_HOME", BASE_DIR.parent / "feasibility"))
+_SPEECH = Path(os.environ.get("VOICE_HOME", BASE_DIR.parent / "local"))
 VOICE = {
     "python": _SPEECH / ".venv" / "bin" / "python",
     "listen_model": _SPEECH / "models" / "ggml-small.bin",

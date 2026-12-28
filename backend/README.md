@@ -77,7 +77,7 @@ A German voice agent talks to a person at this computer who plays an invented pr
 Terminal 1, the language model on a private address:
 
 ```bash
-zsh ../feasibility/local.sh
+zsh ../local/local.sh
 ```
 
 Terminal 2:
@@ -110,7 +110,7 @@ The model does not write replies. This keeps it from inventing prices or promise
 
 Recordings and transcripts are in `var/voice/SESSION_ID/`, readable only by the current user and outside Git. They are deleted by "Aufnahme löschen" on the call page, during the call and at any time after it, and at once when the person withdraws consent. If the agent asked whether to go on recording and nobody answered for an hour, the recording is deleted when a call page is next opened or a call is created. Finished calls are otherwise kept until someone deletes them. The CRM keeps categories and numbers, not the words spoken.
 
-Settings: `VOICE_HOME` (speech tools) and `VOICE_MODEL_URL` (only an address on this computer is accepted). The persona, prices and model come from the campaign, and each call keeps the values it started with.
+Settings: `VOICE_HOME` (speech tools, by default the ignored folder `local/` in the project) and `VOICE_MODEL_URL` (only an address on this computer is accepted). The persona, prices and model come from the campaign, and each call keeps the values it started with.
 
 ## Demo: ads from a brief
 
@@ -370,7 +370,7 @@ The database, secret key and exports live in `var/`, which is private to your us
 
 ```sh
 uv run --offline pyright --pythonpath .venv/bin/python config crm discovery inbound outreach creative planning
-uv run --offline pyright --pythonpath ../feasibility/.venv/bin/python outreach/speech_worker.py
+uv run --offline pyright --pythonpath ../local/.venv/bin/python outreach/speech_worker.py
 ```
 
 The first command still reports known errors: most come from the Django type stubs, and three from the speech worker's imports, which only exist in the speech environment. The second command checks that file. A change should add none.
