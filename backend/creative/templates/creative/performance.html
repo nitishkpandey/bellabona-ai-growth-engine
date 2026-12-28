@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ad results {{ source }}</title>
+<style>
+body { font: 1rem/1.5 Figtree, system-ui, sans-serif; color: #141414; max-width: 80rem; margin: 2rem auto; padding: 0 1rem; }
+.note { background: #e7fe65; color: #043020; padding: .75rem 1rem; font-weight: 600; }
+.wide { overflow-x: auto; }
+table { border-collapse: collapse; } th, td { text-align: left; vertical-align: top; padding: .4rem .75rem .4rem 0; border-bottom: 1px solid #c9d3cd; }
+td.number, th.number { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+section { border-top: 2px solid #043020; padding: 1rem 0; }
+.variant { display: flex; flex-wrap: wrap; gap: 1.5rem; } .variant > div { flex: 1 1 24rem; max-width: 44rem; }
+.variant img, .variant video { height: 20rem; width: auto; }
+dt { font-weight: 600; } dd { margin: 0 0 .5rem; }
+</style>
+</head>
+<body>
+<h1>Ad results {{ source }}</h1>
+<p class="note">{{ note }}</p>
+<p>{{ ads }} ads. {% for name, value in totals %}{% if name == "spend cents" %}{% else %}{{ name|capfirst }}: {{ value|default_if_none:"unknown" }}. {% endif %}{% endfor %}</p>
+<p>{% for name, count in recommendations.items %}{{ name }}: {{ count }}. {% endfor %}Files: <a href="performance.csv">results</a>, <a href="recommendations.csv">recommendations</a>, <a href="performance_summary.json">summary</a>, <a href="next_batch.json">next brief</a>.</p>
+<h2>Next batch</h2>
+{% for item in variants %}
+<section class="variant">
+{% if item.picture %}{% if item.picture|slice:"-4:" == ".mp4" %}<video src="{{ item.picture|urlencode }}" controls muted playsinline preload="metadata"></video>{% else %}<img src="{{ item.picture|urlencode }}" alt="{{ item.new_value }}" lang="de">{% endif %}{% endif %}
+<div>
+<h3>{{ item.creative_id }}</h3>
+<dl>
+<dt>Developed from</dt><dd>{{ item.parent_creative_id }}</dd>
+<dt>Only change: {{ item.changed_variable }}</dt><dd lang="de">{{ item.old_value }}<br><strong>{{ item.new_value }}</strong></dd>
+<dt>Source of the text</dt><dd>{{ item.origin }}. A person still has to review it.</dd>
+<dt>Reason</dt><dd>{{ item.reason }}</dd>
+<dt>Hypothesis</dt><dd>{{ item.hypothesis }}</dd>
+</dl>
+</div>
+</section>
+{% empty %}<p>No ad has enough evidence to develop it further.</p>
+{% endfor %}
+{% if notes %}<h2>Notes</h2><ul>{% for text in notes %}<li>{{ text }}</li>{% endfor %}</ul>{% endif %}
+<h2>All ads</h2>
+<p>Ads are only compared within the same platform, audience, format and period. Different ideas differ in more than one thing, so such a comparison shows which idea does better, not why.</p>
+<div class="wide">
+<table>
+<thead><tr><th>Ad</th><th>Group</th><th>Recommendation</th>{% for name in names %}<th class="number">{{ name|capfirst }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in rows %}<tr><td>{{ row.ad.creative_id }}</td><td>{{ row.group }}</td><td><strong>{{ row.recommendation }}</strong><br>{{ row.reason }}</td>{% for value in row.shown %}<td class="number">{{ value }}</td>{% endfor %}</tr>
+{% endfor %}
+<tr><td colspan="3"><strong>All together</strong></td>{% for value in overall %}<td class="number">{{ value }}</td>{% endfor %}</tr>
+</tbody>
+</table>
+</div>
+</body>
+</html>

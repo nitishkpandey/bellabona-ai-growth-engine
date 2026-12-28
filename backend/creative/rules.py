@@ -6,7 +6,7 @@ so every creative still needs a person's review.
 
 import json
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from django.core.exceptions import ValidationError
@@ -15,6 +15,8 @@ from inbound.models import identifier
 
 SETTINGS = Path(__file__).parent / "settings"
 FORMATS = ("static", "carousel", "video")
+EXPERIMENT_TEXT = ("parent_creative_id", "changed_variable", "reason", "hypothesis")
+CHANGEABLE = ("hook", "cta")
 STORY_TEXT = ("story", "persona", "angle", "hook", "layout", "theme")
 # Fields of each layout: how many texts it needs. None stands for one single text.
 SCENES = {
@@ -64,6 +66,7 @@ class Creative:
     theme: str
     facts: list[str]
     scene: dict
+    experiment: dict = field(default_factory=dict)  # Where a variant comes from.
 
 
 def load_settings(name: str) -> dict:
@@ -108,6 +111,24 @@ def _check_scene(layout: str, scene: object, where: str) -> dict:
     return scene
 
 
+def _check_experiment(experiment: object, key: str) -> None:
+    where = f"{key}, experiment"
+    details = _only(
+        experiment, {*EXPERIMENT_TEXT, "metrics", "source", "simulated"}, {"hook_source"}, where
+    )
+    if "hook_source" in details:
+        _need(
+            details["changed_variable"] == "hook"
+            and details["hook_source"] in ("written", "model"),
+            f"{where}: invalid hook source.",
+        )
+    for name in (*EXPERIMENT_TEXT, "source"):
+        _need(_is_text(details[name]), f"{where}: {name} must be a text.")
+    _need(details["changed_variable"] in CHANGEABLE, f"{where}: unknown changed_variable.")
+    _need(isinstance(details["metrics"], dict), f"{where}: metrics must be an object.")
+    _need(isinstance(details["simulated"], bool), f"{where}: simulated must be true or false.")
+
+
 def read_batch(path: Path, default_cta: str) -> tuple[str, list[Creative]]:
     """Read one story or a batch of stories. Any structural mistake stops the whole run."""
     try:
@@ -137,7 +158,9 @@ def read_batch(path: Path, default_cta: str) -> tuple[str, list[Creative]]:
         _need(isinstance(story["creatives"], list), f"{where}: creatives must be a list.")
         _need(bool(story["creatives"]), f"{where}: creatives are missing.")
         for item in story["creatives"]:
-            item = _only(item, {"creative_id", "format", "platform"}, set(), f"{where}, creative")
+            item = _only(
+                item, {"creative_id", "format", "platform"}, {"experiment"}, f"{where}, creative"
+            )
             key = item["creative_id"]
             # The same rule as the request form, so every ID can be carried through.
             _need(_is_text(key) and len(key) <= 64, f"{where}: invalid creative_id.")
@@ -150,6 +173,8 @@ def read_batch(path: Path, default_cta: str) -> tuple[str, list[Creative]]:
                 _is_text(item["platform"]) and item["platform"] in formats["platforms"],
                 f"{key}: unknown platform {item['platform']}.",
             )
+            if "experiment" in item:
+                _check_experiment(item["experiment"], key)
             texts = {name: story[name] for name in STORY_TEXT}
             found.append(Creative(**item, **texts, cta=cta, facts=facts, scene=scene))
     # File systems on macOS and Windows treat "A" and "a" as the same folder.
@@ -221,7 +246,11 @@ def find_duplicates(creatives: list[Creative]) -> dict[str, str]:
     first: dict[str, str] = {}
     found = {}
     for creative in creatives:
-        seen = {k: v for k, v in asdict(creative).items() if k not in ("creative_id", "platform")}
+        seen = {
+            k: v
+            for k, v in asdict(creative).items()
+            if k not in ("creative_id", "platform", "experiment")
+        }
         for name in ("story", "angle"):  # Labels that nobody sees in the ad.
             del seen[name]
         key = " ".join(json.dumps(seen, sort_keys=True, ensure_ascii=False).casefold().split())

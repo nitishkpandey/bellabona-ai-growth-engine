@@ -128,6 +128,30 @@ open var/creatives/launch-1/index.html
 - Ten stories are planned in `creative/briefs/story_plan.json`. All ten are in `creative/briefs/launch.json`, each as a static ad, a carousel and a video. `pilot.json` holds the first two only.
 - The program draws all pictures. The fonts Figtree and Caveat use the SIL Open Font License, included in `creative/assets/`.
 
+## Demo: from results to the next ads
+
+All numbers here are invented and marked as simulated. Nothing is published. The steps need the finished batch `launch-1` from above and give the same result every time, because they start with a new database and use no language model:
+
+```sh
+export BACKEND_DB="$PWD/var/feedback-demo.sqlite3"   # must not exist yet
+uv run --offline python manage.py migrate
+uv run --offline python manage.py import_campaign
+uv run --offline python manage.py register_creatives launch-1
+uv run --offline python manage.py simulate_performance --source demo-a --seed 7 --start 2027-01-04 --end 2027-01-17 --batch launch-1
+uv run --offline python manage.py import_performance var/experiments/demo-a.csv
+uv run --offline python manage.py plan_next_batch --source demo-a --no-model
+uv run --offline python manage.py simulate_performance --source demo-b --seed 8 --start 2027-01-04 --end 2027-01-17 --batch launch-1
+uv run --offline python manage.py import_performance var/experiments/demo-b.csv
+uv run --offline python manage.py plan_next_batch --source demo-b --no-model
+open var/experiments/demo-a/report.html var/experiments/demo-b/report.html
+unset BACKEND_DB
+```
+
+- To try your own numbers, edit a CSV and import it with a new `--source`. Stored results are never changed. To repeat the demo, use new source names and a new database file.
+- `--no-model` keeps original brief hooks and uses only written alternatives from the story in `hooks.json`. It skips saved model hooks, including button-only changes that would keep them. Older hooks without source metadata must match the written list. Use a fresh `--output` name when switching modes to preserve earlier reports.
+- Limits, comparison groups and the number of variants are in `creative/experiments/settings.json`, written hooks in `hooks.json`. The limits are assumptions.
+- Ads are registered only if the brief and prices still match the finished files. Batches made before this check are drawn again for the comparison, so the first registration can take about a minute.
+
 ## Demo: request form
 
 The form is a separate local site without any CRM pages:

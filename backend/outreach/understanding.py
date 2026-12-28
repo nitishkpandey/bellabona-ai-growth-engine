@@ -88,9 +88,9 @@ def _post(body: dict, timeout_s: float | None = None) -> urllib3.BaseHTTPRespons
         raise ModelProblem("The model did not answer.") from error
 
 
-def understand(
-    question: str, statement: str, ai: dict, timeout_s: float | None = None
-) -> Understanding:
+def ask_model(
+    ai: dict, system: str, user: str, schema: dict, words: int, timeout_s: float | None = None
+) -> str:
     """One request to the model named in the campaign. A busy model gets one more try."""
     if ai.get("runtime") != "ollama" or not ai.get("model"):
         raise ModelProblem("The campaign names no local model.")
@@ -98,11 +98,11 @@ def understand(
         "model": ai["model"],
         "stream": False,
         "keep_alive": "15m",
-        "format": SCHEMA,
-        "options": {"temperature": 0, "num_ctx": ai.get("context", 4096), "num_predict": 120},
+        "format": schema,
+        "options": {"temperature": 0, "num_ctx": ai.get("context", 4096), "num_predict": words},
         "messages": [
-            {"role": "system", "content": PROMPT.read_text(encoding="utf-8")},
-            {"role": "user", "content": f"Frage: {question} Antwort: {statement}"},
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
         ],
     }
     reply = _post(body, timeout_s)
@@ -114,6 +114,17 @@ def understand(
     if reply.status != 200:
         raise ModelProblem(f"The model answered with status {reply.status}.")
     try:
-        return read_answer(reply.json()["message"]["content"])
+        content = reply.json()["message"]["content"]
     except (ValueError, TypeError, KeyError) as error:
         raise ModelProblem("The model's answer has the wrong form.") from error
+    if not isinstance(content, str):
+        raise ModelProblem("The model's answer has the wrong form.")
+    return content
+
+
+def understand(
+    question: str, statement: str, ai: dict, timeout_s: float | None = None
+) -> Understanding:
+    system = PROMPT.read_text(encoding="utf-8")
+    user = f"Frage: {question} Antwort: {statement}"
+    return read_answer(ask_model(ai, system, user, SCHEMA, 120, timeout_s))

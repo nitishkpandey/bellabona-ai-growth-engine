@@ -2,7 +2,8 @@ from pathlib import Path
 
 from django.core.management import BaseCommand, CommandError
 
-from creative.rules import BriefProblem
+from creative.experiments.results import find_changed_ads
+from creative.rules import BriefProblem, read_batch
 from creative.studio import make_batch
 from crm.management.commands._shared import find_campaign
 from crm.models import Company
@@ -23,6 +24,12 @@ class Command(BaseCommand):
         settings = find_campaign(campaign).as_settings()
         companies = set(Company.objects.values_list("name", flat=True))
         try:
+            _, ads = read_batch(brief, settings["offer"]["cta"])
+            if changed := find_changed_ads(ads, settings):
+                raise BriefProblem(
+                    f"Already registered with other content: {', '.join(changed)}. "
+                    "Give a changed ad a new creative_id, so old results stay with the old ad."
+                )
             result = make_batch(brief, output, settings, companies, reuse)
         except BriefProblem as problem:
             raise CommandError(str(problem)) from problem

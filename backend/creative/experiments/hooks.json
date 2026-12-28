@@ -1,0 +1,15 @@
+{
+  "note": "Written alternatives by story, used when the local model gives no usable hook. Drafts, a person must review them.",
+  "stories": {
+    "bestellzettel": ["Wer hat noch nicht bestellt?", "Die Liste ist fertig. Fast.", "Mittagessen für alle. Zettel von allen."],
+    "bauplan": ["Kantine ja. Baustelle nein.", "Für gutes Mittagessen braucht niemand einen Bauplan.", "Erst der Hunger, dann die Lüftungsanlage?"],
+    "mikrowelle": ["Vor der Mikrowelle sind alle gleich. Gleich hungrig.", "Bitte hinten anstellen. Es wird noch gewärmt.", "Die längste Schlange im Büro macht pling."],
+    "gewerbegebiet": ["Reifen gibt es hier. Mittagessen nicht.", "Viel Parkplatz. Wenig Mittagessen.", "Die Lage ist gut. Außer mittags."],
+    "umzug": ["Die Monitore sind da. Das Mittagessen fehlt.", "Alles eingepackt. Nur das Mittagessen nicht.", "Neue Adresse. Alter Hunger."],
+    "obstkorb": ["Eine Banane ist noch kein Mittagessen.", "Der Obstkorb gibt sein Bestes. Mittags reicht das nicht.", "Nach der Banane kommt der Hunger."],
+    "kalender": ["Zwischen zwei Terminen liegt ein Mittagessen. Theoretisch.", "Die Mittagspause wurde verschoben. Schon wieder.", "Alle haben zugesagt. Nur die Pause nicht."],
+    "regen": ["Hunger hat jeder. Einen Schirm keiner.", "Mittagspause mit Aussicht auf nasse Socken.", "Draußen Regen. Drinnen Hunger."],
+    "quittungen": ["Das Mittagessen war kurz. Die Abrechnung nicht.", "Mittags satt. Abends Belege sortieren.", "Und wo ist der Beleg vom Bäcker?"],
+    "ein_tisch": ["Alle essen anders. Und trotzdem zusammen.", "Einmal vegan, einmal scharf, einmal zusammen.", "Verschiedene Teller. Dieselbe Pause."]
+  }
+}

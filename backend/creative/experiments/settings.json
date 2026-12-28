@@ -1,0 +1,30 @@
+{
+  "note": "Assumptions for the demonstration, not agreed with Bella&Bona. Change them here, no code is needed.",
+  "groups": {
+    "same": ["platform", "persona", "format"],
+    "note": "Only ads that share these values and the same reporting periods are compared. The persona stands for the audience."
+  },
+  "minimum": {"impressions": 5000, "clicks": 50, "leads": 5},
+  "primary_metric": "click_through_rate",
+  "significance_level": 0.05,
+  "smallest_relevant_difference": 0.1,
+  "cost_metric": "cost_per_qualified_lead",
+  "highest_cost_ratio": 1.25,
+  "next_batch": {
+    "variants": 3,
+    "per_story": 1,
+    "parents": ["Promising", "Continue testing"],
+    "change_for_weak_metric": {"click_through_rate": "hook", "click_to_lead_rate": "cta"},
+    "usual_change": "hook",
+    "longest_hook": 60
+  },
+  "model": {"suggestions": 6, "timeout_s": 60},
+  "simulation": {
+    "impressions": [9000, 26000],
+    "click_through_rate": {"meta": 0.011, "linkedin": 0.006},
+    "cost_per_click_eur": {"meta": 1.4, "linkedin": 5.2},
+    "click_to_lead_rate": 0.09,
+    "qualified_share": 0.5,
+    "spread_between_ads": 0.3
+  }
+}

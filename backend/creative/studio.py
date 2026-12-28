@@ -143,16 +143,25 @@ def _install(work: Path, folder: Path) -> None:
     shutil.rmtree(kept, ignore_errors=True)
 
 
+def _content(creative: Creative, words: dict) -> bytes:
+    return json.dumps([asdict(creative), words], sort_keys=True, ensure_ascii=False).encode()
+
+
+def content_digest(creative: Creative, words: dict) -> str:
+    """Stands for everything an ad was made from, so a later change of its brief is noticed."""
+    return hashlib.sha256(_content(creative, words)).hexdigest()
+
+
 def _fingerprint(creative: Creative, words: dict) -> str:
     """Changes whenever the brief, the campaign, the settings, a font or the program changes."""
     here = Path(__file__).parent
-    parts = [json.dumps([asdict(creative), words], sort_keys=True, ensure_ascii=False).encode()]
+    parts = [_content(creative, words)]
     for pattern in ("*.py", "settings/*.json", "assets/*.ttf"):
         parts += [path.read_bytes() for path in sorted(here.glob(pattern))]
     return hashlib.sha256(b"\0".join(parts)).hexdigest()[:16]
 
 
-def _digest(path: Path) -> str:
+def file_digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
@@ -215,7 +224,7 @@ def _reuse(old: Path, entry: dict | None, fingerprint: str, target: Path) -> boo
     if not entry or not entry["approved"] or entry["fingerprint"] != fingerprint:
         return False
     for name, digest in entry["digests"].items():
-        if not (old / name).is_file() or _digest(old / name) != digest:
+        if not (old / name).is_file() or file_digest(old / name) != digest:
             return False
     target.mkdir(parents=True)
     for name in entry["files"]:
@@ -280,9 +289,11 @@ def _make(
     key = creative.creative_id
     measured: dict = {}
     place, files, fingerprint, reused = work / "approved" / key, [], "", False
+    content = ""
     if not reasons:
         words = prepare(creative, campaign)
         fingerprint = _fingerprint(creative, words)
+        content = content_digest(creative, words)
         reused = _reuse(folder, old.get(key), fingerprint, place)
         if reused:
             assert key in old  # noqa: S101 - _reuse only accepts an entry of the last run
@@ -315,8 +326,9 @@ def _make(
         "human_review": "open",
         "reasons": reasons,
         "files": names,
-        "digests": {name: _digest(work / name) for name in names},
+        "digests": {name: file_digest(work / name) for name in names},
         "fingerprint": fingerprint,
+        "content_digest": content,
         "form_link": f"?creative_id={key}",
         "tracking_parameter": f"creative_id={key}",
         "measured": measured,
