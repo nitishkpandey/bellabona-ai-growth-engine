@@ -1,0 +1,130 @@
+{
+  "batch": "demo-ads",
+  "stories": [
+    {
+      "story": "mikrowelle",
+      "persona": "HR",
+      "angle": "Pause in der Warteschlange",
+      "hook": "Die Mikrowelle hat heute wieder Überstunden.",
+      "layout": "queue",
+      "theme": "lime",
+      "facts": [
+        "kitchen",
+        "choice",
+        "price"
+      ],
+      "scene": {
+        "queue": [
+          "Linsen von gestern",
+          "Nudelauflauf",
+          "Rest vom Sonntag",
+          "Suppe von Mama",
+          "Curry, scharf",
+          "Noch ein Auflauf"
+        ],
+        "clock": "12:47",
+        "wait": "Noch vier Dosen sind vorher dran.",
+        "question": "Und wenn niemand mehr vorkochen muss?"
+      },
+      "creatives": [
+        {
+          "creative_id": "DEMO-HR-1",
+          "format": "static",
+          "platform": "meta"
+        }
+      ]
+    },
+    {
+      "story": "obstkorb",
+      "persona": "HR",
+      "angle": "Angebot für Bewerbungen",
+      "hook": "Der Obstkorb steht schon in jeder Stellenanzeige.",
+      "layout": "fruit",
+      "theme": "rose",
+      "cta": "Benefit fürs Team durchrechnen",
+      "facts": [
+        "choice",
+        "kitchen",
+        "price"
+      ],
+      "scene": {
+        "advert": "Wir bieten",
+        "perks": [
+          "Flache Hierarchien",
+          "Moderne Büros",
+          "Nettes Team",
+          "Kickertisch",
+          "Obstkorb"
+        ],
+        "tag": "Benefit seit Jahren",
+        "question": "Und was gibt es mittags?",
+        "answer": "Auch das kann ein Benefit sein."
+      },
+      "creatives": [
+        {
+          "creative_id": "DEMO-HR-2",
+          "format": "static",
+          "platform": "meta"
+        }
+      ]
+    },
+    {
+      "story": "regen",
+      "persona": "HR",
+      "angle": "Schlechtes Wetter",
+      "hook": "Es regnet. Der Imbiss ist zehn Minuten weg.",
+      "layout": "rain",
+      "theme": "green",
+      "facts": [
+        "choice",
+        "kitchen",
+        "price"
+      ],
+      "scene": {
+        "thoughts": [
+          "Wer hat den Schirm?",
+          "Bringst du mir was mit?",
+          "Dann eben Kekse."
+        ],
+        "way": "Hin im Regen. Zurück mit nasser Tüte.",
+        "answer": "Drinnen bleiben. Trotzdem gut essen."
+      },
+      "creatives": [
+        {
+          "creative_id": "DEMO-HR-3",
+          "format": "static",
+          "platform": "meta"
+        }
+      ]
+    },
+    {
+      "story": "ein_tisch",
+      "persona": "HR",
+      "angle": "Verschiedene Vorlieben",
+      "hook": "Vier Vorlieben. Ein Tisch.",
+      "layout": "table",
+      "theme": "lime",
+      "facts": [
+        "choice",
+        "browser",
+        "price"
+      ],
+      "scene": {
+        "wishes": [
+          "Heute vegan",
+          "Gern mit Reis",
+          "Viel Gemüse",
+          "Bitte ohne Reis"
+        ],
+        "answer": "Niemand muss sich einigen."
+      },
+      "creatives": [
+        {
+          "creative_id": "DEMO-HR-4",
+          "format": "static",
+          "platform": "meta"
+        }
+      ]
+    }
+  ]
+}

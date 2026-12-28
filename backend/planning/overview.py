@@ -2,7 +2,9 @@
 
 import json
 from collections import Counter
+from urllib.parse import urlencode
 
+from django.conf import settings
 from django.db.models import Count, QuerySet
 from django.urls import reverse
 
@@ -19,6 +21,7 @@ from .report import ASSUMPTIONS, market_for
 
 TOP = 10
 CAMPAIGN_TABLES = ("crm.view_campaign", "crm.view_scoreresult", "discovery.view_researchrank")
+REFRESH = (*CAMPAIGN_TABLES, "crm.change_campaign", "outreach.view_draft", "outreach.add_draft")
 
 
 def overview(user) -> dict:
@@ -26,6 +29,8 @@ def overview(user) -> dict:
     campaigns = Campaign.objects.all() if user.has_perms(CAMPAIGN_TABLES) else []
     return {
         "campaigns": [_campaign(campaign) for campaign in campaigns],
+        "may_see_drafts": user.has_perm("outreach.view_draft"),
+        "may_refresh": user.has_perms(REFRESH),
         "cards": [card for card in (_outreach(user), _creative(user), _inbound(user)) if card],
     }
 
@@ -47,6 +52,9 @@ def _campaign(campaign: Campaign) -> dict:
         "qualified": _companies(run.results.filter(qualified=True)) if run else 0,
         "ready": groups["ready"],
         "top": ranks.filter(group="ready").select_related("result")[:TOP],
+        "open": ranks.exclude(group="ready").select_related("result")[:TOP],
+        "drafts": Draft.objects.filter(result__run__in=ours, persona=campaign.persona).count(),
+        "drafts_query": urlencode({"persona": campaign.persona, "run_city": campaign.city}),
         "forecast": _forecast(campaign.city),
     }
 
@@ -69,8 +77,9 @@ def _forecast(city: str) -> dict | None:
     return {"companies": base.companies, "target": model.target, "spend": base.costs.total()}
 
 
-def _card(title: str, page: str, facts: list[tuple[str, int]]) -> dict:
-    return {"title": title, "url": reverse(f"admin:{page}_changelist"), "facts": facts}
+def _card(title: str, page: str, facts: list[tuple[str, int]], links: tuple = ()) -> dict:
+    url = reverse(f"admin:{page}_changelist")
+    return {"title": title, "url": url, "facts": facts, "links": links}
 
 
 def _outreach(user) -> dict | None:
@@ -78,11 +87,13 @@ def _outreach(user) -> dict | None:
         return None
     counts = dict(Draft.objects.order_by().values_list("status").annotate(Count("pk")))
     facts = [(str(status.label), counts.get(status.value, 0)) for status in Draft.Status]
+    links = []
     if user.has_perm("outreach.view_voicecall"):
+        links.append(("Simulated voice calls", reverse("admin:outreach_voicecall_changelist")))
         facts.append(("Simulated calls", VoiceCall.objects.count()))
     if user.has_perm("outreach.view_simulatedbooking"):
         facts.append(("Simulated bookings", SimulatedBooking.objects.count()))
-    return _card("Outreach drafts", "outreach_draft", facts)
+    return _card("Outreach drafts", "outreach_draft", facts, tuple(links))
 
 
 def _creative(user) -> dict | None:
@@ -99,7 +110,10 @@ def _inbound(user) -> dict | None:
         return None
     leads = current_leads()
     facts = [("Test requests", leads.count())]
+    links = [("Open the calculator page", settings.FORM_URL)] if settings.FORM_URL else []
     if user.has_perm("inbound.view_followuptask"):
         waiting = FollowUpTask.objects.filter(lead__in=leads, status=FollowUpTask.Status.OPEN)
         facts.append(("Open follow-ups", waiting.count()))
-    return _card("Lunch calculator", "inbound_lead", facts)
+        tasks = ("Follow-up tasks", reverse("admin:inbound_followuptask_changelist"))
+        links.append(tasks)
+    return _card("Lunch calculator requests", "inbound_lead", facts, tuple(links))

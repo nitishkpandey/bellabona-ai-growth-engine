@@ -1,0 +1,178 @@
+{
+  "note": "Invented employers, contacts and pages for demonstrations and browser tests. None of them exists. example.com is a reserved address.",
+  "cities": [
+    {
+      "city": "Nürnberg",
+      "region": "Mittelfranken",
+      "employers": [
+        {
+          "id": "demo-ahorn",
+          "name": "Demo Ahorn Software GmbH",
+          "industry": "technology",
+          "address": "Testweg 1",
+          "facts": [
+            {
+              "field": "site_staff",
+              "value": "120"
+            },
+            {
+              "field": "address"
+            },
+            {
+              "field": "contact",
+              "value": "Personalleiterin",
+              "person": "Erika Beispiel"
+            },
+            {
+              "field": "signal",
+              "value": "office_or_hr_vacancy",
+              "event_days_ago": 10
+            },
+            {
+              "field": "canteen",
+              "value": "no"
+            }
+          ]
+        },
+        {
+          "id": "demo-birke",
+          "name": "Demo Birke Beratung GmbH",
+          "industry": "professional services",
+          "address": "Testweg 2",
+          "facts": [
+            {
+              "field": "site_staff",
+              "value": "80"
+            },
+            {
+              "field": "address"
+            },
+            {
+              "field": "contact",
+              "value": "Personalleiterin",
+              "person": "Petra Probst"
+            }
+          ]
+        },
+        {
+          "id": "demo-celesta",
+          "name": "Demo Celesta Medien GmbH",
+          "industry": "media",
+          "address": "Testweg 3",
+          "facts": [
+            {
+              "field": "site_staff",
+              "value": "95"
+            },
+            {
+              "field": "address"
+            },
+            {
+              "field": "contact",
+              "value": "Office Manager",
+              "person": "Max Beispiel"
+            },
+            {
+              "field": "contact",
+              "value": "CFO",
+              "person": "Rita Rechner"
+            }
+          ]
+        },
+        {
+          "id": "demo-distel",
+          "name": "Demo Distel Finanz AG",
+          "industry": "finance",
+          "address": "Testweg 4",
+          "facts": [
+            {
+              "field": "address"
+            },
+            {
+              "field": "contact",
+              "value": "Personalleiterin",
+              "person": "Paula Beispiel"
+            }
+          ]
+        },
+        {
+          "id": "demo-erle",
+          "name": "Demo Erle Pharma GmbH",
+          "industry": "pharma",
+          "address": "Testweg 5",
+          "facts": [
+            {
+              "field": "site_staff",
+              "value": "30"
+            },
+            {
+              "field": "address"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "city": "Bremen",
+      "region": "Bremen",
+      "employers": [
+        {
+          "id": "demo-fichte",
+          "name": "Demo Fichte Logistik GmbH",
+          "industry": "industrial",
+          "address": "Probeplatz 1",
+          "facts": [
+            {
+              "field": "site_staff",
+              "value": "140"
+            },
+            {
+              "field": "address"
+            },
+            {
+              "field": "contact",
+              "value": "Personalleiterin",
+              "person": "Ute Beispiel"
+            }
+          ]
+        },
+        {
+          "id": "demo-ginster",
+          "name": "Demo Ginster IT GmbH",
+          "industry": "technology",
+          "address": "Probeplatz 2",
+          "facts": [
+            {
+              "field": "site_staff",
+              "value": "70"
+            },
+            {
+              "field": "address"
+            }
+          ]
+        },
+        {
+          "id": "demo-hasel",
+          "name": "Demo Hasel Werbung GmbH",
+          "industry": "media",
+          "address": "Probeplatz 3",
+          "facts": [
+            {
+              "field": "address"
+            },
+            {
+              "field": "contact",
+              "value": "Personalleiterin",
+              "person": "Jana Probst"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ads": {
+    "batch": "demo-ads",
+    "source": "demo-simulated",
+    "seed": 7
+  }
+}

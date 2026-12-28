@@ -2,6 +2,38 @@
 
 Local Django prototype for researching workplaces, scoring evidence, reviewing a German outreach draft and capturing a test request. All actions stay local. There is no email sender, dialler or booking provider.
 
+## Start the app
+
+Once, on a new computer:
+
+1. Install [uv](https://docs.astral.sh/uv/), [Node.js](https://nodejs.org/) 18 or newer and [pnpm](https://pnpm.io/). Node and pnpm only provide the command `pnpm dev`: there are no JavaScript packages. Without them, `./dev` does the same. It needs macOS or Linux with `python3`.
+2. Install the Python packages. This may use the internet, and uv also fetches Python 3.12 if it is missing:
+
+```sh
+cd backend && uv sync --frozen --python 3.12 && cd ..
+```
+
+Then, every time:
+
+```sh
+pnpm dev demo   # invented employers, ads and results in a separate database
+pnpm dev        # your own CRM, empty at first
+```
+
+The first start of each database asks for a user name and password. That is your local login; nothing leaves this computer. Then open the printed address, http://127.0.0.1:8000/admin/, and sign in. The calculator runs at http://127.0.0.1:8001/. `Ctrl+C` stops both. Records and settings stay for the next start. If you forget the password, run `BACKEND_DB=var/demo.sqlite3 uv run python manage.py changepassword NAME` in `backend/`; leave out `BACKEND_DB=...` for your own CRM.
+
+Starting reads no website, loads no AI model, and sends, calls and publishes nothing. Without the optional speech tools everything else works, and the call page says what is missing.
+
+### A short tour of the demo
+
+All employers, people, ads and results in it are invented. Names start with "Demo".
+
+1. **Leads:** the start page shows the saved run for Nuremberg and HR. Open "Demo Ahorn Software GmbH" (ready) and "Demo Distel Finanz AG" (incomplete) for evidence, fit, missing facts and reasons.
+2. **Outreach:** on the ranked employer choose "Open the drafts", open one and approve it. For the voice agent choose "Simulated voice calls" and "Start a simulated call". Talking needs the [speech tools](backend/README.md#demo-simulated-voice-call).
+3. **Ads:** open "Ads" and one ad for its picture, brief and the recommendation from simulated results. To release it, tick it in the list and choose the action "Release".
+4. **Inbound:** choose "Open the calculator page", compare costs, open the report and send invented contact details. The request and its follow-up task are linked on the start page.
+5. **Change the target:** choose "Change city or persona", set the persona to `CFO` and save. Then choose "Rank and draft for Nürnberg, CFO". Try the city `Bremen` with `HR` too. Older runs keep their results under "All saved runs".
+
 ## Reproduce the baseline
 
 Use Python 3.12 and uv. Start in a fresh clone. No third-party API key is needed. The first dependency install may use the internet.

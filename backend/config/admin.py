@@ -2,6 +2,7 @@
 
 from django.contrib import admin
 from django.contrib.admin.apps import AdminConfig
+from django.urls import path
 
 
 class OverviewSite(admin.AdminSite):
@@ -14,6 +15,22 @@ class OverviewSite(admin.AdminSite):
 
         context = {"overview": overview(request.user), **(extra_context or {})}
         return super().index(request, context)
+
+    def get_urls(self):
+        from planning import views  # Needs the models too.
+
+        return [
+            path(
+                "campaign/<int:pk>/refresh/",
+                self.admin_view(views.refresh_campaign),
+                name="campaign_refresh",
+            ),
+            path(
+                "campaign/<int:pk>/launch-plan/",
+                self.admin_view(views.launch_plan),
+                name="campaign_launch_plan",
+            ),
+        ] + super().get_urls()
 
 
 class OverviewConfig(AdminConfig):

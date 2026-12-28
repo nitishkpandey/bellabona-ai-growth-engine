@@ -75,17 +75,30 @@ def read_answer(text: str) -> Understanding:
     return found
 
 
-def _post(body: dict, timeout_s: float | None = None) -> urllib3.BaseHTTPResponse:
+def _post(
+    body: dict | None, timeout_s: float | None = None, path: str = "/api/chat"
+) -> urllib3.BaseHTTPResponse:
+    """The only request to the model server. Without a body it only reads."""
     base = settings.VOICE["model_url"]
     if urlsplit(base).hostname not in ("127.0.0.1", "localhost", "::1"):
         raise ModelProblem("The model must run on this computer.")
     limit = urllib3.Timeout(total=timeout_s or settings.VOICE["model_timeout_s"])
+    method = "GET" if body is None else "POST"
     try:
         return urllib3.request(
-            "POST", f"{base}/api/chat", json=body, timeout=limit, retries=False, redirect=False
+            method, f"{base}{path}", json=body, timeout=limit, retries=False, redirect=False
         )
     except urllib3.exceptions.HTTPError as error:
         raise ModelProblem("The model did not answer.") from error
+
+
+def has_model(ai: dict) -> bool:
+    """Whether the local server is running and has the campaign's model. Loads nothing."""
+    try:
+        reply = _post(None, timeout_s=1, path="/api/tags")
+        return ai["model"] in {model["name"] for model in reply.json()["models"]}
+    except (ModelProblem, ValueError, TypeError, KeyError):
+        return False
 
 
 def ask_model(

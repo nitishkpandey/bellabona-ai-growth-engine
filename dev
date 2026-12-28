@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Start the CRM and the lunch calculator on this computer. Ctrl+C stops both.
+
+    ./dev         your own CRM database, var/crm.sqlite3 or BACKEND_DB
+    ./dev demo    a separate database with invented employers, ads and results
+
+It prepares the database and starts two local servers. It reads no website, loads no model and
+sends nothing. "pnpm dev" and "pnpm dev demo" call this file.
+"""
+
+import os
+import signal
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+BACKEND = Path(__file__).resolve().parent / "backend"
+PYTHON = BACKEND / ".venv" / "bin" / "python"
+HOST = "127.0.0.1"
+CRM, FORM = 8000, 8001
+START_WITHIN = 30
+DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # Never through a proxy.
+
+
+def stop_now(*_):
+    raise KeyboardInterrupt
+
+
+def is_free(port: int) -> bool:
+    with socket.socket() as probe:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind((HOST, port))
+        except OSError:
+            return False
+    return True
+
+
+def manage(*words: str) -> None:
+    subprocess.run([PYTHON, "manage.py", *words], cwd=BACKEND, check=True)
+
+
+def ask(code: str) -> bool:
+    """Whether a short question about the database is answered with yes."""
+    found = subprocess.run(
+        [PYTHON, "manage.py", "shell", "-v0", "-c", code],
+        cwd=BACKEND,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return found.stdout.strip() == "True"
+
+
+def prepare(demo: bool) -> None:
+    manage("migrate", "-v0")
+    if demo:
+        manage("load_demo")
+    elif not ask("from crm.models import Campaign; print(Campaign.objects.exists())"):
+        manage("import_campaign")
+    admins = "User.objects.filter(is_superuser=True, is_active=True).exists()"
+    if ask(f"from django.contrib.auth.models import User; print({admins})"):
+        return
+    if os.environ.get("DJANGO_SUPERUSER_PASSWORD"):
+        manage("createsuperuser", "--noinput")
+    elif sys.stdin.isatty():
+        print("\nThis database has no login yet. Choose one. It stays on this computer.")
+        manage("createsuperuser")
+    else:
+        sys.exit("This database has no login yet. Run ./dev once in a terminal to choose one.")
+
+
+def serve(port: int, *words: str) -> subprocess.Popen:
+    address = f"{HOST}:{port}"
+    command = [PYTHON, "manage.py", "runserver", address, "--noreload", "-v0", *words]
+    return subprocess.Popen(command, cwd=BACKEND, start_new_session=True)
+
+
+def wait_for(server: subprocess.Popen, url: str) -> None:
+    until = time.monotonic() + START_WITHIN
+    while time.monotonic() < until:
+        if server.poll() is not None:
+            sys.exit(f"The server for {url} stopped. Its message is above.")
+        try:
+            DIRECT.open(url, timeout=2).close()
+            return
+        except (urllib.error.URLError, OSError):
+            time.sleep(0.2)
+    sys.exit(f"{url} did not answer within {START_WITHIN} seconds.")
+
+
+def stop(servers: list[subprocess.Popen]) -> None:
+    """Each server has its own process group, so nothing it started stays behind."""
+    for sign in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sign, signal.SIG_IGN)  # A second Ctrl+C must not interrupt this.
+    for sign in (signal.SIGTERM, signal.SIGKILL):
+        for server in servers:
+            try:
+                os.killpg(server.pid, sign)
+            except (ProcessLookupError, PermissionError):
+                continue  # Already gone.
+        for server in servers:
+            try:
+                server.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                continue
+
+
+def main() -> None:
+    words = sys.argv[1:]
+    if words not in ([], ["demo"]):
+        sys.exit(__doc__)
+    if not PYTHON.exists():
+        sys.exit("First run: cd backend && uv sync --frozen --python 3.12")
+    if taken := [port for port in (CRM, FORM) if not is_free(port)]:
+        sys.exit(f"Port {' and '.join(map(str, taken))} is in use. Stop that program first.")
+    demo = bool(words)
+    if demo:
+        # Never BACKEND_DB, which may still name a database with real records.
+        os.environ["BACKEND_DB"] = os.environ.get("DEMO_DB", str(BACKEND / "var" / "demo.sqlite3"))
+        os.environ["ALLOW_PREVIEWS"] = "1"
+    else:
+        os.environ.pop("ALLOW_PREVIEWS", None)
+    os.environ["FORM_URL"] = f"http://{HOST}:{FORM}/"
+    # Also for Ctrl+C, because a script may start this with Ctrl+C switched off.
+    for sign in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sign, stop_now)
+    servers: list[subprocess.Popen] = []
+    try:
+        prepare(demo)
+        for name in [name for name in os.environ if name.startswith("DJANGO_SUPERUSER_")]:
+            del os.environ[name]  # The servers need no password.
+        servers.append(serve(CRM))
+        servers.append(serve(FORM, "--settings", "config.form_settings"))
+        crm = f"http://{HOST}:{CRM}/admin/"
+        wait_for(servers[0], crm)
+        wait_for(servers[1], os.environ["FORM_URL"])
+        print(f"\nCRM, sign in here:  {crm}")
+        print(f"Lunch calculator:   {os.environ['FORM_URL']}")
+        print(f"Database:           {'demo, all records invented' if demo else 'your own CRM'}")
+        print("Nothing is sent, called or published. Ctrl+C stops both servers.", flush=True)
+        while all(server.poll() is None for server in servers):
+            time.sleep(0.5)
+        sys.exit("A server stopped, so the other one is stopped too.")
+    except KeyboardInterrupt:
+        print("\nStopping.")
+    except subprocess.CalledProcessError as error:
+        sys.exit(error.returncode)
+    finally:
+        stop(servers)
+
+
+if __name__ == "__main__":
+    main()

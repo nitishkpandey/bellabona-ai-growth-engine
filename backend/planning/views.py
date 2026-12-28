@@ -1,0 +1,56 @@
+"""Staff pages of the overview. The admin wraps them with its login."""
+
+from django.contrib import messages
+from django.contrib.auth.decorators import permission_required
+from django.core.exceptions import ValidationError
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect
+from django.views.decorators.http import require_GET, require_POST
+
+from crm.models import Campaign
+
+from . import report
+from .economics import PlanProblem
+from .overview import CAMPAIGN_TABLES, REFRESH
+from .refresh import refresh
+
+
+@require_POST
+@permission_required(REFRESH, raise_exception=True)
+def refresh_campaign(request: HttpRequest, pk: int) -> HttpResponse:
+    campaign = get_object_or_404(Campaign, pk=pk)
+    try:
+        done = refresh(campaign)
+    except ValidationError as error:
+        messages.error(request, "; ".join(error.messages))
+        return redirect("admin:index")
+    target = f"{campaign.city}, {campaign.persona}"
+    messages.info(request, f"New run {done.run.pk} for {target}, from research on file.")
+    if done.batch:
+        batch = done.batch
+        messages.success(
+            request,
+            f"{len(batch.drafts)} drafts for {len(batch.sequences)} employers, "
+            f"{batch.new_drafts} of them new. {batch.other_contact.total()} employers have no "
+            f"known contact for {batch.persona}. Nothing was sent.",
+        )
+    else:
+        messages.warning(request, f"No drafts. {done.problem}")
+    return redirect("admin:index")
+
+
+@require_GET
+@permission_required(CAMPAIGN_TABLES, raise_exception=True)
+def launch_plan(request: HttpRequest, pk: int) -> HttpResponse:
+    """The same page as build_launch_plan, for this campaign's city. A forecast, not a result."""
+    campaign = get_object_or_404(Campaign, pk=pk)
+    try:
+        page, _ = report.build(
+            report.read_json(report.ASSUMPTIONS),
+            campaign.as_settings(),
+            report.qualified_so_far(campaign.city),
+        )
+    except PlanProblem as problem:
+        messages.error(request, str(problem))
+        return redirect("admin:index")
+    return HttpResponse(report.render(page))

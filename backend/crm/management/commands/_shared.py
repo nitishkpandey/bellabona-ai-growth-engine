@@ -1,11 +1,9 @@
-from pathlib import Path
-
-from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError
 
 from crm.coverage import same_place
 from crm.models import Campaign, CampaignRun, DataClass
+from crm.safety import is_working_database
 
 
 def find_campaign(version: str | None) -> Campaign:
@@ -41,6 +39,5 @@ def find_run(run_id: str | None, version: str | None = None) -> CampaignRun:
 
 def refuse_working_database() -> None:
     """Previews with unverified companies stay out of the CRM that people work in."""
-    database = Path(settings.DATABASES["default"]["NAME"]).resolve()
-    if database == (settings.VAR_DIR / "crm.sqlite3").resolve():
+    if is_working_database():
         raise CommandError("Set BACKEND_DB to a separate database for a preview.")

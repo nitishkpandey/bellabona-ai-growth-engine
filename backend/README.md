@@ -18,6 +18,8 @@ uv run --offline python manage.py runserver 127.0.0.1:8000
 
 Open http://127.0.0.1:8000/admin/. Never bind the server to another address. The start page shows each campaign with its companies, best places, forecast and open work. Everyone sees only the blocks whose tables they may open.
 
+To start the CRM and the calculator together, use `./dev` in the repository's main folder. `./dev demo` opens a separate database with invented employers. The [main README](../README.md) describes both and has a short tour.
+
 ## Everyday commands
 
 | Task | Command (after `uv run --offline python manage.py`) |
@@ -33,6 +35,8 @@ Open http://127.0.0.1:8000/admin/. Never bind the server to another address. The
 Imports can be repeated safely. An import that disagrees with the CRM stops and names the difference. Staff numbers and canteen status set by a reviewer are never overwritten.
 
 **Change a requirement live:** in the admin open Campaigns, edit it (for example minimum employees 50 to 200), save, tick it and choose "Score research companies". Earlier runs stay as they were.
+
+**Change city or persona:** on the start page choose "Change city or persona", save, then "Rank and draft for ...". This makes a new run and drafts from the research on file. It reads no website. If the city has research on file, its region and source are set with it. Without research the run says so and stays empty. In the working database only employers with verified facts get drafts; previews of unverified ones need a separate database.
 
 **Add a city:** use `run_city` below, or import research with `import_sites FILE --search-city CITY`, then set the campaign's city, region, source city and source region. Until then a run shows a coverage warning and no results.
 
@@ -88,7 +92,7 @@ uv run --offline python manage.py runserver 127.0.0.1:8000
 
 `prepare_voice` loads the campaign's model with its context size, which may take up to 90 seconds, and then checks one request against the normal limit of 8 seconds per turn. It stops with an error if the server or the model is missing. The model stays loaded for 15 minutes without use. After a longer break, run it again.
 
-`create_voice_call` creates a new synthetic company and prints the address of the call page. Add `--campaign VERSION` to both commands if there are several campaigns. Use headphones, so the microphone does not pick up the agent.
+`create_voice_call` creates a new synthetic company and prints the address of the call page. The button above the list of simulated voice calls in the admin does the same. The call page says which speech tool or model is missing. Add `--campaign VERSION` to both commands if there are several campaigns. Use headphones, so the microphone does not pick up the agent.
 
 1. The agent says that it is an AI and asks for permission to record. The browser only asks for the microphone after the consent button.
 2. It asks about people on site, lunch today and the person's role, and answers objections about a canteen or the price.

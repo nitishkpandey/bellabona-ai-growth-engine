@@ -1,9 +1,14 @@
+from urllib.parse import urlencode
+
 from django.contrib import admin, messages
+from django.contrib.auth.models import PermissionsMixin
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.http import HttpResponse
+from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 
+from .coverage import same_place
 from .exports import run_to_csv
 from .models import (
     Campaign,
@@ -53,6 +58,18 @@ class CampaignAdmin(admin.ModelAdmin):
     )
     readonly_fields = ("mode", "updated_at")
     actions = ("score_research", "score_synthetic")
+
+    def save_model(self, request, obj, form, change):
+        """A new city brings its own region and source, if this campaign has research there."""
+        areas = {"region", "source_city", "source_region"} & set(form.changed_data)
+        if "city" in form.changed_data and not areas:
+            found = [r for r in obj.discoveries.all() if same_place(r.city, obj.city)]
+            if found and not found[0].coverage_warning:
+                obj.region = obj.source_region = found[0].region
+                obj.source_city = found[0].city
+                text = f"Region and research source now follow the research on file for {obj.city}."
+                messages.info(request, text)
+        super().save_model(request, obj, form, change)
 
     @admin.action(description="Score research companies", permissions=["change"])
     def score_research(self, request, queryset):
@@ -130,6 +147,18 @@ class EvidenceAdmin(admin.ModelAdmin):
 class ReadOnlyAdmin(admin.ModelAdmin):
     """Run history can be read and exported, never edited."""
 
+    # Fields filled from another table, and the right to open that table.
+    related: dict[str, str] = {}
+
+    def get_fields(self, request, obj=None):
+        user = request.user
+        rights = user.get_all_permissions() if isinstance(user, PermissionsMixin) else set()
+        return [
+            name
+            for name in super().get_fields(request, obj)
+            if name not in self.related or self.related[name] in rights
+        ]
+
     def has_add_permission(self, request):
         return False
 
@@ -145,17 +174,54 @@ class CampaignRunAdmin(ReadOnlyAdmin):
     list_display = (
         "created_at",
         "campaign_version",
+        "city",
+        "persona",
         "data_class",
         "minimum",
         "sites",
         "coverage_warning",
     )
     list_filter = ("data_class", "campaign_version")
+    fields = (
+        "contents",
+        "city",
+        "persona",
+        "campaign_version",
+        "data_class",
+        "coverage_warning",
+        "notes",
+        "settings",
+        "created_at",
+    )
+    readonly_fields = fields
+    related = {"contents": "outreach.view_draft"}
     actions = ("export_csv",)
 
     def has_export_permission(self, request):
         """The export contains contact names, so seeing runs alone is not enough."""
         return self.has_view_permission(request) and request.user.has_perm("crm.view_contact")
+
+    @admin.display(description="City")
+    def city(self, obj):
+        return obj.settings["city"]
+
+    @admin.display(description="Persona")
+    def persona(self, obj):
+        return obj.settings["persona"]
+
+    @admin.display(description="Employers and drafts of this run")
+    def contents(self, obj):
+        sites = ("crm_scoreresult", "run__id__exact", "sites", obj.results.count())
+        written = obj.results.filter(drafts__isnull=False).count()
+        links = [sites, ("outreach_draft", "result__run__id__exact", "drafts", written)]
+        return format_html_join(
+            ", ",
+            '<a href="{}?{}={}">{} {}</a>',
+            (
+                (reverse(f"admin:{page}_changelist"), name, obj.pk, number, kind)
+                for page, name, kind, number in links
+            ),
+        )
 
     @admin.display(description="Minimum staff")
     def minimum(self, obj):
@@ -213,7 +279,45 @@ class ScoreResultAdmin(ReadOnlyAdmin):
         "evidence_used",
         "low_priority",
         "qualified",
+        "target",
+        "research_order",
+        "people",
+        "drafts",
     )
+    readonly_fields = fields
+
+    related = {
+        "research_order": "discovery.view_researchrank",
+        "people": "crm.view_contact",
+        "drafts": "outreach.view_draft",
+    }
+
+    @admin.display(description="City and persona of this run")
+    def target(self, obj):
+        return f"{obj.run.settings['city']}, {obj.run.settings['persona']}"
+
+    @admin.display(description="Estimated research order, not verified")
+    def research_order(self, obj):
+        rank = getattr(obj, "research_rank", None)
+        if not rank:
+            return "This run has none."
+        names = ("rank", "group", "points", "fit", "evidence_quality", "reasons", "missing")
+        return format_html_join(
+            "", "<p>{}: {}</p>", ((n.replace("_", " "), getattr(rank, n) or "none") for n in names)
+        )
+
+    @admin.display(description="Contacts on file today")
+    def people(self, obj):
+        """From the live company record, because a run never keeps names."""
+        page = reverse("admin:crm_company_change", args=[obj.site.company_id])
+        people = obj.site.company.contacts
+        return format_html('<a href="{}">{} on the company page</a>', page, people.count())
+
+    @admin.display(description="Drafts for this place and persona")
+    def drafts(self, obj):
+        query = urlencode({"q": obj.site_ref, "persona": obj.run.settings["persona"]})
+        page = reverse("admin:outreach_draft_changelist")
+        return format_html('<a href="{}?{}">Open the drafts</a>', page, query)
 
     @admin.display(description="Eligibility reasons")
     def why(self, obj):

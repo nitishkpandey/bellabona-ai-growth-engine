@@ -121,6 +121,17 @@ async function talk() {
   }
 }
 
+async function checkTools() {
+  const data = await fetch(base + "status/").then((r) => r.json()).catch(() => null);
+  if (data && !data.missing.length) return;
+  const what = data ? data.missing.join(", ") : "Prüfung fehlgeschlagen";
+  byId("missing").textContent = `Sprechen ist gerade nicht möglich. Es fehlt: ${what}. ` +
+    "Hinweis und Einwilligung funktionieren als Text, und das Gespräch lässt sich beenden.";
+  byId("missing").hidden = false;
+}
+
+if (byId("missing")) checkTools();
+
 if (byId("controls")) {
   if (byId("begin")) byId("begin").onclick = async () => {
     byId("begin").disabled = true;

@@ -11,6 +11,7 @@
 <p class="test"><strong>Simulation.</strong> Erfundene Firma: {{ call.site.company.name }}. Kein echter Anruf, kein echter Termin. Alles bleibt auf diesem Rechner. Bitte keine echten Namen oder Daten nennen.</p>
 <p><a href="{% url 'admin:outreach_voicecall_change' call.pk %}">CRM-Eintrag zu diesem Gespräch</a></p>
 {% if not call.ended_at %}
+<p id="missing" class="test" hidden></p>
 <p id="status" role="status">Das Mikrofon ist aus.</p>
 {% if call.consent_at %}
 <p>Dieses Gespräch läuft noch. {% if call.state.paused %}Die Aufnahme ist angehalten, bis Sie klar zustimmen.{% else %}Die Zustimmung zur Aufzeichnung gilt weiter.{% endif %} Zuletzt sagte die KI: {{ call.state.last_reply }}</p>
@@ -31,7 +32,7 @@
 </p>
 <ol id="log" aria-live="polite"></ol>
 {% else %}
-<p>Dieses Gespräch wurde schon geführt: {{ call.get_outcome_display }}. Für ein neues Gespräch <code>create_voice_call</code> ausführen.</p>
+<p>Dieses Gespräch wurde schon geführt: {{ call.get_outcome_display }}. Ein neues Gespräch beginnt in der <a href="{% url 'admin:outreach_voicecall_changelist' %}">Liste der Gespräche</a>.</p>
 {% if call.may_have_recording %}
 <p id="status" role="status">Das Mikrofon ist aus.</p>
 <p id="deletion"><button id="delete">Aufnahme löschen</button></p>

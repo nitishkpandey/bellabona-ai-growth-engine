@@ -7,6 +7,7 @@ from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
 
 from crm.admin import link
+from crm.models import Campaign, CampaignRun
 
 from . import voice_views
 from .models import Draft, SimulatedBooking, VoiceCall
@@ -37,6 +38,20 @@ class DraftForm(forms.ModelForm):
         return super().clean()
 
 
+class RunCityFilter(admin.SimpleListFilter):
+    """The city a draft was made for, as saved with its run."""
+
+    title = "city of the run"
+    parameter_name = "run_city"
+
+    def lookups(self, request, model_admin):
+        runs = CampaignRun.objects.filter(results__drafts__isnull=False)
+        return [(city, city) for city in sorted({run.settings["city"] for run in runs.distinct()})]
+
+    def queryset(self, request, queryset):
+        return queryset.filter(result__run__settings__city=self.value()) if self.value() else None
+
+
 @admin.register(Draft)
 class DraftAdmin(admin.ModelAdmin):
     """Review one draft at a time. The buttons act on the text shown on the page."""
@@ -44,6 +59,7 @@ class DraftAdmin(admin.ModelAdmin):
     list_display = (
         "company",
         "result",
+        "city",
         "persona",
         "channel",
         "step",
@@ -51,7 +67,7 @@ class DraftAdmin(admin.ModelAdmin):
         "preview",
         "reviewed_by",
     )
-    list_filter = ("status", "persona", "channel", "step")
+    list_filter = ("status", RunCityFilter, "persona", "channel", "step", "result__run")
     search_fields = ("result__company_name", "result__site_ref")
     list_select_related = ("result__run", "reviewed_by")
     form = DraftForm
@@ -81,6 +97,10 @@ class DraftAdmin(admin.ModelAdmin):
     @admin.display(description="Company", ordering="result__company_name")
     def company(self, obj):
         return obj.result.company_name
+
+    @admin.display(description="City of the run")
+    def city(self, obj):
+        return obj.result.run.settings["city"]
 
     @admin.display(description="Use")
     def preview(self, obj):
@@ -151,6 +171,7 @@ class VoiceCallAdmin(admin.ModelAdmin):
     """The result of simulated calls. Everything here was written by the call itself."""
 
     list_display = ("__str__", "company", "outcome", "next_action", "created_at", "talk")
+    change_list_template = "admin/outreach/voicecall/change_list.html"
     list_filter = ("outcome", "next_action")
     list_select_related = ("site__company",)
     inlines = (SimulatedBookingInline,)
@@ -169,7 +190,11 @@ class VoiceCallAdmin(admin.ModelAdmin):
     readonly_fields = fields
 
     def has_add_permission(self, request):
-        return False  # Use create_voice_call, which also creates the invented company.
+        return False  # The button above the list also creates the invented company.
+
+    def changelist_view(self, request, extra_context=None):
+        campaigns = Campaign.objects.all() if voice_views.may_talk(request.user) else []
+        return super().changelist_view(request, {**(extra_context or {}), "campaigns": campaigns})
 
     @admin.display(description="Company", ordering="site__company__name")
     def company(self, obj):
@@ -189,6 +214,7 @@ class VoiceCallAdmin(admin.ModelAdmin):
             ("consent/", voice_views.consent, "consent"),
             ("turn/<int:number>/", voice_views.turn, "turn"),
             ("stop/", voice_views.stop, "stop"),
+            ("status/", voice_views.status, "status"),
         ]
         return [
             path(
@@ -197,4 +223,11 @@ class VoiceCallAdmin(admin.ModelAdmin):
                 name=f"outreach_voicecall_{name}",
             )
             for route, view, name in views
-        ] + super().get_urls()
+        ] + [
+            path(
+                "simulate/<int:campaign>/",
+                self.admin_site.admin_view(voice_views.simulate),
+                name="outreach_voicecall_simulate",
+            ),
+            *super().get_urls(),
+        ]

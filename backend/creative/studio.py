@@ -27,6 +27,7 @@ from .layouts import LAYOUTS as FIRST
 from .layouts import Film, Sheet
 from .layouts_around import AROUND
 from .layouts_office import OFFICE
+from .models import CreativeVersion
 from .rules import (
     BriefProblem,
     Creative,
@@ -164,6 +165,15 @@ def _fingerprint(creative: Creative, words: dict) -> str:
 
 def file_digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def find_file(version: CreativeVersion, name: str) -> Path | None:
+    """A finished file of a registered ad, only if it is still exactly what was registered."""
+    if name not in version.files:
+        return None
+    batches = (settings.VAR_DIR / "creatives").glob(f"*/approved/{version.creative_id}")
+    found = (folder / name for folder in batches if (folder / name).is_file())
+    return next((path for path in found if file_digest(path) == version.files[name]), None)
 
 
 def _write_film(film: Film, path: Path, size: tuple[int, int], fps: int) -> None:

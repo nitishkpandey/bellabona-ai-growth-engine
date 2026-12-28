@@ -11,12 +11,19 @@ from pathlib import Path
 from django.conf import settings
 
 WORKER = Path(__file__).parent / "speech_worker.py"
+TOOLS = ("python", "listen_model", "speak_model")
 MAX_SECONDS = 27  # Stays below the size Django accepts for one request.
 MAX_BYTES = 48_000 * 2 * MAX_SECONDS + 1000
 
 
 class SpeechProblem(Exception):
     """The speech tools are missing, too slow or could not read a file."""
+
+
+def missing_tools() -> list[str]:
+    """The names of the local speech tools that are not on this computer."""
+    tools = [Path(settings.VOICE[name]) for name in TOOLS]
+    return [tool.name for tool in tools if not tool.exists()]
 
 
 class SpeechWorker:
@@ -27,8 +34,8 @@ class SpeechWorker:
         self._process: subprocess.Popen | None = None
 
     def _start(self) -> subprocess.Popen:
-        tools = [settings.VOICE[name] for name in ("python", "listen_model", "speak_model")]
-        if missing := [Path(tool).name for tool in tools if not Path(tool).exists()]:
+        tools = [settings.VOICE[name] for name in TOOLS]
+        if missing := missing_tools():
             raise SpeechProblem(f"Missing speech tools: {', '.join(missing)}.")
         python, *models = map(str, tools)
         process = subprocess.Popen(  # noqa: S603 - fixed program from the settings, no shell

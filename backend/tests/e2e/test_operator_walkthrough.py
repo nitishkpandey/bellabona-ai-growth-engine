@@ -1,0 +1,427 @@
+"""What a founder does: start the app, use all four engines and change persona and city.
+
+It starts "./dev demo" with a database of its own, so ports 8000 and 8001 must be free. All
+employers are invented. The spoken call uses scripted stand-ins for the speech tools and the
+language model; tests/live covers the real ones. Set WALKTHROUGH_EVIDENCE to a folder to keep
+pictures and a log.
+
+uv run --offline --with playwright==1.66.1 pytest -m e2e tests/e2e/test_operator_walkthrough.py
+"""
+
+import json
+import os
+import re
+import signal
+import socket
+import subprocess
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.e2e
+ROOT = Path(__file__).resolve().parents[3]
+CRM, FORM = "http://127.0.0.1:8000/admin/", "http://127.0.0.1:8001/"
+LOGIN = {"username": "founder", "password": "only-for-this-test"}
+NUREMBERG_HR = {"Demo Ahorn Software GmbH", "Demo Birke Beratung GmbH"}
+SAID = {
+    "Rund neunzig.": {"intents": ["answer"], "attendance": 90},
+    "Wir bestellen beim Lieferdienst.": {"intents": ["answer"], "lunch": "delivery"},
+    "Ja, dafür bin ich zuständig.": {"intents": ["answer"], "decides": "yes"},
+    "Ja, genau dieser Termin passt.": {"intents": ["confirm"]},
+}
+SPEECH = """#!{python}
+import json, sys, wave
+said = iter({said})
+print(json.dumps({{"ready": True}}), flush=True)
+for line in sys.stdin:
+    request, answer = json.loads(line), {{}}
+    if request["do"] == "hear":
+        answer = {{"text": next(said)}}
+    else:
+        with wave.open(request["path"], "wb") as file:
+            file.setparams((1, 2, 16000, 0, "NONE", "none"))
+            file.writeframes(bytes(3200))
+    print(json.dumps(answer), flush=True)
+"""
+
+
+@pytest.fixture(autouse=True)
+def offline():
+    """The browser needs this computer's own address. Other requests are refused in `page`."""
+
+
+MODEL = json.loads((ROOT / "foundation/campaign.json").read_text(encoding="utf-8"))["ai"]["model"]
+
+
+def number(pattern, text):
+    found = re.search(pattern, text)
+    assert found, pattern
+    return int(found[1])
+
+
+class Model(BaseHTTPRequestHandler):
+    """Stands in for the local language model and knows the four sentences above."""
+
+    def _send(self, content):
+        body = json.dumps(content).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        self._send({"models": [{"name": MODEL}]})
+
+    def do_POST(self):
+        asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        said = asked["messages"][-1]["content"].partition(" Antwort: ")[2]
+        answer = {"attendance": None, "lunch": None, "decides": None, **SAID[said]}
+        self._send({"message": {"content": json.dumps(answer)}})
+
+    def log_message(self, format, *args):
+        """Quiet."""
+
+
+@pytest.fixture(scope="module")
+def voice(tmp_path_factory):
+    home = tmp_path_factory.mktemp("voice")
+    (home / ".venv/bin").mkdir(parents=True)
+    (home / "models").mkdir()
+    for name in ("ggml-small.bin", "thorsten.onnx"):
+        (home / "models" / name).touch()
+    python = home / ".venv/bin/python"
+    python.write_text(SPEECH.format(python=sys.executable, said=list(SAID)), encoding="utf-8")
+    python.chmod(0o700)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Model)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield {"VOICE_HOME": str(home), "VOICE_MODEL_URL": f"http://127.0.0.1:{server.server_port}"}
+    server.shutdown()
+
+
+class App:
+    """The app as a person starts it. Every start uses the same database."""
+
+    def __init__(self, database):
+        self.database, self.process = database, None
+
+    def start(self, **extra):
+        env = {**os.environ, "DEMO_DB": str(self.database), "PYTHONUNBUFFERED": "1", **extra}
+        env |= {f"DJANGO_SUPERUSER_{name.upper()}": value for name, value in LOGIN.items()}
+        env["DJANGO_SUPERUSER_EMAIL"] = "founder@example.com"
+        command = os.environ.get("WALKTHROUGH_COMMAND", "./dev demo").split()
+        self.process = subprocess.Popen(  # noqa: S603 - fixed program, no shell
+            command, cwd=ROOT, env=env, stdout=subprocess.PIPE, text=True, start_new_session=True
+        )
+        lines = []
+        for line in self.process.stdout or ():
+            lines.append(line)
+            if "Ctrl+C" in line:
+                return
+        raise AssertionError("".join(lines))
+
+    def press_ctrl_c(self):
+        if self.process and self.process.poll() is None:
+            os.killpg(self.process.pid, signal.SIGINT)
+            self.process.wait(timeout=20)
+
+
+@pytest.fixture(scope="module")
+def app(tmp_path_factory):
+    app = App(tmp_path_factory.mktemp("app") / "walkthrough.sqlite3")
+    yield app
+    app.press_ctrl_c()
+
+
+def is_open(port):
+    with socket.socket() as probe:
+        return probe.connect_ex(("127.0.0.1", port)) == 0
+
+
+@pytest.fixture(scope="module")
+def browser():
+    playwright = pytest.importorskip("playwright.sync_api")
+    with playwright.sync_playwright() as tool:
+        flags = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"]
+        browser = tool.chromium.launch(channel="chrome", args=flags)
+        yield browser
+        browser.close()
+
+
+class Operator:
+    """One signed-in person with a browser, who notes what they see."""
+
+    def __init__(self, browser):
+        self.page = browser.new_context(viewport={"width": 1360, "height": 1000}).new_page()
+        self.page.set_default_timeout(5_000)
+        self.page.route("**/*", self._only_here)
+        self.outside = []
+        self.folder = os.environ.get("WALKTHROUGH_EVIDENCE")
+
+    def _only_here(self, route):
+        if route.request.url.startswith(("http://127.0.0.1:800", "blob:", "data:")):
+            return route.continue_()
+        self.outside.append(route.request.url)
+        return route.abort()
+
+    def note(self, name, seen):
+        if self.folder:
+            folder = Path(self.folder)
+            folder.mkdir(parents=True, exist_ok=True)
+            self.page.screenshot(path=folder / f"{name}.png", full_page=True)
+            with (folder / "log.jsonl").open("a", encoding="utf-8") as log:
+                entry = {"step": name, "url": self.page.url, "seen": seen}
+                log.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+    def text(self):
+        return self.page.locator("body").inner_text()
+
+    def follow(self, target):
+        """Click and wait for the next page."""
+        with self.page.expect_navigation():
+            target.click()
+
+    def home(self):
+        self.page.goto(CRM)
+        if self.page.locator("#id_username").count():
+            self.page.fill("#id_username", LOGIN["username"])
+            self.page.fill("#id_password", LOGIN["password"])
+            self.follow(self.page.locator("[type=submit]"))
+        return self.page
+
+    def change_campaign(self, **values):
+        self.home().get_by_role("link", name="Change city or persona").click()
+        for name, value in values.items():
+            self.page.fill(f"#id_{name}", value)
+        self.follow(self.page.locator("[name=_save]"))
+        self.home()
+
+    def refresh(self):
+        self.page.get_by_role("button", name=re.compile("^Rank and draft")).click()
+        self.page.wait_for_selector(".messagelist")
+
+    def overview(self):
+        """City, persona, run, employers and drafts, read from the page."""
+        text = self.text()
+        run = re.search(r"saved run ([0-9a-f-]{36})", text)
+        ready = self.page.locator("table", has_text="estimated research order")
+        return {
+            "title": self.page.locator(".overview h2").first.inner_text().split(" (")[0],
+            "run": run and run[1],
+            "companies": number(r"(\d+) companies researched", text) if run else None,
+            "drafts": number(r"(\d+) drafts for", text) if run else None,
+            "ready": ready.locator("tbody a").all_inner_texts() if ready.count() else [],
+        }
+
+    def drafts(self):
+        """Who the listed drafts are for: company, city and persona of every row."""
+        self.home()
+        self.page.locator(".overview a", has_text=" drafts for ").click()
+        self.page.wait_for_selector("#changelist")
+        rows = self.page.locator("#result_list tbody tr")
+        cells = [f".field-{name}" for name in ("company", "city", "persona")]
+        return [
+            tuple(rows.nth(n).locator(cell).inner_text() for cell in cells)
+            for n in range(rows.count())
+        ]
+
+
+@pytest.fixture(scope="module")
+def operator(app, voice, browser):
+    app.start(**voice)
+    return Operator(browser)
+
+
+def test_the_overview_leads_to_all_engines_and_the_launch_plan(operator):
+    page = operator.home()
+    for name in ("Launch plan", "All saved runs", "Outreach drafts", "Simulated voice calls"):
+        assert page.get_by_role("link", name=name, exact=True).count() == 1
+    for name in ("Ads", "Lunch calculator requests", "Open the calculator page"):
+        assert page.locator(".overview").get_by_role("link", name=name, exact=True).count() == 1
+    operator.note("01-overview", operator.overview())
+    operator.follow(page.get_by_role("link", name="Launch plan", exact=True))
+    assert "Nuremberg" in page.title() and "Growth Plan" in page.title()
+    operator.note("02-launch-plan", page.title())
+
+
+def test_leads_show_why_an_employer_is_ready_or_not(operator):
+    page = operator.home()
+    assert set(operator.overview()["ready"]) == NUREMBERG_HR | {"Demo Celesta Medien GmbH"}
+    operator.follow(page.get_by_role("link", name="Demo Ahorn Software GmbH").first)
+    seen = operator.text()
+    for part in ("Nürnberg, HR", "group: ready", "contact for the persona: yes", "Testweg 1"):
+        assert part in seen
+    assert "https://example.com/demo-ahorn/site_staff" in seen
+    assert "reported" in seen and "Staff at this site is unknown" in seen
+    operator.note("03-ranked-employer", "ready, with sources and official reasons")
+    operator.follow(operator.home().get_by_role("link", name="Demo Distel Finanz AG"))
+    seen = operator.text()
+    assert "group: incomplete" in seen and "missing: site headcount" in seen
+    operator.note("04-incomplete-employer", "incomplete, site headcount missing")
+
+
+def test_an_approval_survives_a_reload_and_nothing_is_sent(operator):
+    page = operator.home()
+    operator.follow(page.get_by_role("link", name="Demo Ahorn Software GmbH").first)
+    operator.follow(page.get_by_role("link", name="Open the drafts"))
+    assert page.locator("#result_list tbody tr").count() == 6
+    operator.follow(page.locator("#result_list tbody th a").first)
+    operator.follow(page.locator("[name=_approve]"))
+    assert "Nothing was sent" in operator.text()
+    page.reload()
+    assert page.locator(".field-status .readonly").inner_text() == "Approved (not sent)"
+    assert page.locator(".field-reviewed_by .readonly").inner_text() == LOGIN["username"]
+    operator.note("05-approved-draft", "Approved, by founder, after a reload")
+
+
+def test_a_simulated_call_ends_in_the_crm(operator):
+    page = operator.home()
+    operator.follow(page.get_by_role("link", name="Simulated voice calls"))
+    operator.follow(page.get_by_role("button", name="Start a simulated call for Nürnberg, HR"))
+    page.click("#begin")
+    page.click("#agree")
+    for number in range(1, len(SAID) + 1):
+        page.wait_for_selector("#done:enabled")
+        page.click("#done")
+        page.wait_for_function(f"document.querySelectorAll('li.prospect').length === {number}")
+    page.wait_for_function("document.getElementById('status').textContent.includes('beendet')")
+    assert page.locator("#missing").is_hidden()
+    operator.note("06-simulated-call", page.locator("#log").inner_text())
+    operator.follow(page.get_by_role("link", name="CRM-Eintrag zu diesem Gespräch"))
+    seen = operator.text()
+    assert "about 90" in seen and "Lunch today: delivery" in seen
+    assert "SIMULATION with an invented prospect" in seen
+    assert page.locator(".field-outcome .readonly").inner_text() == "Simulated booking"
+    operator.note("07-call-outcome", "Simulated booking, about 90 people")
+    page.go_back()
+    page.reload()
+    page.click("#delete")
+    page.wait_for_selector("text=Aufnahme gelöscht")
+
+
+def test_an_ad_shows_its_own_recommendation(operator):
+    page = operator.home()
+    operator.follow(page.locator(".overview").get_by_role("link", name="Ads", exact=True))
+    rows = page.locator("#result_list tbody tr")
+    operator.follow(page.get_by_role("link", name="DEMO-HR-2"))
+    drawn = page.locator(".field-rendered img")
+    assert drawn.evaluate("image => image.complete && image.naturalWidth") == 1080
+    seen = operator.text()
+    assert "persona: HR" in seen and "Needs review" in seen
+    assert "Der Obstkorb steht schon in jeder Stellenanzeige." in seen
+    result = page.locator(".field-recommendation .readonly").inner_text()
+    variant = page.locator(".field-variant_id .readonly").inner_text()
+    assert f"DEMO-HR-2 ({variant})" in result and "SIMULATED" in result
+    assert not re.search("DEMO-HR-[134]", result)
+    operator.note("08-ad", result)
+    page.go_back()
+    rows.filter(has_text="DEMO-HR-2").locator("input[type=checkbox]").check()
+    page.select_option("[name=action]", "release")
+    operator.follow(page.locator("button[name=index]"))
+    assert "Nothing was published" in operator.text()
+    assert "Released by founder" in rows.filter(has_text="DEMO-HR-2").inner_text()
+    assert "Needs review" in rows.filter(has_text="DEMO-HR-1").inner_text()
+    operator.note("09-released-ad", "only DEMO-HR-2 is released")
+
+
+def test_a_calculator_request_reaches_the_crm(operator):
+    page = operator.home()
+    operator.follow(page.get_by_role("link", name="Open the calculator page"))
+    page.goto(f"{FORM}?creative_id=DEMO-HR-2")
+    page.get_by_label("Mitarbeitende am Standort").first.fill("120")
+    operator.follow(page.get_by_role("button", name="Kosten fürs Team vergleichen"))
+    operator.note("10-calculator", page.locator("#ergebnis").inner_text())
+    result = page.url
+    page.goto(page.get_by_role("link", name="Bericht zum Drucken öffnen").evaluate("a => a.href"))
+    assert "120" in operator.text()
+    operator.note("11-report", page.title())
+    page.goto(result)
+    for name, value in {
+        "company": "Testfirma Walkthrough",
+        "name": "Test Person",
+        "email": "test@example.com",
+    }.items():
+        page.fill(f"#id_{name}", value)
+    for box in page.locator("form input[type=checkbox]").all():
+        box.check()
+    operator.follow(page.get_by_role("button", name="Anfrage speichern"))
+    page.wait_for_url(re.compile("/danke/"))
+    operator.note("12-thanks", operator.text())
+    operator.follow(operator.home().get_by_role("link", name="Lunch calculator requests"))
+    row = page.locator("#result_list tbody tr", has_text="Testfirma Walkthrough")
+    assert "DEMO-HR-2" in row.inner_text() and "120" in row.inner_text()
+    operator.note("13-request", row.inner_text())
+    operator.follow(operator.home().get_by_role("link", name="Follow-up tasks").first)
+    row = page.locator("#result_list tbody tr", has_text="Testfirma Walkthrough")
+    assert row.count() == 1 and "Open" in row.inner_text()
+    operator.note("14-follow-up", row.inner_text())
+
+
+def test_a_changed_persona_or_city_changes_everything_and_keeps_history(operator):
+    operator.home()
+    first = operator.overview()
+    assert (first["title"], first["companies"], first["drafts"]) == ("Nürnberg, HR", 5, 12)
+    before = operator.drafts()
+    assert {row[0] for row in before} == NUREMBERG_HR
+    assert {row[1:] for row in before} == {("Nürnberg", "HR")}
+
+    operator.change_campaign(persona="CFO")
+    stale = operator.overview()
+    assert (stale["title"], stale["run"], stale["drafts"]) == ("Nürnberg, CFO", None, None)
+    operator.refresh()
+    cfo = operator.overview()
+    assert cfo["run"] != first["run"] and (cfo["companies"], cfo["drafts"]) == (5, 6)
+    operator.note("15-switched-to-cfo", cfo)
+    assert set(operator.drafts()) == {("Demo Celesta Medien GmbH", "Nürnberg", "CFO")}
+
+    operator.change_campaign(persona="HR")
+    restored = operator.overview()
+    assert restored == first  # The saved run, without new work.
+
+    operator.change_campaign(city="Bremen")
+    assert operator.overview()["run"] is None
+    operator.refresh()
+    bremen = operator.overview()
+    assert (bremen["title"], bremen["companies"], bremen["drafts"]) == ("Bremen, HR", 3, 6)
+    operator.note("16-switched-to-bremen", bremen)
+    assert set(operator.drafts()) == {("Demo Fichte Logistik GmbH", "Bremen", "HR")}
+
+    operator.follow(operator.home().get_by_role("link", name="All saved runs"))
+    operator.page.goto(f"{CRM}crm/campaignrun/{first['run']}/change/")
+    seen = operator.text()
+    assert "5 sites" in seen and "12 drafts" in seen
+    assert operator.page.locator(".field-city .readonly").inner_text() == "Nürnberg"
+    assert operator.page.locator(".field-persona .readonly").inner_text() == "HR"
+    operator.note("17-original-run", f"{first['run']}: Nürnberg, HR, 5 sites, 12 drafts")
+
+    operator.change_campaign(city="Hamburg")  # Nothing is on file there.
+    operator.refresh()
+    nothing = operator.overview()
+    assert (nothing["title"], nothing["companies"], nothing["drafts"]) == ("Hamburg, HR", 0, 0)
+    assert "No data source covers Hamburg" in operator.text()
+    operator.note("18-city-without-research", nothing)
+    operator.change_campaign(city="Nürnberg")
+    assert operator.overview() == first
+    assert operator.outside == []
+
+
+def test_a_restart_keeps_everything_and_explains_a_missing_voice(app, operator, tmp_path):
+    operator.home()
+    before = operator.overview()
+    app.press_ctrl_c()
+    assert not is_open(8000) and not is_open(8001)
+    app.start(VOICE_HOME=str(tmp_path), VOICE_MODEL_URL="http://127.0.0.1:9")
+    page = operator.home()
+    assert operator.overview() == before
+    operator.follow(page.get_by_role("link", name="Lunch calculator requests"))
+    assert "Testfirma Walkthrough" in operator.text()
+    operator.follow(operator.home().get_by_role("link", name="Simulated voice calls"))
+    operator.follow(page.get_by_role("button", name="Start a simulated call for Nürnberg, HR"))
+    page.wait_for_selector("#missing:visible")
+    assert "Sprechen ist gerade nicht möglich" in page.locator("#missing").inner_text()
+    operator.note("19-voice-unavailable", page.locator("#missing").inner_text())
+    page.click("#begin")
+    page.click("#disagree")
+    page.wait_for_selector("text=Es wird nichts aufgezeichnet.")

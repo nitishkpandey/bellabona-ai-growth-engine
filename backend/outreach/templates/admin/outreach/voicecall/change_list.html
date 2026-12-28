@@ -1,0 +1,9 @@
+{% extends "admin/change_list.html" %}
+{% block content %}
+{% for campaign in campaigns %}
+<form method="post" action="{% url "admin:outreach_voicecall_simulate" campaign.pk %}">{% csrf_token %}
+<button class="button">Start a simulated call for {{ campaign.city }}, {{ campaign.persona }}</button>
+Creates an invented company. Nobody is called.</form>
+{% endfor %}
+{{ block.super }}
+{% endblock %}

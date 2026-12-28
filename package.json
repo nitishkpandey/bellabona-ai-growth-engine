@@ -1,0 +1,8 @@
+{
+  "name": "bellabona-growth-engine",
+  "private": true,
+  "description": "Only starts the Django app. There are no JavaScript dependencies.",
+  "scripts": {
+    "dev": "./dev"
+  }
+}

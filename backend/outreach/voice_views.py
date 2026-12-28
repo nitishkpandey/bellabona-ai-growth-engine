@@ -2,22 +2,29 @@
 
 import base64
 
+from django.contrib import messages
 from django.contrib.auth.models import PermissionsMixin
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import HttpRequest, HttpResponse, JsonResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
+
+from crm.models import Campaign
 
 from . import calls, voice_audio
 from .calls import CallProblem
 from .models import VoiceCall
-from .speech import MAX_BYTES, SpeechProblem
+from .speech import MAX_BYTES, SpeechProblem, missing_tools
+from .understanding import has_model
+
+
+def may_talk(user: object) -> bool:
+    return isinstance(user, PermissionsMixin) and user.has_perm("outreach.change_voicecall")
 
 
 def _call(request: HttpRequest, pk: int) -> VoiceCall:
-    user = request.user
-    if not isinstance(user, PermissionsMixin) or not user.has_perm("outreach.change_voicecall"):
+    if not may_talk(request.user):
         raise PermissionDenied
     return get_object_or_404(VoiceCall, pk=pk)
 
@@ -37,6 +44,31 @@ def _reply(result: voice_audio.SpokenReply) -> JsonResponse:
             "seconds": result.seconds,
         }
     )
+
+
+@require_POST
+def simulate(request: HttpRequest, campaign: int) -> HttpResponse:
+    """A new invented company with one open call, as create_voice_call makes it."""
+    if not may_talk(request.user):
+        raise PermissionDenied
+    calls.withdraw_unanswered()
+    try:
+        call = calls.create_call(get_object_or_404(Campaign, pk=campaign), "Musterwerk")
+    except ValidationError as error:
+        messages.error(request, "; ".join(error.messages))
+        return redirect("admin:outreach_voicecall_changelist")
+    return redirect("admin:outreach_voicecall_talk", pk=call.pk)
+
+
+@never_cache
+@require_GET
+def status(request: HttpRequest, pk: int) -> JsonResponse:
+    """What a spoken conversation still lacks on this computer."""
+    call = _call(request, pk)
+    missing = [f"Sprachwerkzeug {name}" for name in missing_tools()]
+    if not has_model(call.settings["ai"]):
+        missing.append(f"Sprachmodell {call.settings['ai'].get('model', '')}".strip())
+    return JsonResponse({"missing": missing})
 
 
 @never_cache

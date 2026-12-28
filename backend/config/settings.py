@@ -116,6 +116,10 @@ FORM_CAMPAIGN = os.environ.get("FORM_CAMPAIGN", "").strip()
 # How long the private CRM keeps the requests it collected. The hosted page has its own setting.
 LEAD_KEEP_DAYS = int(os.environ.get("LEAD_KEEP_DAYS", "14"))
 HOSTING = None  # Who runs the public page, and how long it keeps requests.
+# Only "./dev demo" allows drafts for unverified employers from the start page.
+ALLOW_PREVIEWS = os.environ.get("ALLOW_PREVIEWS") == "1"
+# Where ./dev serves the lunch calculator. Empty without it, and then the CRM shows no link.
+FORM_URL = os.environ.get("FORM_URL", "").strip()
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Mail is discarded. Nothing in this project sends messages.
