@@ -7,7 +7,8 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 
-from .calculator import Comparison, Option, Workplace, compare
+from engines.inbound_engine.calculator import Comparison, Option, Workplace, compare
+
 from .models import Lead
 
 SETTINGS = json.loads((Path(__file__).parent / "settings.json").read_text(encoding="utf-8"))

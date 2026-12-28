@@ -4,7 +4,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from inbound.calculator import Option, Workplace, compare, find_break_even
+from engines.inbound_engine.calculator import Option, Workplace, compare, find_break_even
 from inbound.templatetags.german_numbers import euro, number
 
 OFFICE = Workplace(200, D(60), D(50), 20)

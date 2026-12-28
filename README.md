@@ -41,7 +41,7 @@ Use Python 3.12 and uv. Start in a fresh clone. No third-party API key is needed
 ```sh
 cd backend
 uv sync --frozen --python 3.12
-uv run --offline pytest -q --cov=crm --cov=discovery --cov=outreach --cov=inbound
+uv run --offline pytest -q --cov=crm --cov=discovery --cov=outreach --cov=inbound --cov=engines
 uv run --offline python manage.py migrate
 uv run --offline python manage.py import_campaign
 uv run --offline python manage.py import_sites ../campaigns/sites.example.csv

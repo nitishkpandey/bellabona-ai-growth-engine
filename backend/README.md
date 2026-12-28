@@ -282,7 +282,7 @@ unset BACKEND_DB
 | `creative/rules.py`, `settings/`, `briefs/` | What a brief needs and what an ad may say |
 | `creative/draw.py`, `layouts.py` | Text, illustrations and compositions |
 | `creative/checks.py`, `studio.py` | Checks of finished files, output folder and index |
-| `inbound/calculator.py` | Employer costs and break-even. No Django or database |
+| `engines/inbound_engine/calculator.py` | Employer costs and break-even. No Django or database |
 | `inbound/`, `config/form_settings.py` | Comparison page, report, test leads and tasks |
 | `inbound/visitors.py`, `middleware.py` | Requests per visitor, security headers |
 | `inbound/transfer.py` | Leads from the hosted page into this CRM, or into a spreadsheet |
@@ -334,7 +334,7 @@ uv lock --check
 uv run --offline python manage.py check
 uv run --offline python manage.py makemigrations --check --dry-run
 uv run --offline pytest -q
-uv run --offline pytest --cov=crm --cov=outreach --cov=inbound --cov=discovery --cov=creative --cov=planning --cov-report=term-missing
+uv run --offline pytest --cov=crm --cov=outreach --cov=inbound --cov=discovery --cov=creative --cov=planning --cov=engines --cov-report=term-missing
 uv run --offline ruff check .
 uv run --offline ruff format --check .
 ```
@@ -369,7 +369,7 @@ The database, secret key and exports live in `var/`, which is private to your us
 ## Type check
 
 ```sh
-uv run --offline pyright --pythonpath .venv/bin/python config crm discovery inbound outreach creative planning
+uv run --offline pyright --pythonpath .venv/bin/python config crm discovery inbound outreach creative planning engines
 uv run --offline pyright --pythonpath ../local/.venv/bin/python outreach/speech_worker.py
 ```
 
