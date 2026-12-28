@@ -1,0 +1,15 @@
+{% load german_numbers %}
+{% with place=result.workplace %}
+<ul>
+<li>{{ place.headcount|number }} Mitarbeitende × {{ place.attendance_percent|number }} % im Büro × {{ place.participation_percent|number }} % essen mit = {{ place.daily_meals|meals }} Essen pro Arbeitstag</li>
+<li>{{ place.daily_meals|meals }} Essen × {{ place.working_days }} Arbeitstage = {{ place.monthly_meals|meals }} Essen im Monat</li>
+{% for cost in result.costs %}<li>{{ cost.option.name }}: {{ cost.option.fixed_monthly|euro }} fix + {{ place.monthly_meals|meals }} × {{ cost.option.per_meal|euro }} = {{ cost.monthly|euro }} im Monat</li>
+{% endfor %}</ul>
+{% endwith %}
+<h3>Annahmen</h3>
+<ul>
+<li>Verglichen werden nur Kosten des Unternehmens. Was Mitarbeitende selbst zahlen, ist nicht enthalten.</li>
+<li>Ein Jahr sind zwölf gleiche Monate. Monatsbeträge sind auf Cent gerundet.</li>
+<li>„Pro Person“ teilt die Monatskosten durch die Zahl der Essen an einem durchschnittlichen Arbeitstag.</li>
+<li>Steuern, Sozialabgaben und einmalige Investitionen sind nicht berücksichtigt. Das ist keine Steuerberatung.</li>
+</ul>

@@ -1,0 +1,8 @@
+{% load german_numbers %}
+<ul class="points">
+{% for point in result.break_evens %}<li><strong>{{ point.first }} und {{ point.second }}:</strong>
+{% if point.meals is not None %}gleich teuer bei {{ point.meals|threshold }} Essen im Monat, also {{ point.per_day|threshold }} pro Arbeitstag. Darunter kostet „{{ point.cheaper_below }}“ weniger, darüber „{{ point.cheaper_above }}“.{% if not point.within_reach %} So viele Essen sind mit eurer Teamgröße nicht möglich.{% endif %}
+{% elif point.cheaper_above and point.equal_at_zero %}Bei 0 Essen sind beide gleich teuer. Ab dem ersten Essen kostet „{{ point.cheaper_above }}“ weniger.
+{% elif point.cheaper_above %}kein Break-even. „{{ point.cheaper_above }}“ kostet mit diesen Angaben bei jeder Zahl von Essen weniger.
+{% else %}kein einzelner Break-even. Beide kosten mit diesen Angaben immer gleich viel.{% endif %}</li>
+{% endfor %}</ul>

@@ -7,5 +7,6 @@ from . import views
 urlpatterns = [
     path("", views.request_form, name="inbound-form"),
     path("bericht/", views.report, name="inbound-report"),
+    path("schrift/<str:name>", views.font, name="inbound-font"),
     path("danke/", views.thanks, name="inbound-thanks"),
 ]

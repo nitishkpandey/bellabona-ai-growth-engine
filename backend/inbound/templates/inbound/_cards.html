@@ -1,0 +1,10 @@
+{% load german_numbers %}
+<ul class="costs">{% for cost in result.costs %}
+<li class="cost{% if cost.lowest %} lowest{% endif %}">
+<h3>{{ cost.option.name }}</h3>
+<p class="amount">{{ cost.monthly|euro }}</p>
+<p>pro Monat</p>
+<p class="year">{{ cost.annual|euro }} pro Jahr</p>
+<p class="rank">{% if cost.lowest %}{% if result.tied %}Gleichauf am niedrigsten{% else %}Niedrigste Kosten{% endif %}{% else %}{{ cost.more_than_lowest|euro }} mehr pro Monat als die niedrigste Option{% endif %}</p>
+</li>{% endfor %}
+</ul>

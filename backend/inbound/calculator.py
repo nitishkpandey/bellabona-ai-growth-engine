@@ -80,6 +80,11 @@ class Comparison:
     costs: list[Costs]
     break_evens: list[BreakEven]
 
+    @property
+    def tied(self) -> bool:
+        """Several options share the lowest cost."""
+        return sum(cost.lowest for cost in self.costs) > 1
+
 
 def round_to_cents(amount: Decimal) -> Decimal:
     return amount.quantize(CENT, ROUND_HALF_UP)

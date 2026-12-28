@@ -4,11 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#E5FFA6">
 <title>{% block title %}Office Lunch Business Case Builder (Test){% endblock %}</title>
-<style>{% include "inbound/style.css" %}</style>
+<link rel="icon" href="data:,">
+<link rel="preload" href="{% url 'inbound-font' 'figtree.ttf' %}" as="font" type="font/ttf" crossorigin>
+<style>
+@font-face { font-family: "Figtree"; src: url("{% url 'inbound-font' 'figtree.ttf' %}") format("truetype"); font-weight: 300 900; font-display: swap; }
+{% include "inbound/style.css" %}
+</style>
 </head>
-<body>
+<body class="{% block page %}{% endblock %}">
+<a class="skip" href="#inhalt">Zum Inhalt</a>
+<header class="top">
+<p class="product">Office Lunch Business Case</p>
 <p class="test"><strong>Test.</strong> Unabhängiger Prototyp für eine Fallstudie, keine Seite von Bella&amp;Bona. Bitte nur erfundene Daten eingeben. Sie bleiben auf diesem Rechner.</p>
+</header>
+<main id="inhalt" tabindex="-1">
 {% block content %}{% endblock %}
+</main>
+<footer class="bottom">
+<p>Unabhängiger Prototyp für eine Fallstudie, keine Seite von Bella&amp;Bona.</p>
+<p>Schrift: Figtree, <a href="{% url 'inbound-font' 'figtree-lizenz.txt' %}">Lizenz</a></p>
+</footer>
 </body>
 </html>

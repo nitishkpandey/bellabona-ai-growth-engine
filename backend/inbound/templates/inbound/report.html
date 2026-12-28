@@ -1,9 +1,24 @@
 {% extends "inbound/base.html" %}
 {% block title %}Mittagessen im Büro: Kostenvergleich (Test){% endblock %}
+{% block page %}report{% endblock %}
 {% block content %}
-<p class="screen"><a href="{% url 'inbound-form' %}?{{ query }}#ergebnis">Zahlen ändern</a></p>
+<div class="sheet">
+<p class="screen actions"><button type="button" id="drucken" hidden>Drucken oder als PDF sichern</button> <a href="{% url 'inbound-form' %}?{{ query }}#rechner">Zahlen ändern</a></p>
+<noscript><p class="screen help">Zum Drucken bitte die Druckfunktion des Browsers verwenden.</p></noscript>
 <h1>Mittagessen im Büro: Kostenvergleich</h1>
-<p class="quiet">Stand {{ today|date:"d.m.Y" }}, berechnet aus den eingegebenen Zahlen.</p>
-{% include "inbound/_result.html" %}
-<p class="screen"><button type="button" onclick="window.print()">Drucken oder als PDF sichern</button></p>
+<p class="help">Stand {{ today|date:"d.m.Y" }}, berechnet aus den eingegebenen Zahlen.</p>
+{% include "inbound/_cards.html" %}
+{% include "inbound/_examples.html" %}
+<h2>Im Detail</h2>
+{% include "inbound/_table.html" %}
+<h2>Ab wann kippt der Vergleich?</h2>
+{% include "inbound/_break_even.html" %}
+<h2>So wurde gerechnet</h2>
+{% include "inbound/_calculation.html" %}
+</div>
+<script>
+const button = document.getElementById("drucken");
+button.hidden = false;
+button.addEventListener("click", () => window.print());
+</script>
 {% endblock %}

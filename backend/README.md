@@ -169,7 +169,8 @@ Open http://127.0.0.1:8001/?creative_id=SIM-07 and enter invented details. The r
 - The calculator uses query parameters. Comparison inputs can appear in browser history and server logs. Only the contact form fields and attribution are saved with the request. The form submits contact details by POST.
 - Costs per meal are what the employer pays. The part employees pay, taxes and one-off investments are left out.
 - Monthly amounts are rounded to cents, a year is twelve of them.
-- Colours, font and spacing are variables at the top of `inbound/templates/inbound/style.css`.
+- Colours, font and spacing are variables at the top of `inbound/templates/inbound/style.css`. They follow the public Bella&Bona website, whose use still needs approval. The site hands out the font from `creative/assets/` itself, so no page loads anything from elsewhere.
+- Only the calculated lowest cost is highlighted, and a tie is named as a tie.
 
 ## Demo: discovery pilot
 

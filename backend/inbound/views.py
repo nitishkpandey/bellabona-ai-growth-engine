@@ -2,10 +2,12 @@ import uuid
 from functools import wraps
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.http import FileResponse, Http404
 from django.shortcuts import redirect, render
 from django.utils import timezone, translation
-from django.views.decorators.cache import never_cache
+from django.views.decorators.cache import cache_control, never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_GET, require_http_methods
 
@@ -14,6 +16,12 @@ from crm.models import Campaign
 from .forms import SETTINGS, CalculatorForm, RequestForm
 from .models import identifier
 from .services import KeyReused, TooManyRequests, save_submission
+
+# The only files this site hands out. The names in the address never become a path.
+FONT_FILES = {
+    "figtree.ttf": ("Figtree.ttf", "font/ttf"),
+    "figtree-lizenz.txt": ("Figtree-OFL.txt", "text/plain; charset=utf-8"),
+}
 
 
 def in_german(view):
@@ -109,3 +117,14 @@ def report(request):
 @require_GET
 def thanks(request):
     return render(request, "inbound/thanks.html")
+
+
+@cache_control(public=True, max_age=86400)
+@require_GET
+def font(request, name):
+    if name not in FONT_FILES:
+        raise Http404
+    file, kind = FONT_FILES[name]
+    return FileResponse(
+        (settings.BASE_DIR / "creative" / "assets" / file).open("rb"), content_type=kind
+    )

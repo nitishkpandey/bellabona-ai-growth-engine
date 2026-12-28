@@ -150,7 +150,13 @@ class RequestForm(forms.ModelForm):
         model = Lead
         fields = ("submission_key", "creative_id", "name", "company", "email", "headcount")
         labels = {"name": "Name", "company": "Unternehmen", "email": "E-Mail"}
-        widgets = {"submission_key": forms.HiddenInput, "creative_id": forms.HiddenInput}
+        widgets = {
+            "submission_key": forms.HiddenInput,
+            "creative_id": forms.HiddenInput,
+            "name": forms.TextInput({"autocomplete": "name"}),
+            "company": forms.TextInput({"autocomplete": "organization"}),
+            "email": forms.EmailInput({"autocomplete": "email"}),
+        }
 
     def validate_unique(self):
         """A repeated key is a retry, which save_submission handles."""

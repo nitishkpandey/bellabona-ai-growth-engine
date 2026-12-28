@@ -1,5 +1,12 @@
 {% extends "inbound/base.html" %}
+{% block title %}Gespeichert (Test){% endblock %}
 {% block content %}
+<section class="lime thanks">
+<div class="panel">
 <h1>Gespeichert</h1>
-<p>Die Testanfrage wurde lokal gespeichert. Es wurde keine Nachricht verschickt.</p>
+<p class="lead">Die Testanfrage wurde lokal gespeichert. Es wurde keine Nachricht verschickt.</p>
+<p>Im internen Testsystem gibt es dazu eine Aufgabe, sie anzusehen.</p>
+<a class="button" href="{% url 'inbound-form' %}">Neuen Vergleich starten</a>
+</div>
+</section>
 {% endblock %}

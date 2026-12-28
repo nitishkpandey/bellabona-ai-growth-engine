@@ -5,6 +5,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from django.conf import settings as project
 from django.utils import timezone
 
 from crm.models import Company, Contact
@@ -221,3 +222,65 @@ def test_city_and_button_come_from_the_campaign(client, campaign):
     assert campaign.offer_cta in shown
     campaign.delete()
     assert "Was kostet Mittagessen für euer Büro?" in text(client.get("/"))
+
+
+def cards(response):
+    found = re.findall(r'<li class="cost(.*?)">(.*?)</li>', response.content.decode(), re.S)
+    return [
+        ("lowest" in mark, " ".join(re.sub(r"<[^>]+>", " ", body).split())) for mark, body in found
+    ]
+
+
+def test_only_the_calculated_lowest_option_is_highlighted(calculate):
+    assert [lowest for lowest, _ in cards(calculate())] == [False, True, False]
+    shown = cards(calculate(delivery_per_meal="4", canteen_fixed="1000"))
+    assert [lowest for lowest, _ in shown] == [True, False, False]
+    # 1200 meals: 1000 + 1200 = 2200 and 4 x 1200 = 4800.
+    assert "4.800,00 € pro Monat" in shown[1][1]
+    assert "2.600,00 € mehr pro Monat" in shown[1][1]
+
+
+def test_a_tie_is_called_a_tie(calculate):
+    # 1800 + 1200 x 1 = 3000 + 0 and 1200 x 2.50 = 3000.
+    page = calculate(canteen_fixed="1800", delivery_per_meal="2,50")
+    assert [(low, "Gleichauf" in shown) for low, shown in cards(page)] == [
+        (True, True),
+        (True, True),
+        (False, False),
+    ]
+    assert "Gleichauf" not in text(calculate())
+
+
+def test_errors_link_to_their_fields_at_the_place_the_form_jumps_to(calculate, client):
+    page = calculate(headcount="0", canteen_fixed="-1").content.decode()
+    assert page.count('id="ergebnis"') == 1
+    assert 'action="/#ergebnis"' in page
+    for name in ("headcount", "canteen_fixed"):
+        assert f'<a href="#calc_{name}">' in page
+        assert f'id="calc_{name}"' in page
+    reply = client.post("/", {**LEAD, "email": "wrong"}).content.decode()
+    assert '<a href="#id_email">' in reply
+    assert reply.count('role="alert"') == 1
+
+
+def test_only_the_font_and_its_licence_are_handed_out(client):
+    font = client.get("/schrift/figtree.ttf")
+    source = project.BASE_DIR / "creative" / "assets" / "Figtree.ttf"
+    assert b"".join(font.streaming_content) == source.read_bytes()
+    assert font["Content-Type"] == "font/ttf"
+    assert b"SIL OPEN FONT LICENSE" in b"".join(
+        client.get("/schrift/figtree-lizenz.txt").streaming_content
+    )
+    for name in ("Caveat.ttf", "Figtree.ttf", "..%2f..%2frules.py", "../../rules.py", ""):
+        assert client.get(f"/schrift/{name}").status_code == 404
+
+
+def test_pages_load_nothing_from_elsewhere_and_link_only_to_existing_places(client, calculate):
+    for page in (client.get("/"), calculate(), calculate("/bericht/"), client.get("/danke/")):
+        source = page.content.decode()
+        assert not re.findall(r"(?:https?:)?//[a-z]", source.replace("&amp;", ""))
+        for link in re.findall(r'href="([^"]+)"', source):
+            if link.startswith("#"):
+                assert f'id="{link[1:]}"' in source
+            elif link.startswith("/"):
+                assert client.get(link.replace("&amp;", "&").split("#")[0]).status_code == 200
