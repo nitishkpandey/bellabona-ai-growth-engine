@@ -16,7 +16,7 @@ uv run --offline python manage.py run_scoring --explain
 uv run --offline python manage.py runserver 127.0.0.1:8000
 ```
 
-Open http://127.0.0.1:8000/admin/. Never bind the server to another address. The start page shows each campaign with its companies, best places, forecast and open work. Everyone sees only the blocks whose tables they may open.
+Open http://127.0.0.1:8000/admin/. Never bind the server to another address. The start page shows each campaign with its companies, best places, forecast and open work. Everyone sees only the blocks whose tables they may open. The page checks its numbers through `GET /api/v1/overview/`, which needs the same staff login, only reads, and is described in `app/api/v1/campaigns.py`.
 
 To start the CRM and the calculator together, use `./dev` in the repository's main folder. `./dev demo` opens a separate database with invented employers. The [main README](../README.md) describes both and has a short tour.
 
@@ -294,6 +294,7 @@ unset BACKEND_DB
 | `inbound/visitors.py`, `middleware.py` | Requests per visitor, security headers |
 | `inbound/transfer.py` | Leads from the hosted page into this CRM, or into a spreadsheet |
 | `config/admin.py`, `planning/overview.py` | The admin start page |
+| `app/api/v1/campaigns.py`, `planning/static/planning/overview.js` | `GET /api/v1/overview/` and the start page's numbers that use it |
 | `planning/economics.py`, `report.py`, `assumptions.json` | Forecast and the printable launch plan |
 | `config/public_settings.py`, `deploy/` | Hosting the comparison page and its hourly deletion. Steps in `deploy/README.md` |
 | `discovery/osm.py`, `engines/lead_engine/discovery.py` | Extract, duplicates, sample, copy into the CRM |

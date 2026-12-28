@@ -1,7 +1,7 @@
 """Where each campaign and engine stands. Counts and company names only, never people."""
 
 import json
-from collections import Counter
+from dataclasses import dataclass
 from urllib.parse import urlencode
 
 from django.conf import settings
@@ -24,18 +24,39 @@ CAMPAIGN_TABLES = ("crm.view_campaign", "crm.view_scoreresult", "discovery.view_
 REFRESH = (*CAMPAIGN_TABLES, "crm.change_campaign", "outreach.view_draft", "outreach.add_draft")
 
 
+@dataclass(frozen=True)
+class Summary:
+    """The saved run that belongs to a campaign as it is now, and its numbers."""
+
+    campaign: Campaign
+    run: CampaignRun | None  # None if this city and persona were never ranked.
+    ordered: CampaignRun | None  # The latest run with a research order. It can be an earlier one.
+    companies: int
+    ready: int
+    drafts: int
+    qualified: int
+
+
+def visible_campaigns(user) -> list[Campaign]:
+    return list(Campaign.objects.all()) if user.has_perms(CAMPAIGN_TABLES) else []
+
+
+def may_see_drafts(user) -> bool:
+    return user.has_perm("outreach.view_draft")
+
+
 def overview(user) -> dict:
     """Only what this person may also open in the tables below."""
-    campaigns = Campaign.objects.all() if user.has_perms(CAMPAIGN_TABLES) else []
     return {
-        "campaigns": [_campaign(campaign) for campaign in campaigns],
-        "may_see_drafts": user.has_perm("outreach.view_draft"),
+        "campaigns": [_campaign(campaign) for campaign in visible_campaigns(user)],
+        "may_see_drafts": may_see_drafts(user),
         "may_refresh": user.has_perms(REFRESH),
         "cards": [card for card in (_outreach(user), _creative(user), _inbound(user)) if card],
     }
 
 
-def _campaign(campaign: Campaign) -> dict:
+def summarise(campaign: Campaign) -> Summary:
+    """For the start page and for the API. It only reads."""
     runs = CampaignRun.objects.filter(
         campaign=campaign, data_class=DataClass.RESEARCH, settings__persona=campaign.persona
     )
@@ -43,19 +64,32 @@ def _campaign(campaign: Campaign) -> dict:
     run = runs.filter(pk__in=ours).first()
     # A later plain scoring run has no research order. Then the last order still helps.
     ordered = runs.filter(pk__in=ours, research_ranks__isnull=False).first()
+    return Summary(
+        campaign=campaign,
+        run=run,
+        ordered=ordered,
+        companies=_companies(run.results.all()) if run else 0,
+        ready=ResearchRank.objects.filter(run=ordered, group="ready").count(),
+        drafts=Draft.objects.filter(result__run__in=ours, persona=campaign.persona).count(),
+        qualified=_companies(run.results.filter(qualified=True)) if run else 0,
+    )
+
+
+def _campaign(campaign: Campaign) -> dict:
+    summary = summarise(campaign)
+    run, ordered = summary.run, summary.ordered
     ranks: QuerySet[ResearchRank] = ResearchRank.objects.filter(run=ordered)
-    groups = Counter(ranks.values_list("group", flat=True))
     return {
         "campaign": campaign,
         "run": run,
         "changed": bool(run) and run.settings != _settings(campaign),
         "order_from": ordered if ordered != run else None,
-        "companies": _companies(run.results.all()) if run else 0,
-        "qualified": _companies(run.results.filter(qualified=True)) if run else 0,
-        "ready": groups["ready"],
+        "companies": summary.companies,
+        "qualified": summary.qualified,
+        "ready": summary.ready,
         "top": ranks.filter(group="ready").select_related("result")[:TOP],
         "open": ranks.exclude(group="ready").select_related("result")[:TOP],
-        "drafts": Draft.objects.filter(result__run__in=ours, persona=campaign.persona).count(),
+        "drafts": summary.drafts,
         "drafts_query": urlencode(
             {
                 "persona": campaign.persona,

@@ -32,8 +32,9 @@ def test_anonymous_and_non_staff_are_sent_to_login(name, client, db):
         assert "/admin/login/" in response["Location"]
 
 
-def test_admin_is_the_only_route():
-    assert [str(p.pattern) for p in get_resolver().url_patterns] == ["admin/"]
+def test_the_admin_and_the_overview_api_are_the_only_routes():
+    routes = [str(p.pattern) for p in get_resolver().url_patterns]
+    assert routes == ["admin/", "api/v1/overview/"]
 
 
 def test_anonymous_cannot_trigger_a_run(client, research):

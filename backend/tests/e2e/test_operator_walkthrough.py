@@ -207,6 +207,7 @@ class Operator:
         text = self.text()
         run = re.search(r"saved run ([0-9a-f-]{36})", text)
         ready = self.page.locator("table", has_text="estimated research order")
+        self.compare_with_the_api(run and run[1])
         return {
             "title": self.page.locator(".overview h2").first.inner_text().split(" (")[0],
             "run": run and run[1],
@@ -214,6 +215,17 @@ class Operator:
             "drafts": number(r"(\d+) drafts on file for", text) if run else None,
             "ready": ready.locator("tbody a").all_inner_texts() if ready.count() else [],
         }
+
+    def compare_with_the_api(self, run):
+        """The panel has asked the endpoint, and both show the same run and numbers."""
+        self.page.locator("[data-status]", has_text="hecked at").wait_for()
+        answer = self.page.request.get(CRM.replace("/admin/", "/api/v1/overview/")).json()
+        (campaign,) = answer["campaigns"]
+        assert campaign["run_id"] == run
+        assert campaign["state"] == ("completed" if run else "no_saved_run")
+        for name in ("companies", "ready", "drafts", "qualified"):
+            shown = self.page.locator(f"[data-count={name}] b")
+            assert (int(shown.inner_text()) if shown.count() else None) == campaign[name]
 
     def drafts(self):
         """Who the listed drafts are for: company, city and persona of every row."""
