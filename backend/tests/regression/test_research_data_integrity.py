@@ -17,11 +17,11 @@ from crm import contacts
 from crm.importers import import_sites
 from crm.models import Company, Contact, Evidence, Site
 from discovery.models import Candidate, DiscoveryRun
-from discovery.targets import import_targets
-from discovery.web import Fetcher, Forbidden, Reply
 from engines.creative_engine import copywriter
 from engines.lead_engine import decision_makers, discovery, enrichment, headcount
+from engines.lead_engine.targets import import_targets
 from inbound.models import FollowUpTask, Lead
+from integrations.scraping.web import Fetcher, Forbidden, Reply
 from planning import overview, report
 from planning.economics import Model
 from tests.integration.test_audit import FakeWeb

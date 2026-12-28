@@ -5,12 +5,12 @@ import datetime as dt
 import pytest
 
 from crm.models import Contact, Site
-from discovery.extract import page_text
-from discovery.web import Reply
 from engines.lead_engine.decision_makers import executive
 from engines.lead_engine.discovery import choose_sample, discover, promote_sample
 from engines.lead_engine.enrichment import audit_sample
+from engines.lead_engine.extract import page_text
 from engines.lead_engine.signals import signals
+from integrations.scraping.web import Reply
 from tests.integration.test_audit import HOME, PAGES, FakeWeb, audit_of, sampled  # noqa: F401
 from tests.integration.test_discovery import extract, office  # noqa: F401
 from tests.unit.test_fetcher import URL, build, html  # noqa: F401
@@ -43,7 +43,7 @@ def test_robots_redirect_to_the_new_company_domain_is_followed(build):  # noqa: 
     )
     assert fetcher.get(URL).status == 200
     assert web.visits("https://new.example2/robots.txt") == 1
-    from discovery.web import Skipped
+    from integrations.scraping.web import Skipped
 
     with pytest.raises(Skipped, match="robots"):
         fetcher.get("https://a.example/secret")

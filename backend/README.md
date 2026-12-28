@@ -204,7 +204,7 @@ unset BACKEND_DB
 
 - `discover` reads the campaign's regional OpenStreetMap extract. It downloads it once (about 97 MB) into `var/sources/`, with its source, licence and date. After that it works offline.
 - `audit_sample` reads the websites of the sampled employers and writes `var/pilot/review.csv` and `var/pilot/summary.json`. The sheet contains names of managers, so keep it private.
-- Website rules are in `discovery/web.py`: robots.txt first, one request at a time per domain, 3 to 5 seconds between requests, at most two retries, stop on 403, 24-hour cache. LinkedIn, the Bundesagentur portal and similar sources are blocked.
+- Website rules are in `integrations/scraping/web.py`: robots.txt first, one request at a time per domain, 3 to 5 seconds between requests, at most two retries, stop on 403, 24-hour cache. LinkedIn, the Bundesagentur portal and similar sources are blocked.
 - `discover --seed N` draws another sample. The same seed, extract, settings and hand-researched companies always give the same one.
 - To cover another city in the same extract, change the campaign city and run `discover`. Before `audit_sample`, also set the source city and source region. A city outside the extract gives a warning and no results.
 - Everything found is stored as reported, not verified, and earns no points until a person confirms it.
@@ -253,7 +253,7 @@ unset BACKEND_DB
 - Staff in the whole city and at the site are counted apart. Only a site figure can complete a site.
 - To read chosen pages instead, such as a press release or a benefits page: `manage.py check_sources pages.csv --folder my-pages`, with the same `BACKEND_DB`. The CSV needs `employer_id`, `url` and `source_type`, and optionally `found_by`. Findings go to private files, not to the CRM.
 - `check_sources` counts a move only with an exact day inside the campaign limit. A job advert without a date counts only while its page was read within the limit. Older, planned or undated events stay in the file as `not_current` with the reason.
-- To order researched employers: `manage.py rank_research facts.csv --folder my-ranking --as-of 2026-12-27`. The CSV needs `site_id, field, value, scope, source_url, excerpt, event_date, checked_on, method`, and may add `person` (without it a contact does not count) and `reported_on` (an announcement whose moving day is unknown). Points and roles are in `discovery/research_ranking.json`; use `--criteria` for another file. This is a research order, not a lead score. An unknown canteen stays unknown.
+- To order researched employers: `manage.py rank_research facts.csv --folder my-ranking --as-of 2026-12-27`. The CSV needs `site_id, field, value, scope, source_url, excerpt, event_date, checked_on, method`, and may add `person` (without it a contact does not count) and `reported_on` (an announcement whose moving day is unknown). Points and roles are in `engines/lead_engine/research_ranking.json`; use `--criteria` for another file. This is a research order, not a lead score. An unknown canteen stays unknown.
 - Without `--save`, `rank_research` writes nothing to the CRM. With `--save` it imports the facts as unverified evidence and keeps the order with a new run. Repeating it adds no duplicates. `--signals FILE` adds the current signals from `check_sources`. `--campaign VERSION` is needed if there are several.
 - Values and excerpts that name a person are refused or shortened on import. Names belong only in contacts. Deleting or renaming a contact leaves a fingerprint of the old name, so neither an import nor a website brings it back. The fingerprint is not anonymous data.
 - A site whose robots.txt or terms forbid reading is not read again, and what was read there earlier is removed.
@@ -282,9 +282,10 @@ unset BACKEND_DB
 | `engines/outreach_engine/german.py`, `english.py`, `named_time.py` | What a statement means: refusal, consent, a clear yes, numbers and times |
 | `engines/outreach_engine/booking.py` | Invented calendar and the simulated booking |
 | `core/llm/local_model.py` | The only request to the language model, and only on this computer |
-| `outreach/understanding.py` | What a prospect meant, with strict checks of the model's answer |
+| `engines/outreach_engine/understanding.py` | What a prospect meant, with strict checks of the model's answer |
 | `engines/outreach_engine/voice.py` | Consent, turns, recording and CRM result of a call |
-| `outreach/voice_audio.py`, `speech.py`, `speech_worker.py` | Listening, speaking and private recordings |
+| `integrations/voice/speech.py`, `speech_worker.py` | Listening and speaking with the local models |
+| `outreach/voice_audio.py` | The spoken call and its private recordings |
 | `outreach/voice_views.py` | Staff page for the call |
 | `engines/creative_engine/copywriter.py`, `settings/` | What a brief needs and what an ad may say |
 | `creative/draw.py`, `layouts.py`, `briefs/` | Text, illustrations, compositions and the planned ads |
@@ -300,13 +301,14 @@ unset BACKEND_DB
 | `app/api/v1/campaigns.py`, `planning/static/planning/overview.js` | `GET /api/v1/overview/` and the start page's numbers that use it |
 | `planning/economics.py`, `report.py`, `assumptions.json` | Forecast and the printable launch plan |
 | `config/public_settings.py`, `deploy/` | Hosting the comparison page and its hourly deletion. Steps in `deploy/README.md` |
-| `discovery/osm.py`, `engines/lead_engine/discovery.py` | Extract, duplicates, sample, copy into the CRM |
-| `discovery/sources.py` | Chosen pages about known employers, results for review only |
-| `discovery/names.py` | Keeps names of people out of evidence |
-| `discovery/shortlist.py`, `research.py` | Research order, and saving it with its facts in the CRM |
+| `integrations/search/openstreetmap.py`, `engines/lead_engine/discovery.py` | Extract, duplicates, sample, copy into the CRM |
+| `engines/lead_engine/sources.py` | Chosen pages about known employers, results for review only |
+| `engines/lead_engine/names.py` | Keeps names of people out of evidence |
+| `engines/lead_engine/shortlist.py`, `research.py` | Research order, and saving it with its facts in the CRM |
 | `outreach/management/commands/run_city.py` | The whole path for one city |
-| `discovery/targets.py` | Hand-picked employers, same audit as the random sample |
-| `discovery/web.py`, `extract.py` | Website access, page text and links |
+| `engines/lead_engine/targets.py` | Hand-picked employers, same audit as the random sample |
+| `integrations/scraping/web.py`, `robots.py` | Website access and its rules |
+| `engines/lead_engine/extract.py` | Page text and links |
 | `engines/lead_engine/enrichment.py` | Reads the websites of a sample, saves findings as evidence, writes the review sheet |
 | `engines/lead_engine/headcount.py`, `canteen.py` | Staff numbers, canteens and lunch benefits on a page |
 | `engines/lead_engine/decision_makers.py`, `signals.py` | Published managers and contacts, vacancies and moves |
@@ -349,7 +351,7 @@ uv lock --check
 uv run --offline python manage.py check
 uv run --offline python manage.py makemigrations --check --dry-run
 uv run --offline pytest -q
-uv run --offline pytest --cov=crm --cov=outreach --cov=inbound --cov=discovery --cov=creative --cov=planning --cov=engines --cov=core --cov-report=term-missing
+uv run --offline pytest --cov=crm --cov=outreach --cov=inbound --cov=discovery --cov=creative --cov=planning --cov=engines --cov=core --cov=integrations --cov-report=term-missing
 uv run --offline ruff check .
 uv run --offline ruff format --check .
 ```

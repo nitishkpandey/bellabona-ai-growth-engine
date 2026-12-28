@@ -6,8 +6,8 @@ uv run --offline --with playwright==1.66.1 pytest -m e2e tests/e2e/test_voice_la
 import pytest
 
 from engines.outreach_engine import voice
+from engines.outreach_engine.understanding import Understanding
 from outreach.models import SimulatedBooking
-from outreach.understanding import Understanding
 from tests.e2e.test_voice_page import LATE_PERMISSION, agree, offline, page  # noqa: F401
 from tests.integration.test_voice_page import speech_tools  # noqa: F401
 

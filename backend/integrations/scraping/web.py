@@ -25,7 +25,7 @@ from urllib.parse import quote, urljoin, urlsplit
 import certifi
 import urllib3
 
-from .robots import Robots
+from integrations.scraping.robots import Robots
 
 AGENT = "case-study-research-bot"
 HEADERS = {"User-Agent": f"{AGENT}/0.1 (read-only, low volume)", "Accept": "text/html"}

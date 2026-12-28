@@ -13,9 +13,9 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from crm.models import Evidence
-from discovery import osm
 from engines.lead_engine.signals import judged_signals, signal_age_limits, signals, why_not_fresh
 from engines.lead_engine.verification import run_campaign
+from integrations.search import openstreetmap as osm
 
 VACANCY, MOVE = "office_or_hr_vacancy", "office_opening_or_move"
 CITY, TODAY = "Nürnberg", date(2026, 12, 27)

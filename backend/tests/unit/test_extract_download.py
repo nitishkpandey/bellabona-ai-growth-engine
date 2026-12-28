@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from discovery import osm
+from integrations.search import openstreetmap as osm
 
 PAGE = "https://download.geofabrik.de/europe/germany/bayern/mittelfranken.html"
 DATA = b'<osm version="0.6"></osm>'

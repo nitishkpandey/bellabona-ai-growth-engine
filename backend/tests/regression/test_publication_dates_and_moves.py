@@ -7,9 +7,9 @@ from datetime import date
 
 import pytest
 
-from discovery.extract import is_staffing_firm, published_on
-from discovery.sources import check_sources
+from engines.lead_engine.extract import is_staffing_firm, published_on
 from engines.lead_engine.signals import judged_signals, signal_age_limits
+from engines.lead_engine.sources import check_sources
 from tests.integration.test_audit import FakeWeb
 from tests.integration.test_discovery import extract  # noqa: F401
 from tests.integration.test_sources import run, source  # noqa: F401

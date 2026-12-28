@@ -14,6 +14,7 @@ from pathlib import Path
 from crm.contacts import plain_role
 from crm.coverage import same_place
 from crm.models import Campaign, CampaignRun, DataClass, Evidence, ScoreResult
+from discovery.models import Candidate
 from engines.lead_engine.decision_makers import is_person
 from engines.lead_engine.discovery import candidates_of
 from engines.lead_engine.signals import (
@@ -24,7 +25,6 @@ from engines.lead_engine.signals import (
     why_not_fresh,
 )
 
-from .models import Candidate
 from .sources import OWN_PAGES
 from .targets import _place as address_form
 

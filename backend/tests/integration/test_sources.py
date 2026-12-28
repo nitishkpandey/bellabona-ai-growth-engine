@@ -7,8 +7,8 @@ import pytest
 from django.core.management import CommandError, call_command
 
 from crm.models import Contact, Evidence
-from discovery.sources import SourceListProblem, check_sources, read_sources
-from discovery.targets import import_targets
+from engines.lead_engine.sources import SourceListProblem, check_sources, read_sources
+from engines.lead_engine.targets import import_targets
 from tests.integration.test_audit import FakeWeb
 from tests.integration.test_discovery import extract  # noqa: F401
 from tests.integration.test_targets import HOME, path, row  # noqa: F401

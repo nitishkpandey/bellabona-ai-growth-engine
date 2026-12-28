@@ -10,14 +10,10 @@ from django.utils import timezone
 
 from crm.coverage import coverage_warning
 from crm.management.commands._shared import find_campaign, refuse_working_database
-from discovery import shortlist
 from discovery.management.commands.audit_sample import _write_private, read_limits
 from discovery.management.commands.check_sources import _csv
 from discovery.models import Candidate, DiscoveryRun, ResearchRank
-from discovery.osm import SourceProblem, fetch_extract
-from discovery.research import facts_on_file, save_research
-from discovery.targets import TargetProblem, import_targets, read_targets
-from discovery.web import Fetcher
+from engines.lead_engine import shortlist
 from engines.lead_engine.deduplication import split_name
 from engines.lead_engine.discovery import (
     candidates_of,
@@ -28,7 +24,9 @@ from engines.lead_engine.discovery import (
     research_queue,
 )
 from engines.lead_engine.enrichment import audit_sample, sampled
+from engines.lead_engine.research import facts_on_file, save_research
 from engines.lead_engine.signals import signal_age_limits
+from engines.lead_engine.targets import TargetProblem, import_targets, read_targets
 from engines.outreach_engine.personalisation import load_copy
 from engines.outreach_engine.sequences import (
     COPY,
@@ -37,6 +35,8 @@ from engines.outreach_engine.sequences import (
     create_sequences,
     sequences_to_csv,
 )
+from integrations.scraping.web import Fetcher
+from integrations.search.openstreetmap import SourceProblem, fetch_extract
 
 STEP = 15  # Companies read before checking whether enough are ready.
 

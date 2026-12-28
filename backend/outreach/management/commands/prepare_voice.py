@@ -5,7 +5,7 @@ from django.core.management import BaseCommand, CommandError
 
 from core.llm.local_model import ModelProblem
 from crm.management.commands._shared import find_campaign
-from outreach.understanding import understand
+from engines.outreach_engine.understanding import understand
 
 EXAMPLE = ("Sind Sie bereit?", "Ja.")
 

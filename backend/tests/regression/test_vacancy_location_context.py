@@ -7,13 +7,13 @@ from django.core.management import CommandError
 
 from crm.models import Contact, Evidence, Site
 from discovery.models import Candidate
-from discovery.targets import import_targets
 from engines.lead_engine.canteen import canteen, meal_notes
 from engines.lead_engine.decision_makers import redact
 from engines.lead_engine.discovery import choose_sample, discover
 from engines.lead_engine.enrichment import audit_sample, review_csv
 from engines.lead_engine.headcount import staff_claims
 from engines.lead_engine.signals import signals
+from engines.lead_engine.targets import import_targets
 from engines.lead_engine.verification import run_campaign
 from tests.integration.test_audit import FakeWeb
 from tests.integration.test_discovery import extract, office  # noqa: F401

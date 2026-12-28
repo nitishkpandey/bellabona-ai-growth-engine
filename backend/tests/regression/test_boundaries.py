@@ -9,8 +9,11 @@ from core.llm import local_model
 
 SENDING = {"smtplib", "twilio", "imaplib", "telnetlib", "ftplib", "selenium", "playwright"}
 NETWORK = {"requests", "certifi", "urllib3", "httpx", "aiohttp", "socket", "http", "osmium"}
-PACKAGES = ["outreach", "inbound", "discovery", "creative", "planning", "engines", "core"]
-MAY_READ_THE_WEB = {"web.py", "osm.py"}
+PACKAGES = [
+    *("outreach", "inbound", "discovery", "creative", "planning", "engines", "core"),
+    *("integrations", "app"),
+]
+MAY_READ_THE_WEB = {"integrations/scraping/web.py", "integrations/search/openstreetmap.py"}
 # Milestone 3B: the voice simulation asks the model on this computer, see the test below.
 LOCAL_MODEL = ("core", "local_model.py")
 
@@ -36,8 +39,7 @@ def test_no_sending_and_network_reads_only_in_two_modules(package):
             assert root not in SENDING, path
             assert not name.startswith(("django.core.mail", "urllib.request")), path
             if root in NETWORK and (package, path.name) != LOCAL_MODEL:
-                assert package == "discovery", path
-                assert path.name in MAY_READ_THE_WEB, path
+                assert str(path.relative_to(settings.BASE_DIR)) in MAY_READ_THE_WEB, path
 
 
 def test_the_model_request_cannot_leave_this_computer(settings, monkeypatch):
@@ -74,7 +76,7 @@ def test_the_model_request_cannot_leave_this_computer(settings, monkeypatch):
 
 
 def test_website_reader_only_performs_get_requests():
-    source = (settings.BASE_DIR / "discovery" / "web.py").read_text(encoding="utf-8")
+    source = (settings.BASE_DIR / "integrations/scraping/web.py").read_text(encoding="utf-8")
     calls = [
         node.args[0].value
         for node in ast.walk(ast.parse(source))

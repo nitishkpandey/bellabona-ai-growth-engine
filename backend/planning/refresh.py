@@ -14,8 +14,8 @@ from django.utils import timezone
 from crm.coverage import coverage_warning
 from crm.models import Campaign, CampaignRun, DataClass
 from crm.safety import is_working_database
-from discovery import shortlist
-from discovery.research import facts_on_file, save_research
+from engines.lead_engine import shortlist
+from engines.lead_engine.research import facts_on_file, save_research
 from engines.lead_engine.verification import run_campaign
 from engines.outreach_engine.sequences import Batch, create_sequences
 

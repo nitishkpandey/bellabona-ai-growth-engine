@@ -17,11 +17,11 @@ from django.utils import timezone
 from core.llm.local_model import ModelProblem
 from crm.models import Campaign, Company, DataClass, Site
 from outreach.models import VoiceCall
-from outreach.understanding import Understanding, understand
 
 from .booking import cancel_booking, save_booking
 from .personalisation import load_copy
 from .qualification import RULES, Script, State, begin, needs_model, respond, stop
+from .understanding import Understanding, understand
 
 COPIES = {name: Path(__file__).parent / "copy" / f"voice_{name}.json" for name in RULES}
 COPY = COPIES["de"]

@@ -9,13 +9,13 @@ from django.core.management import BaseCommand, CommandError
 from django.utils import timezone
 
 from crm.management.commands._shared import find_campaign
-from discovery import shortlist
 from discovery.management.commands.audit_sample import _write_private
 from discovery.management.commands.check_sources import _csv
 from discovery.models import ResearchRank
-from discovery.research import save_research
-from discovery.shortlist import CRITERIA
+from engines.lead_engine import shortlist
 from engines.lead_engine.discovery import candidates_of
+from engines.lead_engine.research import save_research
+from engines.lead_engine.shortlist import CRITERIA
 from engines.lead_engine.signals import signal_age_limits
 
 

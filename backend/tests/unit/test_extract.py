@@ -5,9 +5,9 @@ import datetime as dt
 import pytest
 from django.conf import settings
 
-from discovery.extract import forbids_automation, links, page_text, site_facts
 from engines.lead_engine.canteen import canteen
 from engines.lead_engine.decision_makers import executive
+from engines.lead_engine.extract import forbids_automation, links, page_text, site_facts
 from engines.lead_engine.headcount import staff_claims
 from engines.lead_engine.signals import signals
 from tests.conftest import load

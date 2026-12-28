@@ -5,7 +5,7 @@ import itertools
 
 import pytest
 
-from discovery.web import Fetcher, Reply, Skipped, TransientError
+from integrations.scraping.web import Fetcher, Reply, Skipped, TransientError
 
 LIMITS = {
     "domains": 3,

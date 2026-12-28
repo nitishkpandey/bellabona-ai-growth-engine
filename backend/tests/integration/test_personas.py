@@ -82,8 +82,8 @@ def test_personas_do_not_share_their_wording():
     ],
 )
 def test_german_titles_find_their_persona(persona, role, fits):
-    from discovery import shortlist
     from discovery.management.commands.rank_research import CRITERIA
+    from engines.lead_engine import shortlist
     from tests.regression.test_research_shortlist import fact
 
     criteria = json.loads(CRITERIA.read_text(encoding="utf-8"))

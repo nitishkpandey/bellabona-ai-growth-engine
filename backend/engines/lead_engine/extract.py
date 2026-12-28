@@ -15,8 +15,7 @@ from engines.lead_engine.canteen import canteen
 from engines.lead_engine.german_text import city_pattern, has, other_cities, sentences
 from engines.lead_engine.headcount import staff_claims
 from engines.lead_engine.signals import OFFICE_JOB
-
-from .web import base_domain
+from integrations.scraping.web import base_domain
 
 _BLOCKS = {"p", "div", "li", "br", "tr", "td", "h1", "h2", "h3", "h4", "h5", "h6", "section"}
 _BLOCKS |= {"article", "header", "footer", "ul", "ol", "table", "address", "dt", "dd", "title"}

@@ -4,8 +4,8 @@ from django.conf import settings
 from django.core.management import BaseCommand, CommandError
 
 from crm.management.commands._shared import find_campaign
-from discovery.osm import SourceProblem, fetch_extract
 from engines.lead_engine.discovery import choose_sample, discover
+from integrations.search.openstreetmap import SourceProblem, fetch_extract
 
 
 class Command(BaseCommand):

@@ -1,7 +1,7 @@
 """GET /api/v1/overview/: the numbers of the CRM's start page as JSON. It only reads.
 
 {"campaigns": [{
-    "id": 1, "city": "Nürnberg", "persona": "HR",
+    "id": 1, "city": "Musterstadt", "persona": "HR",
     "state": "completed",      or "no_saved_run": nothing was ranked for this city and persona
     "run_id": "29da237e-...",  null without a saved run, and so are the four numbers below
     "companies": 5,            companies researched

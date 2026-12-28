@@ -16,10 +16,10 @@ from core.llm.local_model import has_model
 from crm.models import Campaign
 from engines.outreach_engine import voice
 from engines.outreach_engine.voice import CallProblem
+from integrations.voice.speech import MAX_BYTES, SpeechProblem, missing_tools
 
 from . import voice_audio
 from .models import VoiceCall
-from .speech import MAX_BYTES, SpeechProblem, missing_tools
 
 PAGE = Path(__file__).parent / "copy" / "call_page.json"
 

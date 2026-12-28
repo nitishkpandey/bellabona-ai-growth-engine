@@ -17,6 +17,7 @@ from django.utils.text import slugify
 
 from crm.coverage import same_place
 from crm.models import Campaign, DataClass, Evidence, Site
+from discovery.models import Candidate, DiscoveryRun
 from engines.lead_engine.deduplication import address_key, distance_m, same_company
 from engines.lead_engine.discovery import (
     city_centre,
@@ -25,9 +26,7 @@ from engines.lead_engine.discovery import (
     save_candidates,
     seed_names,
 )
-
-from . import osm
-from .models import Candidate, DiscoveryRun
+from integrations.search import openstreetmap as osm
 
 REQUIRED = ("company", "industry", "website", "address", "city", "address_source")
 MUST_AGREE = ("website", "industry", "postal_code")  # Between repeated rows.

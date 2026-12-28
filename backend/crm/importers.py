@@ -9,7 +9,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.text import slugify
 
-from discovery.names import hide_page, with_last_names
+from engines.lead_engine.names import hide_page, with_last_names
 
 from .contacts import add_contact, plain_role
 from .coverage import same_place

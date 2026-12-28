@@ -9,10 +9,9 @@ from dataclasses import asdict, dataclass, field, replace
 from types import ModuleType
 from zoneinfo import ZoneInfo
 
-from outreach.understanding import Understanding
-
 from . import english, german
 from .booking import Calendar
+from .understanding import Understanding
 
 QUESTIONS = ("attendance", "lunch", "decides")
 MAX_TRIES = 3  # Then a question stays open and the call goes on.

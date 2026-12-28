@@ -5,9 +5,9 @@ import datetime as dt
 import pytest
 
 from crm.coverage import same_place
-from discovery.extract import deep_links
 from engines.lead_engine.canteen import canteen, meal_notes
 from engines.lead_engine.decision_makers import bare_role, staff_contact, staff_contacts
+from engines.lead_engine.extract import deep_links
 from engines.lead_engine.headcount import is_minimum, staff_claims, staff_ranges
 from engines.lead_engine.signals import signals
 

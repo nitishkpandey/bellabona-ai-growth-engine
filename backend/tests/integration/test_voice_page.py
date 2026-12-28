@@ -14,10 +14,10 @@ from django.core.management import CommandError
 from django.urls import reverse
 
 from core.llm import local_model
-from engines.outreach_engine import voice
-from outreach import speech, understanding
+from engines.outreach_engine import understanding, voice
+from engines.outreach_engine.understanding import Understanding
+from integrations.voice import speech
 from outreach.models import SimulatedBooking, VoiceCall
-from outreach.understanding import Understanding
 
 
 def recording(seconds=1, rate=16_000, channels=1):

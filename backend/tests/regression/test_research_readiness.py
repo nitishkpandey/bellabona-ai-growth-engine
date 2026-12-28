@@ -7,9 +7,8 @@ from datetime import date
 import pytest
 from django.conf import settings
 
-from discovery import shortlist
 from discovery.models import Candidate, DiscoveryRun
-from engines.lead_engine import signals
+from engines.lead_engine import shortlist, signals
 
 TODAY = date(2026, 12, 27)
 
@@ -30,7 +29,9 @@ def evaluate(campaign, tmp_path):
         distance_km=2,
         status="employer",
     )
-    rules = json.loads((settings.BASE_DIR / "discovery/research_ranking.json").read_text())
+    rules = json.loads(
+        (settings.BASE_DIR / "engines/lead_engine/research_ranking.json").read_text()
+    )
 
     def check(field=None, **changes):
         rows = []

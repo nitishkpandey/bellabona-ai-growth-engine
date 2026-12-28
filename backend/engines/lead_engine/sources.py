@@ -11,13 +11,13 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from discovery.models import Candidate
 from engines.lead_engine import canteen, decision_makers, headcount, signals
 from engines.lead_engine.deduplication import mentions
 from engines.lead_engine.signals import VACANCY, signal_age_limits
+from integrations.scraping.web import Skipped, base_domain
 
 from . import extract
-from .models import Candidate
-from .web import Skipped, base_domain
 
 KINDS = {  # Kind of source, and the page kind that the extractor expects.
     "job": "career",

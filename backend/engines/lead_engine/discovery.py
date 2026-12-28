@@ -14,8 +14,8 @@ from django.utils.text import slugify
 from crm.coverage import same_place
 from crm.models import Campaign, Company, DataClass, Evidence, Site
 from discovery.models import Candidate, DiscoveryRun
-from discovery.osm import RawPlace, read_places, read_source, region_slug
-from discovery.web import base_domain
+from integrations.scraping.web import base_domain
+from integrations.search.openstreetmap import RawPlace, read_places, read_source, region_slug
 
 from .deduplication import (
     SAME_SPOT_M,

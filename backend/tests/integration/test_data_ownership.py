@@ -3,7 +3,6 @@
 import datetime as dt
 import threading
 from datetime import timedelta
-from pathlib import Path
 
 import pytest
 from django.contrib.admin.models import CHANGE, LogEntry
@@ -15,12 +14,11 @@ from django.utils import timezone
 
 from crm import contacts
 from crm.models import Company, Contact, ErasedContact, Evidence
-from discovery import research
 from discovery.models import Candidate, DiscoveryRun
-from discovery.names import hide_names
-from discovery.shortlist import FactProblem, parse_facts
 from engines.inbound_engine import lead_capture
-from engines.lead_engine import discovery
+from engines.lead_engine import discovery, research
+from engines.lead_engine.names import hide_names
+from engines.lead_engine.shortlist import FactProblem, parse_facts
 from inbound.models import Lead
 from inbound.transfer import import_lines, leads_as_lines
 from inbound.views import health
@@ -148,7 +146,7 @@ def test_a_row_edited_by_a_person_belongs_to_that_person(admin_client, make_site
     assert (row.value, row.origin) == ("yes", "imported")
 
 
-def test_the_migration_leaves_rows_that_a_person_edited(place, make_site, admin_user):
+def test_the_migration_leaves_rows_that_a_person_edited(place, make_site, admin_user, settings):
     import importlib
 
     from django.apps import apps
@@ -168,7 +166,7 @@ def test_the_migration_leaves_rows_that_a_person_edited(place, make_site, admin_
         user=admin_user, content_type=ContentType.objects.get_for_model(Evidence),
         object_id=str(edited.pk), object_repr="x", action_flag=CHANGE,
     )  # fmt: skip
-    name = next(Path(research.__file__).parent.glob("migrations/0002*.py")).stem
+    name = next((settings.BASE_DIR / "discovery").glob("migrations/0002*.py")).stem
     importlib.import_module(f"discovery.migrations.{name}").name_the_reader(apps, None)
     read.refresh_from_db()
     edited.refresh_from_db()

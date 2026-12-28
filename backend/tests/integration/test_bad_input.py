@@ -6,7 +6,7 @@ import pytest
 from django.core.management import CommandError
 
 from discovery.models import DiscoveryRun
-from discovery.web import Fetcher, Reply, Skipped
+from integrations.scraping.web import Fetcher, Reply, Skipped
 from tests.regression.test_research_shortlist import places  # noqa: F401
 
 TARGETS = "company,industry,website,address,city,address_source\n"

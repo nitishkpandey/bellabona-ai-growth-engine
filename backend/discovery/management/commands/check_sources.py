@@ -8,9 +8,9 @@ from django.core.management import BaseCommand, CommandError
 
 from crm.management.commands._shared import find_campaign
 from discovery.management.commands.audit_sample import _write_private, read_limits
-from discovery.sources import SourceListProblem, check_sources, read_sources
-from discovery.web import Fetcher
 from engines.lead_engine.export import safe_cell
+from engines.lead_engine.sources import SourceListProblem, check_sources, read_sources
+from integrations.scraping.web import Fetcher
 
 
 def _csv(rows: list[dict]) -> str:

@@ -13,12 +13,12 @@ from django.db import transaction
 
 from crm.contacts import add_contact
 from crm.models import CampaignRun, Company, DataClass, Evidence, Site
-from discovery import extract, shortlist
 from discovery.models import Candidate, DiscoveryRun
-from discovery.names import hide_names, hide_page, with_last_names
-from discovery.shortlist import contact_kind
-from discovery.web import Forbidden, Page, Skipped, base_domain
+from engines.lead_engine import extract, shortlist
+from engines.lead_engine.names import hide_names, hide_page, with_last_names
+from engines.lead_engine.shortlist import contact_kind
 from engines.lead_engine.signals import signal_age_limits
+from integrations.scraping.web import Forbidden, Page, Skipped, base_domain
 
 from . import canteen, decision_makers, headcount, signals
 from .deduplication import contains_address, mentions, similar_name

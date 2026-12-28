@@ -14,8 +14,8 @@ from crm.models import CampaignRun, Company, Contact, Evidence, Site
 from crm.safety import external_action
 from engines.lead_engine.verification import run_campaign
 from engines.outreach_engine import german, voice
+from engines.outreach_engine.understanding import Understanding
 from outreach.models import Draft, SimulatedBooking, VoiceCall
-from outreach.understanding import Understanding
 
 ANSWERS = [
     ("Rund neunzig.", "answer", {"attendance": 90}),

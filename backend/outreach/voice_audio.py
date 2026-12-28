@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from engines.outreach_engine import voice
+from integrations.voice import speech
 
-from . import speech
 from .models import VoiceCall
 
 logger = logging.getLogger(__name__)

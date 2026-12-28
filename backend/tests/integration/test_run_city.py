@@ -285,7 +285,7 @@ def test_the_single_email_follows_the_research_order(many, run_command):
 
 
 def test_a_later_ban_in_robots_txt_removes_what_was_read(many):
-    from discovery.web import Forbidden
+    from integrations.scraping.web import Forbidden
 
     many(sample=2)
     assert Evidence.objects.filter(origin="read", site__site_id="osm-n10").exists()
