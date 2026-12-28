@@ -36,6 +36,8 @@ All employers, people, ads and results in it are invented. Names start with "Dem
 4. **Inbound:** choose "Open the calculator page", compare costs, open the report and send invented contact details. The request and its follow-up task are linked on the start page.
 5. **Change the target:** choose "Change city or persona", set the persona to `CFO` and save. Then choose "Rank and draft for Nürnberg, CFO". Try the city `Bremen` with `HR` too. Older runs keep their results under "Leads".
 
+Which tools are used, which steps are simulated and what is only proposed: [docs/tools_used.md](docs/tools_used.md).
+
 ## Reproduce the baseline
 
 Use Python 3.12 and uv. Start in a fresh clone. No third-party API key is needed. The first dependency install may use the internet.
