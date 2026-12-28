@@ -7,8 +7,9 @@ from datetime import date
 import pytest
 from django.conf import settings
 
-from discovery import extract, shortlist
+from discovery import shortlist
 from discovery.models import Candidate, DiscoveryRun
+from engines.lead_engine import signals
 
 TODAY = date(2026, 12, 27)
 
@@ -96,4 +97,4 @@ def test_negative_authority_is_not_positive_evidence(evaluate):
 @pytest.mark.parametrize("day,expected", [("1. Juli 2025", False), ("1. Dezember 2026", True)])
 def test_move_age(day, expected):
     text = f"Am {day} haben wir unser neues Büro in Nürnberg eröffnet."
-    assert bool(extract.signals(text, "Nürnberg", "news", TODAY)) == expected
+    assert bool(signals.signals(text, "Nürnberg", "news", TODAY)) == expected

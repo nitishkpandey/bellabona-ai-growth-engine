@@ -16,7 +16,7 @@ from crm.models import Evidence
 from crm.services import run_campaign
 from crm.signals import signal_age_limits, why_not_fresh
 from discovery import osm
-from discovery.extract import judged_signals, signals
+from engines.lead_engine.signals import judged_signals, signals
 
 VACANCY, MOVE = "office_or_hr_vacancy", "office_opening_or_move"
 CITY, TODAY = "Nürnberg", date(2026, 12, 27)

@@ -18,10 +18,10 @@ from crm import contacts
 from crm.importers import import_sites
 from crm.models import Company, Contact, Evidence, Site
 from discovery import audit, services
-from discovery import extract as reader
 from discovery.models import Candidate, DiscoveryRun
 from discovery.targets import import_targets
 from discovery.web import Fetcher, Forbidden, Reply
+from engines.lead_engine import decision_makers, headcount
 from inbound.models import FollowUpTask, Lead
 from planning import overview, report
 from planning.economics import Model
@@ -156,12 +156,12 @@ def test_an_import_keeps_the_name_out_of_the_evidence_address(campaign, tmp_path
     ],
 )
 def test_who_is_not_this_companys_contact(text):
-    assert reader.staff_contacts(text) == []
+    assert decision_makers.staff_contacts(text) == []
 
 
 def test_a_department_behind_the_title_is_still_a_contact():
     for role in ("Einkaufsleiter", "Leiterin Personal", "Einkaufsleiter der Gruppe"):
-        assert reader.staff_contacts(f"Max Muster, {role}"), role
+        assert decision_makers.staff_contacts(f"Max Muster, {role}"), role
 
 
 # --- places ----------------------------------------------------------------------------------
@@ -179,7 +179,7 @@ def test_a_department_behind_the_title_is_still_a_contact():
     ],
 )
 def test_another_word_or_town_is_not_this_city(city, sentence):
-    assert not [c for c in reader.staff_claims(sentence, city) if c.scope in ("site", "city")]
+    assert not [c for c in headcount.staff_claims(sentence, city) if c.scope in ("site", "city")]
 
 
 @pytest.mark.parametrize(
@@ -193,7 +193,7 @@ def test_another_word_or_town_is_not_this_city(city, sentence):
     ],
 )
 def test_the_citys_own_sentence_still_counts(city, sentence):
-    assert [c.scope for c in reader.staff_claims(sentence, city)] == ["site"]
+    assert [c.scope for c in headcount.staff_claims(sentence, city)] == ["site"]
 
 
 def rename(campaign, city):

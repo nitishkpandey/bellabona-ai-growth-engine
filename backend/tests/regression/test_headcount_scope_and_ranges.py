@@ -9,18 +9,11 @@ import pytest
 from crm.models import Evidence, Site
 from crm.services import run_campaign
 from discovery.audit import audit_sample, review_csv, sampled, summary
-from discovery.extract import (
-    canteen,
-    is_minimum,
-    meal_notes,
-    past_or_planned,
-    precision,
-    signals,
-    staff_claims,
-    staff_ranges,
-)
 from discovery.models import Candidate
 from discovery.targets import TargetProblem, import_targets
+from engines.lead_engine.canteen import canteen, meal_notes
+from engines.lead_engine.headcount import is_minimum, precision, staff_claims, staff_ranges
+from engines.lead_engine.signals import past_or_planned, signals
 from tests.integration.test_audit import FakeWeb
 from tests.integration.test_discovery import extract  # noqa: F401
 from tests.integration.test_targets import HOME, PAGES, path, row  # noqa: F401

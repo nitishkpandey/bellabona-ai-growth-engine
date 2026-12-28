@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from crm.signals import VACANCY, signal_age_limits
+from engines.lead_engine import canteen, decision_makers, headcount, signals
 from engines.lead_engine.deduplication import mentions
 
 from . import extract
@@ -100,34 +101,34 @@ def _texts(row: dict, fetcher, folder: Path) -> tuple[list[str], dt.date, dt.dat
 
 def _facts(text: str, city: str, kind: str, read_on: dt.date, limits: dict, published, staffing):
     """Yield field, value, scope, precision, dates of the event and of the article, and quote."""
-    for c in extract.staff_claims(text, city, read_on):
+    for c in headcount.staff_claims(text, city, read_on):
         yield (
             "staff",
             str(c.value),
             c.scope,
-            extract.precision(c.quote, c.value),
+            headcount.precision(c.quote, c.value),
             None,
             None,
             c.quote,
         )
-    for r in extract.staff_ranges(text, city, read_on):
+    for r in headcount.staff_ranges(text, city, read_on):
         yield "staff_range", str(r), r.scope, "range", None, None, r.quote
-    answer, quotes = extract.canteen(text, city)
+    answer, quotes = canteen.canteen(text, city)
     if answer != "unknown":
         yield "canteen", answer, "city", "", None, None, " / ".join(quotes)
-    for note in extract.meal_notes(text, city):
+    for note in canteen.meal_notes(text, city):
         yield "meal_note", note.value, note.scope, "", None, None, note.excerpt
-    if contact := extract.staff_contact(text):
+    if contact := decision_makers.staff_contact(text):
         yield (
             "contact_role",
-            extract.bare_role(contact[1]),
+            decision_makers.bare_role(contact[1]),
             "unspecified",
             "",
             None,
             None,
             "Name left out",
         )
-    for s in extract.judged_signals(text, city, kind, read_on, limits, published):
+    for s in signals.judged_signals(text, city, kind, read_on, limits, published):
         # A staffing firm's adverts may be for its clients, so they say nothing about its own site.
         reason = s.reason or ("staffing firm" if staffing and s.type == VACANCY else "")
         name, value = ("not_current", f"{s.type}: {reason}") if reason else ("signal", s.type)
@@ -202,7 +203,7 @@ def check_sources(
                         "event_date": str(event or ""),
                         "reported_on": str(reported or ""),
                         "page": number if row.get("text_file") else "",
-                        "quote": extract.redact(quote)[:400],
+                        "quote": decision_makers.redact(quote)[:400],
                         "checked_on": str(read_on),
                         "review_status": "not reviewed",
                     }

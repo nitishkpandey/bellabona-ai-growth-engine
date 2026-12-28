@@ -8,8 +8,9 @@ from datetime import date
 import pytest
 
 from crm.signals import signal_age_limits
-from discovery.extract import is_staffing_firm, judged_signals, published_on
+from discovery.extract import is_staffing_firm, published_on
 from discovery.sources import check_sources
+from engines.lead_engine.signals import judged_signals
 from tests.integration.test_audit import FakeWeb
 from tests.integration.test_discovery import extract  # noqa: F401
 from tests.integration.test_sources import run, source  # noqa: F401

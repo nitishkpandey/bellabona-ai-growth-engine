@@ -10,10 +10,11 @@ from django.urls import reverse
 from crm.models import Contact, Evidence, Site
 from crm.services import run_campaign
 from discovery.audit import audit_sample, summary
-from discovery.extract import canteen, staff_claims
 from discovery.models import Candidate, DiscoveryRun
 from discovery.services import choose_sample, discover, promote_sample
 from discovery.web import Reply, Skipped, base_domain
+from engines.lead_engine.canteen import canteen
+from engines.lead_engine.headcount import staff_claims
 from outreach.services import create_email_draft
 from tests.integration.test_audit import HOME, PAGES, FakeWeb, audit_of, sampled  # noqa: F401
 from tests.integration.test_discovery import extract, office  # noqa: F401

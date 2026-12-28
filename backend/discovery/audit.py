@@ -15,6 +15,7 @@ from crm.contacts import add_contact
 from crm.models import CampaignRun, Company, DataClass, Evidence, Site
 from crm.services import build_facts
 from crm.signals import signal_age_limits
+from engines.lead_engine import canteen, decision_makers, headcount, signals
 from engines.lead_engine.deduplication import contains_address, mentions, similar_name
 from engines.lead_engine.export import safe_cell
 
@@ -140,8 +141,8 @@ def _named_people(site: Site, visit: Visit) -> list[str]:
     names = set(site.company.contacts.values_list("name", flat=True))
     for page in visit.pages.values():
         text = extract.page_text(page.text)
-        manager = extract.executive(text)
-        names |= {found[0] for found in [*extract.staff_contacts(text), manager] if found}
+        manager = decision_makers.executive(text)
+        names |= {found[0] for found in [*decision_makers.staff_contacts(text), manager] if found}
     return with_last_names(names)
 
 
@@ -160,12 +161,15 @@ def _wanted_contacts(
     """
     wanted = contact_kind(persona, CRITERIA)
     found = [
-        (name, extract.bare_role(role)) for name, role in extract.staff_contacts(text, company)
+        (name, decision_makers.bare_role(role))
+        for name, role in decision_makers.staff_contacts(text, company)
     ]
     match = next((c for c in found if contact_kind(c[1], CRITERIA) == wanted), None)
     chosen = [match] if match and wanted not in saved else []
-    if not saved and not chosen and (first := extract.staff_contact(text, company)):
-        chosen.append((first[0], extract.bare_role(first[1])))  # Not the number behind the role.
+    if not saved and not chosen and (first := decision_makers.staff_contact(text, company)):
+        chosen.append(
+            (first[0], decision_makers.bare_role(first[1]))
+        )  # Not the number behind the role.
     return chosen
 
 
@@ -182,7 +186,7 @@ def _save_findings(
     found: dict[tuple, dict] = {}
     numbers, canteens, kinds = {"site": set(), "city": set()}, set(), set()
     named = bool(earlier.get("manager_saved"))
-    buyer, notes = extract.bare_role(earlier.get("buyer_role", "")), set()
+    buyer, notes = decision_makers.bare_role(earlier.get("buyer_role", "")), set()
     saved_kinds = {contact_kind(role, CRITERIA) for role in [buyer, *_roles_on_file(site)] if role}
     company = site.company.name
     not_current: dict[str, None] = {}
@@ -206,18 +210,18 @@ def _save_findings(
                 add("listed_address", site.address, "site", page, site.address)
                 state["address"] = "found"
                 break
-        for claim in extract.staff_claims(text, site.city, read_on):
+        for claim in headcount.staff_claims(text, site.city, read_on):
             add("site_staff", str(claim.value), claim.scope, page, claim.quote)
             if claim.scope in numbers:
                 numbers[claim.scope].add(claim.value)
-        for span in extract.staff_ranges(text, site.city, read_on):
+        for span in headcount.staff_ranges(text, site.city, read_on):
             add("city_staff_band", str(span), span.scope, page, span.quote)
-        answer, quotes = extract.canteen(text, site.city)
+        answer, quotes = canteen.canteen(text, site.city)
         for value in {"conflict": ("yes", "no"), "unknown": ()}.get(answer, (answer,)):
             canteens.add(value)
             add("canteen", value, "city", page, " ".join(quotes))
         if visit.deep and kind in ("career", "about", "location"):
-            for note in extract.meal_notes(text, site.city):
+            for note in canteen.meal_notes(text, site.city):
                 add("meal_note", note.value, note.scope, page, note.excerpt)
                 notes.add(note.value)
             for name, role in _wanted_contacts(text, persona, saved_kinds, company):
@@ -225,7 +229,7 @@ def _save_findings(
                 saved_kinds.add(contact_kind(role, CRITERIA))
                 add_contact(site.company, name, role, page.url, read_on)
         if kind == "imprint":
-            person = extract.executive(text)
+            person = decision_makers.executive(text)
             if not contains_address(text, site.address) and not mentions(text, site.company.name):
                 review.append("The legal notice names another company or address")
             elif named and not site.company.contacts.filter(source_url=page.url).exists():
@@ -242,7 +246,7 @@ def _save_findings(
                     state["decision_maker"] = "found"
                 else:
                     review.append(REMOVED)
-        for signal in extract.judged_signals(text, site.city, kind, read_on, limits):
+        for signal in signals.judged_signals(text, site.city, kind, read_on, limits):
             if signal.reason:
                 quote, url = (
                     hide_names(signal.excerpt, people),
@@ -303,7 +307,7 @@ def _store(site: Site, urls: set[str], found: dict[tuple, dict]) -> None:
             defaults={"confidence": "reported", "checked_on": row["read_on"], "origin": "read"},
         )
         if created or (current.confidence == "reported" and current.origin == "read"):
-            current.excerpt = extract.redact(" / ".join(row["excerpts"]))[:600]
+            current.excerpt = decision_makers.redact(" / ".join(row["excerpts"]))[:600]
             current.checked_on = row["read_on"]
             # Several different dates cannot share one field. The excerpt still shows them.
             current.event_date = next(iter(dates)) if len(dates) == 1 else None

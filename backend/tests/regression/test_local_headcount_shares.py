@@ -5,16 +5,11 @@ from datetime import date
 import pytest
 
 from crm.models import Evidence, Site
-from discovery.extract import (
-    is_minimum,
-    past_or_planned,
-    redact,
-    signals,
-    staff_claims,
-    staff_ranges,
-)
 from discovery.sources import FORBIDDEN, check_sources
 from discovery.targets import import_targets
+from engines.lead_engine.decision_makers import redact
+from engines.lead_engine.headcount import is_minimum, staff_claims, staff_ranges
+from engines.lead_engine.signals import past_or_planned, signals
 from tests.integration.test_audit import FakeWeb
 from tests.integration.test_discovery import extract  # noqa: F401
 from tests.integration.test_sources import JOB, PDF, run, source  # noqa: F401

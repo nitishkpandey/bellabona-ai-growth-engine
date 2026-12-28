@@ -4,7 +4,7 @@ import datetime as dt
 
 from crm.models import Evidence, ScoreResult
 from crm.signals import signal_age_limits, why_not_fresh
-from discovery.extract import why_not_current
+from engines.lead_engine.signals import why_not_current
 
 LOCAL = (Evidence.Scope.SITE, Evidence.Scope.CITY)
 

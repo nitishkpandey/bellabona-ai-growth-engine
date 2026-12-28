@@ -4,7 +4,10 @@ import datetime as dt
 
 import pytest
 
-from discovery.extract import deep_links, signals, staff_claims, staff_contact
+from discovery.extract import deep_links
+from engines.lead_engine.decision_makers import staff_contact
+from engines.lead_engine.headcount import staff_claims
+from engines.lead_engine.signals import signals
 
 CITY = "Nürnberg"
 TODAY = dt.date(2026, 12, 27)

@@ -256,7 +256,7 @@ unset BACKEND_DB
 - Values and excerpts that name a person are refused or shortened on import. Names belong only in contacts. Deleting or renaming a contact leaves a fingerprint of the old name, so neither an import nor a website brings it back. The fingerprint is not anonymous data.
 - A site whose robots.txt or terms forbid reading is not read again, and what was read there earlier is removed.
 - For a PDF, put its text next to the list and name it in `text_file`, with `checked_on`. Form feeds separate the pages.
-- A city can be written in any of the spellings in `crm/city_names.json`. Job titles that count as buyers are in `discovery/job_titles.json`. Both can be extended without code.
+- A city can be written in any of the spellings in `crm/city_names.json`. Job titles that count as buyers are in `engines/lead_engine/job_titles.json`. Both can be extended without code.
 - robots.txt or a page header may also forbid a single page. Then only what came from that page is removed.
 
 ## How it fits together
@@ -298,7 +298,10 @@ unset BACKEND_DB
 | `discovery/shortlist.py`, `research.py` | Research order, and saving it with its facts in the CRM |
 | `outreach/management/commands/run_city.py` | The whole path for one city |
 | `discovery/targets.py` | Hand-picked employers, same audit as the random sample |
-| `discovery/web.py`, `extract.py`, `audit.py` | Website access, text extraction, review sheet |
+| `discovery/web.py`, `extract.py`, `audit.py` | Website access, page text and links, review sheet |
+| `engines/lead_engine/headcount.py`, `canteen.py` | Staff numbers, canteens and lunch benefits on a page |
+| `engines/lead_engine/decision_makers.py`, `signals.py` | Published managers and contacts, vacancies and moves |
+| `engines/lead_engine/german_text.py` | Sentences, months and city names, used by the four readers above |
 
 ```text
 Company 1─n Site 1─n Evidence        Campaign 1─n CampaignRun 1─n ScoreResult n─1 Site

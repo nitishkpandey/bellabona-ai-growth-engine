@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from discovery.extract import signals
+from engines.lead_engine.signals import signals
 
 
 @pytest.mark.parametrize(

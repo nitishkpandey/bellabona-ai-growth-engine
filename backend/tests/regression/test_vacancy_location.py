@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from discovery.extract import past_or_planned, signals
+from engines.lead_engine.signals import past_or_planned, signals
 
 CITY = "Nürnberg"
 TODAY = date(2026, 12, 27)

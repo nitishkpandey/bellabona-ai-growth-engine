@@ -11,12 +11,12 @@ from crm.management.commands._shared import find_campaign
 from crm.models import DataClass, Evidence
 from crm.services import run_campaign
 from discovery.audit import audit_sample, review_csv, sampled, summary
-from discovery.extract import precision
 from discovery.management.commands.audit_sample import _write_private, read_limits
 from discovery.osm import SourceProblem, region_slug
 from discovery.targets import TargetProblem, import_targets, read_targets
 from discovery.web import Fetcher
 from engines.lead_engine.export import safe_cell
+from engines.lead_engine.headcount import precision
 
 
 def _evidence(run) -> list[dict]:

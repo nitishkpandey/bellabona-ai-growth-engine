@@ -6,8 +6,10 @@ import pytest
 
 from crm.models import Site
 from discovery.audit import sampled
-from discovery.extract import canteen, signals, staff_claims
 from discovery.targets import import_targets
+from engines.lead_engine.canteen import canteen
+from engines.lead_engine.headcount import staff_claims
+from engines.lead_engine.signals import signals
 from tests.integration.test_discovery import extract  # noqa: F401
 from tests.integration.test_targets import path, row  # noqa: F401
 
