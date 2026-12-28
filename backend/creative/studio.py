@@ -1,11 +1,14 @@
 """Turn a brief into a folder with approved ads, rejected ads, an index and a contact sheet."""
 
+import csv
 import hashlib
 import json
+import math
 import re
 import shutil
 import time
 import uuid
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -18,14 +21,34 @@ from PIL import Image
 
 from inbound.models import identifier
 
-from .checks import check_film, check_index, check_page, check_picture
+from .checks import check_film, check_index, check_message, check_page, check_picture, measure
 from .draw import MissingAsset, Page
-from .layouts import LAYOUTS, Film, Sheet
-from .rules import BriefProblem, Creative, check_copy, load_settings, prepare, read_batch
+from .layouts import LAYOUTS as FIRST
+from .layouts import Film, Sheet
+from .layouts_around import AROUND
+from .layouts_office import OFFICE
+from .rules import (
+    BriefProblem,
+    Creative,
+    check_copy,
+    check_spelling,
+    find_duplicates,
+    load_settings,
+    prepare,
+    read_batch,
+)
 
-INDEX_FILES = {"index.html", "index.json", "contact_sheet.png"}
+LAYOUTS = {**FIRST, **OFFICE, **AROUND}
+INDEX_FILES = re.compile(
+    r"index\.(html|json|csv)|contact_sheet(-[1-9]\d*)?\.png|overview\.png|quality_report\.json|brief\.json"
+)
+PER_SHEET = 6
 INDEX_FIELDS = {"batch", "campaign", "note", "human_review", "creatives"}
 MEDIA = re.compile(r"static\.png|slide-[1-9]\d*\.png|video\.mp4")
+CSV_FIELDS = [
+    *("creative_id", "story", "persona", "angle", "hook", "format", "platform", "cta", "files"),
+    *("automatic_check", "human_review", "tracking_parameter"),
+]
 NOTE = "Entwürfe für eine Fallstudie. Nicht veröffentlicht und nicht von Bella&Bona freigegeben."
 HUMAN_REVIEW = [
     "Rechtschreibung, Ton und Witz der deutschen Texte",
@@ -88,14 +111,16 @@ def last_run(folder: Path) -> dict[str, dict]:
         if set(data) != INDEX_FIELDS or data["note"] != NOTE:
             raise ValueError("not an index of this studio")
         entries = {entry["creative_id"]: entry for entry in data["creatives"]}
-        files = INDEX_FILES.union(*(_own_files(entry) for entry in entries.values()))
+        files = set().union(*(_own_files(entry) for entry in entries.values()))
     except (OSError, ValueError, KeyError, TypeError, AttributeError, ValidationError) as error:
         raise BriefProblem(f"{refused}: its index.json is not from this command.") from error
     folders = {"approved", "rejected"}
     folders |= {f"{place}/{key}" for place in folders for key in entries}
     for path in found:
         name = path.relative_to(folder).as_posix()
-        if name not in (folders if path.is_dir() else files):
+        if path.is_dir() and name in folders:
+            continue
+        if path.is_dir() or not (name in files or INDEX_FILES.fullmatch(name)):
             raise BriefProblem(f"{refused}: {name}")
     return entries
 
@@ -150,8 +175,10 @@ def _write_film(film: Film, path: Path, size: tuple[int, int], fps: int) -> None
         writer.close()
 
 
-def draw_creative(creative: Creative, words: dict, folder: Path) -> tuple[list[Path], list[str]]:
-    """Write the files of one ad and return them with everything that is wrong with them."""
+def draw_creative(
+    creative: Creative, words: dict, folder: Path
+) -> tuple[list[Path], list[str], dict]:
+    """Write the files of one ad. Returns them, everything that is wrong, and measured values."""
     formats, brand = load_settings("formats"), load_settings("brand")
     wanted = formats["platforms"][creative.platform][creative.format]
     size = (wanted["size"][0], wanted["size"][1])
@@ -173,7 +200,14 @@ def draw_creative(creative: Creative, words: dict, folder: Path) -> tuple[list[P
         problems = [problem for path in files for problem in check_picture(path, size)]
     for page in pages:
         problems += check_page(page, sheet.safe)
-    return files, list(dict.fromkeys(problems))
+    problems += check_message(pages, words)
+    measured = {"size": list(size), **measure(pages)}
+    if isinstance(drawn, Film):
+        measured |= {
+            "seconds": drawn.seconds,
+            "frames": round(drawn.seconds * formats["video"]["fps"]),
+        }
+    return files, list(dict.fromkeys(problems)), measured
 
 
 def _reuse(old: Path, entry: dict | None, fingerprint: str, target: Path) -> bool:
@@ -189,22 +223,45 @@ def _reuse(old: Path, entry: dict | None, fingerprint: str, target: Path) -> boo
     return True
 
 
-def make_batch(brief: Path, output: str, campaign: dict, known_companies: set[str]) -> Result:
-    """Render the whole brief into a new folder, then swap it in. A crash leaves the old one."""
+def make_batch(
+    brief: Path, output: str, campaign: dict, known_companies: set[str], reuse: str | None = None
+) -> Result:
+    """Render the whole brief into a new folder, then swap it in. A crash leaves the old one.
+
+    With reuse, unchanged ads are copied from that batch, and that batch is left as it is.
+    """
     started = time.monotonic()
     batch, creatives = read_batch(brief, campaign["offer"]["cta"])
     folder = output_folder(output)
     old = last_run(folder)
+    source = folder
+    if reuse and reuse != output:
+        source = output_folder(reuse)
+        old = last_run(source)
+        if not old:
+            raise BriefProblem(f"There is no batch {reuse} to reuse.")
+    double = find_duplicates(creatives)
     work = folder.parent / f".{output}-{uuid.uuid4().hex[:8]}"
     (work / "approved").mkdir(parents=True, mode=0o700)
     try:
         entries = [
-            _make(creative, campaign, known_companies, work, folder, old) for creative in creatives
+            _make(
+                creative,
+                campaign,
+                check_copy(creative, campaign, known_companies)
+                + [reason for key, reason in double.items() if key == creative.creative_id],
+                work,
+                source,
+                old,
+            )
+            for creative in creatives
         ]
         if problems := check_index(work, entries):
             raise BriefProblem("; ".join(problems))
-        _contact_sheet(work, entries)
-        _write_index(work, batch, campaign, entries)
+        sheets = _contact_sheet(work, entries)
+        shutil.copyfile(brief, work / "brief.json")
+        report = _report(entries, time.monotonic() - started)
+        _write_index(work, batch, campaign, entries, report, sheets)
         _install(work, folder)
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -214,14 +271,14 @@ def make_batch(brief: Path, output: str, campaign: dict, known_companies: set[st
 def _make(
     creative: Creative,
     campaign: dict,
-    known_companies: set[str],
+    reasons: list[str],
     work: Path,
     folder: Path,
     old: dict[str, dict],
 ) -> dict:
     started = time.monotonic()
     key = creative.creative_id
-    reasons = check_copy(creative, campaign, known_companies)
+    measured: dict = {}
     place, files, fingerprint, reused = work / "approved" / key, [], "", False
     if not reasons:
         words = prepare(creative, campaign)
@@ -230,11 +287,13 @@ def _make(
         if reused:
             assert key in old  # noqa: S101 - _reuse only accepts an entry of the last run
             files = [work / name for name in old[key]["files"]]
+            measured = old[key].get("measured", {})
         else:
             try:
-                files, reasons = draw_creative(creative, words, place)
+                files, reasons, measured = draw_creative(creative, words, place)
             except MissingAsset as problem:
                 reasons = [str(problem)]
+        reasons += check_spelling(creative)
     if reasons and place.exists():
         moved = work / "rejected" / key
         moved.parent.mkdir(exist_ok=True)
@@ -252,11 +311,15 @@ def _make(
         "cta": creative.cta,
         "approved": not reasons,
         "status": "automatic checks passed, human review open" if not reasons else "rejected",
+        "automatic_check": "passed" if not reasons else "failed",
+        "human_review": "open",
         "reasons": reasons,
         "files": names,
         "digests": {name: _digest(work / name) for name in names},
         "fingerprint": fingerprint,
         "form_link": f"?creative_id={key}",
+        "tracking_parameter": f"creative_id={key}",
+        "measured": measured,
         "reused": reused,
         "seconds": round(time.monotonic() - started, 2),
     }
@@ -277,27 +340,71 @@ def _previews(root: Path, entry: dict) -> Iterator[Image.Image]:
                 yield Image.frombytes("RGB", info["size"], frame)
 
 
-def _contact_sheet(root: Path, entries: list[dict]) -> None:
-    """One row per approved ad: all slides, or four moments of a video."""
+def _contact_sheet(root: Path, entries: list[dict]) -> list[str]:
+    """One row per approved ad with all slides or four moments of a video, and one overview."""
     height, label, width = 360, 54, 2000
     shown = [entry for entry in entries if entry["approved"]]
-    page = Page((width, 40 + (height + label + 30) * max(len(shown), 1)), "#ffffff")
-    top = 20
-    for entry in shown:
-        title = (
-            f"{entry['creative_id']}, {entry['format']}, {entry['platform']}, {entry['persona']}"
-        )
-        page.text(title, (30, top, width - 60, 40), 30, "#141414", weight=600)
-        left = 30
-        for picture in _previews(root, entry):
-            small = picture.resize((round(picture.width * height / picture.height), height))
-            page.image.paste(small, (left, top + label - 8))
-            left += small.width + 14
-        top += height + label + 30
-    page.image.save(root / "contact_sheet.png")
+    names, covers = [], []
+    for start in range(0, len(shown), PER_SHEET):
+        part = shown[start : start + PER_SHEET]
+        page = Page((width, 40 + (height + label + 30) * len(part)), "#ffffff")
+        top = 20
+        for entry in part:
+            title = ", ".join(entry[k] for k in ("creative_id", "format", "platform", "persona"))
+            page.text(title, (30, top, width - 60, 40), 30, "#141414", weight=600)
+            left = 30
+            for number, picture in enumerate(_previews(root, entry)):
+                small = picture.resize((round(picture.width * height / picture.height), height))
+                page.image.paste(small, (left, top + label - 8))
+                left += small.width + 14
+                if number == (1 if entry["format"] == "video" else 0):
+                    covers.append((entry["creative_id"], small))
+            top += height + label + 30
+        names.append(f"contact_sheet-{start // PER_SHEET + 1}.png")
+        page.image.save(root / names[-1])
+    if covers:
+        columns, cell = 6, 380
+        rows = math.ceil(len(covers) / columns)
+        page = Page((columns * cell + 20, rows * (height + 70) + 20), "#ffffff")
+        for number, (key, small) in enumerate(covers):
+            row, column = divmod(number, columns)
+            spot = (20 + column * cell, 20 + row * (height + 70))
+            page.image.paste(small, (spot[0], spot[1] + 40))
+            page.text(key, (spot[0], spot[1], cell - 20, 36), 26, "#141414", weight=600)
+        page.image.save(root / "overview.png")
+        names.insert(0, "overview.png")
+    return names
 
 
-def _write_index(root: Path, batch: str, campaign: dict, entries: list[dict]) -> None:
+def _report(entries: list[dict], seconds: float) -> dict:
+    """What was made, what was refused, how long it took and what it cost."""
+    good = [entry for entry in entries if entry["approved"]]
+    return {
+        "requested": len(entries),
+        "passed_automatic_checks": len(good),
+        "rejected": {e["creative_id"]: e["reasons"] for e in entries if not e["approved"]},
+        "human_review_open": len(good),
+        "by_format_and_platform": dict(
+            sorted(Counter(f"{entry['format']}, {entry['platform']}" for entry in good).items())
+        ),
+        "by_persona": dict(sorted(Counter(entry["persona"] for entry in good).items())),
+        "stories": len({entry["story"] for entry in good}),
+        "reused": sum(entry["reused"] for entry in entries),
+        "seconds": round(seconds, 1),
+        "seconds_by_ad": {entry["creative_id"]: entry["seconds"] for entry in entries},
+        "cost": {
+            "paid_services_eur": 0,
+            "language_model_calls": 0,
+            "note": "Drawn on this computer. Electricity and working time are not measured.",
+        },
+        "measured": {entry["creative_id"]: entry["measured"] for entry in good},
+        "not_checked_automatically": HUMAN_REVIEW,
+    }
+
+
+def _write_index(
+    root: Path, batch: str, campaign: dict, entries: list[dict], report: dict, sheets: list[str]
+) -> None:
     data = {
         "batch": batch,
         "campaign": campaign["version"],
@@ -305,8 +412,13 @@ def _write_index(root: Path, batch: str, campaign: dict, entries: list[dict]) ->
         "human_review": HUMAN_REVIEW,
         "creatives": entries,
     }
-    text = json.dumps(data, ensure_ascii=False, indent=2)
-    (root / "index.json").write_text(text + "\n", encoding="utf-8")
-    (root / "index.html").write_text(
-        render_to_string("creative/index.html", data), encoding="utf-8"
-    )
+    for name, content in (("index", data), ("quality_report", report)):
+        text = json.dumps(content, ensure_ascii=False, indent=2)
+        (root / f"{name}.json").write_text(text + "\n", encoding="utf-8")
+    with (root / "index.csv").open("w", encoding="utf-8", newline="") as file:
+        table = csv.DictWriter(file, CSV_FIELDS, extrasaction="ignore")
+        table.writeheader()
+        for entry in entries:
+            table.writerow({**entry, "files": " ".join(entry["files"])})
+    page = render_to_string("creative/index.html", {**data, "report": report, "sheets": sheets})
+    (root / "index.html").write_text(page, encoding="utf-8")

@@ -44,7 +44,7 @@ def check_page(page: Page, safe: tuple[float, float, float, float]) -> list[str]
         width * (1 - right) + slack,
         height * (1 - bottom) + slack,
     )
-    problems = []
+    problems = [f"text is covered: {text}" for text in page.covered]
     for text in page.texts:
         x1, y1, x2, y2 = text.bounds
         area = (0, 0, width, height) if text.is_picture else free
@@ -64,6 +64,33 @@ def check_page(page: Page, safe: tuple[float, float, float, float]) -> list[str]
         elif a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]:
             problems.append(f"texts overlap: {one.text} / {other.text}")
     return problems
+
+
+def check_message(pages: list[Page], words: dict) -> list[str]:
+    """The hook opens the ad, the call to action closes it, and the sender is named."""
+    first, last = ({text.text for text in page.texts} for page in (pages[0], pages[-1]))
+    every = {text.text for page in pages for text in page.texts}
+    problems = []
+    if " ".join(words["hook"].split()) not in first:
+        problems.append("the hook is missing at the beginning")
+    if " ".join(words["cta"].split()) not in last:
+        problems.append("the call to action is missing at the end")
+    if words["name"] not in every:
+        problems.append("the sender is missing")
+    if not any(words["persona"] in text for text in every):
+        problems.append("the message for the persona is missing")
+    return problems
+
+
+def measure(pages: list[Page]) -> dict:
+    """The weakest values of an ad, as evidence for the quality report."""
+    texts = [(text, page.size[0]) for page in pages for text in page.texts]
+    return {
+        "pages_checked": len(pages),
+        "texts_checked": len(texts),
+        "smallest_text_at_1080": round(min(text.size * 1080 / wide for text, wide in texts)),
+        "lowest_contrast": round(min(text.contrast for text, _ in texts), 1),
+    }
 
 
 def check_picture(path: Path, size: tuple[int, int]) -> list[str]:
@@ -122,7 +149,12 @@ def check_index(root: Path, entries: list[dict]) -> list[str]:
     problems = [f"the index names a missing file: {n}" for n in listed if not (root / n).is_file()]
     found = {path.relative_to(root).as_posix() for path in approved.rglob("*") if path.is_file()}
     problems += [f"a file is not in the index: {name}" for name in sorted(found - set(listed))]
+    owners: dict[tuple, str] = {}
     for entry in entries:
+        if entry["approved"]:
+            same = tuple(entry["digests"].values())
+            if owners.setdefault(same, entry["creative_id"]) != entry["creative_id"]:
+                problems.append(f"{entry['creative_id']} looks exactly like {owners[same]}")
         if entry["format"] == "carousel" and entry["approved"]:
             wanted = [f"slide-{n}.png" for n in range(1, len(entry["files"]) + 1)]
             if [Path(name).name for name in entry["files"]] != wanted or len(wanted) < 3:

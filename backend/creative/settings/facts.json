@@ -4,13 +4,19 @@
     "choice": {"text": "Alle wählen ihr Gericht selbst.", "source": "https://bellabona.com/", "quote": "Mitarbeitende wählen ihre Gerichte selbst."},
     "kitchen": {"text": "Gekocht wird in den Küchen von Bella&Bona.", "source": "https://bellabona.com/", "quote": "Jeden Morgen in unseren eigenen Küchen gekocht, mit wechselndem Speiseplan"},
     "browser": {"text": "Bestellt wird im Browser, auch ohne App.", "source": "https://bellabona.com/", "quote": "Ihr könnt Office Lunch komplett im Browser bestellen – ohne App-Download"},
-    "plan": {"text": "Geliefert wird nach festem Plan direkt ins Büro.", "source": "https://bellabona.com/", "quote": "liefert nach einem wiederkehrenden Plan direkt ins Büro"},
+    "plan": {"text": "Geliefert wird nach festem Plan direkt ins Büro.", "source": "https://bellabona.com/", "quote": "liefert nach einem wiederkehrenden Plan direkt ins Büro", "delivery": true},
     "price": {"text": "{price} pro Gericht", "source": "Case study brief and campaign settings", "quote": "€7.90–€10.40 per meal"}
   },
+  "delivery_confirmed_in": [],
   "open_points": [
     "The website lists Berlin, Munich and NRW. Delivery in Nuremberg is not confirmed, so no text may claim it.",
     "The website names 7.50 to 12 euros per meal, the brief 7.90 to 10.40. The campaign value from the brief is used.",
     "The company terms give prices without VAT. The brief does not say whether its range includes VAT."
+  ],
+  "spelling": [
+    {"pattern": "\\b(\\w+) \\1\\b", "reason": "spelling: repeated word"},
+    {"pattern": "\\s[.,!?:;]| {2,}|[.,!?;:](?=[A-Za-zÄÖÜäöü])|[!?.,]{2,}", "reason": "spelling: spaces or punctuation"},
+    {"pattern": "\\b(fuer|ueber|buero|kueche\\w*|koennen|muessen|waehlen|taeglich|gemuese|strasse|gross)\\b", "reason": "spelling: write umlauts and ß"}
   ],
   "forbidden": [
     {"pattern": "€|\\beuro\\b|\\beur\\b|\\bcent\\b|\\d[.,]\\d{2}(?!\\d)|\\d\\s*(pro|je)\\b", "reason": "wrong price: amounts only come from the campaign, write {price}"},

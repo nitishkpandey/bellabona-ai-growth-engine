@@ -1,0 +1,277 @@
+{
+  "batch": "launch-1",
+  "stories": [
+    {
+      "story": "bestellzettel",
+      "persona": "Office Manager",
+      "angle": "Bestellungen einsammeln",
+      "hook": "Einmal ohne Zwiebeln. Zweimal doch was anderes.",
+      "layout": "notes",
+      "theme": "pink",
+      "facts": ["choice", "browser", "price"],
+      "scene": {
+        "notes": [
+          "Für mich ohne Zwiebeln",
+          "Doch lieber Pasta!",
+          "Geht das auch vegan?",
+          "Extra scharf bitte",
+          "Wer zahlt eigentlich?",
+          "Bin heute zu Hause",
+          "Dasselbe wie gestern",
+          "Hab schon was dabei"
+        ],
+        "question": "Und wer sammelt das alles ein?"
+      },
+      "creatives": [
+        {"creative_id": "NUE-01-STATIC", "format": "static", "platform": "meta"},
+        {"creative_id": "NUE-01-CAROUSEL", "format": "carousel", "platform": "linkedin"},
+        {"creative_id": "NUE-01-VIDEO", "format": "video", "platform": "meta"}
+      ]
+    },
+    {
+      "story": "bauplan",
+      "persona": "CFO",
+      "angle": "Kantine ohne Umbau",
+      "hook": "Eine Kantine, die niemand bauen muss.",
+      "layout": "plan",
+      "theme": "green",
+      "facts": ["kitchen", "choice", "price"],
+      "scene": {
+        "rooms": [
+          "Küche",
+          "Kühlraum",
+          "Spülküche",
+          "Lager",
+          "Lüftung",
+          "Umkleide"
+        ],
+        "table": "Euer Esstisch",
+        "need": "Das alles gehört zu einer eigenen Kantine.",
+        "contrast": "Bei euch bleibt der Esstisch."
+      },
+      "creatives": [
+        {"creative_id": "NUE-02-STATIC", "format": "static", "platform": "linkedin"},
+        {"creative_id": "NUE-02-CAROUSEL", "format": "carousel", "platform": "meta"},
+        {"creative_id": "NUE-02-VIDEO", "format": "video", "platform": "linkedin"}
+      ]
+    },
+    {
+      "story": "mikrowelle",
+      "persona": "HR",
+      "angle": "Pause in der Warteschlange",
+      "hook": "Die Mikrowelle hat heute wieder Überstunden.",
+      "layout": "queue",
+      "theme": "lime",
+      "facts": ["kitchen", "choice", "price"],
+      "scene": {
+        "queue": [
+          "Linsen von gestern",
+          "Nudelauflauf",
+          "Rest vom Sonntag",
+          "Suppe von Mama",
+          "Curry, scharf",
+          "Noch ein Auflauf"
+        ],
+        "clock": "12:47",
+        "wait": "Noch vier Dosen sind vorher dran.",
+        "question": "Und wenn niemand mehr vorkochen muss?"
+      },
+      "creatives": [
+        {"creative_id": "NUE-03-STATIC", "format": "static", "platform": "meta"},
+        {"creative_id": "NUE-03-CAROUSEL", "format": "carousel", "platform": "linkedin"},
+        {"creative_id": "NUE-03-VIDEO", "format": "video", "platform": "meta"}
+      ]
+    },
+    {
+      "story": "gewerbegebiet",
+      "persona": "Office Manager",
+      "angle": "Standort ohne Angebot",
+      "hook": "Im Gewerbegebiet gibt es alles. Außer Mittagessen.",
+      "layout": "map",
+      "theme": "cream",
+      "facts": ["kitchen", "choice", "price"],
+      "scene": {
+        "places": [
+          "Reifen",
+          "Fliesen",
+          "Baumarkt",
+          "Autohaus",
+          "Lagerhalle",
+          "Teppiche",
+          "Waschstraße",
+          "Küchenstudio"
+        ],
+        "here": "Euer Büro",
+        "search": "Mittagessen",
+        "result": "Keine Treffer",
+        "question": "Selbst das Küchenstudio kocht nicht.",
+        "answer": "Gutes Mittagessen braucht keinen Imbiss nebenan."
+      },
+      "creatives": [
+        {"creative_id": "NUE-04-STATIC", "format": "static", "platform": "linkedin"},
+        {"creative_id": "NUE-04-CAROUSEL", "format": "carousel", "platform": "meta"},
+        {"creative_id": "NUE-04-VIDEO", "format": "video", "platform": "linkedin"}
+      ]
+    },
+    {
+      "story": "umzug",
+      "persona": "Office Manager",
+      "angle": "Umzug in ein neues Büro",
+      "hook": "Neues Büro. Und wo essen wir?",
+      "layout": "boxes",
+      "theme": "yellow",
+      "facts": ["choice", "browser", "price"],
+      "scene": {
+        "boxes": [
+          "Monitore",
+          "Pflanzen",
+          "Kaffeemaschine",
+          "Kabel, unsortiert",
+          "Ordner"
+        ],
+        "lunch": "Mittagessen",
+        "question": "An alles gedacht?",
+        "missing": "Fast an alles.",
+        "answer": "Das Mittagessen gehört mit auf die Umzugsliste."
+      },
+      "creatives": [
+        {"creative_id": "NUE-05-STATIC", "format": "static", "platform": "meta"},
+        {"creative_id": "NUE-05-CAROUSEL", "format": "carousel", "platform": "linkedin"},
+        {"creative_id": "NUE-05-VIDEO", "format": "video", "platform": "meta"}
+      ]
+    },
+    {
+      "story": "obstkorb",
+      "persona": "HR",
+      "angle": "Angebot für Bewerbungen",
+      "hook": "Der Obstkorb steht schon in jeder Stellenanzeige.",
+      "layout": "fruit",
+      "theme": "rose",
+      "cta": "Benefit fürs Team durchrechnen",
+      "facts": ["choice", "kitchen", "price"],
+      "scene": {
+        "advert": "Wir bieten",
+        "perks": [
+          "Flache Hierarchien",
+          "Moderne Büros",
+          "Nettes Team",
+          "Kickertisch",
+          "Obstkorb"
+        ],
+        "tag": "Benefit seit Jahren",
+        "question": "Und was gibt es mittags?",
+        "answer": "Auch das kann ein Benefit sein."
+      },
+      "creatives": [
+        {"creative_id": "NUE-06-STATIC", "format": "static", "platform": "linkedin"},
+        {"creative_id": "NUE-06-CAROUSEL", "format": "carousel", "platform": "meta"},
+        {"creative_id": "NUE-06-VIDEO", "format": "video", "platform": "linkedin"}
+      ]
+    },
+    {
+      "story": "kalender",
+      "persona": "Office Manager",
+      "angle": "Kurze Pause zwischen Terminen",
+      "hook": "Mittagspause: abgelehnt wegen Folgetermin.",
+      "layout": "calendar",
+      "theme": "cream",
+      "facts": ["browser", "choice", "price"],
+      "scene": {
+        "meetings": [
+          "Jour fixe",
+          "Kurzes Update",
+          "Budgetrunde",
+          "Noch ein Update",
+          "Abstimmung",
+          "Wochenplanung"
+        ],
+        "lunch": "Mittagspause",
+        "replies": [
+          "Folgetermin",
+          "Noch ein Termin"
+        ],
+        "gap": "Das hier war die Pause.",
+        "answer": "Kurze Pause? Dann bitte ohne Einkaufsrunde."
+      },
+      "creatives": [
+        {"creative_id": "NUE-07-STATIC", "format": "static", "platform": "meta"},
+        {"creative_id": "NUE-07-CAROUSEL", "format": "carousel", "platform": "linkedin"},
+        {"creative_id": "NUE-07-VIDEO", "format": "video", "platform": "meta"}
+      ]
+    },
+    {
+      "story": "regen",
+      "persona": "HR",
+      "angle": "Schlechtes Wetter",
+      "hook": "Es regnet. Der Imbiss ist zehn Minuten weg.",
+      "layout": "rain",
+      "theme": "green",
+      "facts": ["choice", "kitchen", "price"],
+      "scene": {
+        "thoughts": [
+          "Wer hat den Schirm?",
+          "Bringst du mir was mit?",
+          "Dann eben Kekse."
+        ],
+        "way": "Hin im Regen. Zurück mit nasser Tüte.",
+        "answer": "Drinnen bleiben. Trotzdem gut essen."
+      },
+      "creatives": [
+        {"creative_id": "NUE-08-STATIC", "format": "static", "platform": "linkedin"},
+        {"creative_id": "NUE-08-CAROUSEL", "format": "carousel", "platform": "meta"},
+        {"creative_id": "NUE-08-VIDEO", "format": "video", "platform": "linkedin"}
+      ]
+    },
+    {
+      "story": "quittungen",
+      "persona": "CFO",
+      "angle": "Verstreute Belege",
+      "hook": "Jede Quittung erzählt von einem anderen Mittagessen.",
+      "layout": "receipt",
+      "theme": "wine",
+      "cta": "Lunch-Budget berechnen",
+      "facts": ["choice", "browser", "price"],
+      "scene": {
+        "receipts": [
+          "Bäcker, bar",
+          "Supermarkt",
+          "Imbiss, ohne Datum",
+          "Lieferdienst",
+          "Kaffee und Kuchen",
+          "Unleserlich"
+        ],
+        "total": "Summe: noch offen",
+        "question": "Und wer ordnet das alles zu?",
+        "answer": "Ein Preisrahmen pro Gericht statt eines Stapels Belege."
+      },
+      "creatives": [
+        {"creative_id": "NUE-09-STATIC", "format": "static", "platform": "meta"},
+        {"creative_id": "NUE-09-CAROUSEL", "format": "carousel", "platform": "linkedin"},
+        {"creative_id": "NUE-09-VIDEO", "format": "video", "platform": "meta"}
+      ]
+    },
+    {
+      "story": "ein_tisch",
+      "persona": "HR",
+      "angle": "Verschiedene Vorlieben",
+      "hook": "Vier Vorlieben. Ein Tisch.",
+      "layout": "table",
+      "theme": "lime",
+      "facts": ["choice", "browser", "price"],
+      "scene": {
+        "wishes": [
+          "Heute vegan",
+          "Gern mit Reis",
+          "Viel Gemüse",
+          "Bitte ohne Reis"
+        ],
+        "answer": "Niemand muss sich einigen."
+      },
+      "creatives": [
+        {"creative_id": "NUE-10-STATIC", "format": "static", "platform": "linkedin"},
+        {"creative_id": "NUE-10-CAROUSEL", "format": "carousel", "platform": "meta"},
+        {"creative_id": "NUE-10-VIDEO", "format": "video", "platform": "linkedin"}
+      ]
+    }
+  ]
+}

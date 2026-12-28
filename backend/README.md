@@ -110,20 +110,22 @@ One command turns a German brief into finished ads: a static picture, a carousel
 ```sh
 uv run --offline python manage.py migrate
 uv run --offline python manage.py import_campaign   # only once
-uv run --offline python manage.py make_creatives creative/briefs/pilot.json --output pilot-1
-open var/creatives/pilot-1/index.html
+uv run --offline python manage.py make_creatives creative/briefs/launch.json --output launch-1   # all 30 ads, about a minute
+open var/creatives/launch-1/index.html
 ```
 
 - To change an ad, edit a copy of the brief, such as its `hook` or `persona`, and run the command with a new `--output`. Prices and the usual call to action come from the campaign.
-- A second run into the same folder reuses unchanged ads.
+- A second run into the same folder reuses unchanged ads. With `--reuse launch-1`, a new `--output` copies unchanged ads from that batch and leaves it as it is, so you can always go back.
+- Each batch folder holds the ads, `index.html`, `index.json`, `index.csv`, `overview.png`, contact sheets, `quality_report.json` with times and costs, and the `brief.json` it was made from.
 - A brief holds one story or a batch. Each ad has its own `creative_id`, format and platform. Once an ad was shown to people, a new text needs a new ID, otherwise results get mixed up.
 - `approved/` holds ads that passed the automatic checks, `rejected/` those that did not. The command ends with an error if any ad was rejected. `index.html` still works after moving the folder.
 - The checks refuse typed prices, offers, reviews, customers and companies from the CRM. They also refuse text that does not fit, is covered, is too small or has too little contrast. Every video is decoded.
+- They also refuse repeated ads, simple spelling slips, and a call to action that does not fit the persona (`creative/settings/brand.json`).
 - The checks only find known kinds of mistakes. A person must still review spelling, truth and brand use.
 - Colours, product statements with their sources, and picture sizes are in `creative/settings/`. Colours and font match the public website. The logo is not used. Check the sizes in the ad managers before any upload.
-- The website does not list Nuremberg, so texts that claim delivery there are refused.
+- The website does not list Nuremberg, so any text that promises delivery is refused until the city is added to `delivery_confirmed_in` in `creative/settings/facts.json`.
 - `?creative_id=…` in the address of the request form stores the ID with the test lead.
-- Ten stories are planned in `creative/briefs/story_plan.json`. Two have a layout so far.
+- Ten stories are planned in `creative/briefs/story_plan.json`. All ten are in `creative/briefs/launch.json`, each as a static ad, a carousel and a video. `pilot.json` holds the first two only.
 - The program draws all pictures. The fonts Figtree and Caveat use the SIL Open Font License, included in `creative/assets/`.
 
 ## Demo: request form

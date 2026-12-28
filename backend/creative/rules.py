@@ -6,7 +6,7 @@ so every creative still needs a person's review.
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from django.core.exceptions import ValidationError
@@ -20,6 +20,27 @@ STORY_TEXT = ("story", "persona", "angle", "hook", "layout", "theme")
 SCENES = {
     "notes": {"notes": (4, 8), "question": None},
     "plan": {"rooms": (4, 6), "table": None, "need": None, "contrast": None},
+    "queue": {"queue": (4, 6), "clock": None, "wait": None, "question": None},
+    "map": {
+        "places": (5, 8),
+        "here": None,
+        "search": None,
+        "result": None,
+        "question": None,
+        "answer": None,
+    },
+    "boxes": {"boxes": (4, 6), "lunch": None, "question": None, "missing": None, "answer": None},
+    "fruit": {"advert": None, "perks": (4, 6), "tag": None, "question": None, "answer": None},
+    "calendar": {
+        "meetings": (4, 7),
+        "lunch": None,
+        "replies": (2, 2),
+        "gap": None,
+        "answer": None,
+    },
+    "rain": {"thoughts": (3, 3), "way": None, "answer": None},
+    "receipt": {"receipts": (5, 8), "total": None, "question": None, "answer": None},
+    "table": {"wishes": (4, 4), "answer": None},
 }
 
 
@@ -151,11 +172,18 @@ def check_copy(creative: Creative, campaign: dict, known_companies: set[str]) ->
     reasons = []
     if creative.persona not in brand["personas"]:
         reasons.append(f"no approved wording for persona {creative.persona}")
-    if creative.cta not in {campaign["offer"]["cta"], *brand["ctas"]}:
-        reasons.append("the call to action is not approved")
+    if creative.cta != campaign["offer"]["cta"]:
+        if creative.cta not in brand["ctas"]:
+            reasons.append("the call to action is not approved")
+        elif creative.persona not in brand["ctas"][creative.cta]:
+            reasons.append(f"the call to action does not fit the persona {creative.persona}")
     if campaign["locale"] != "de-DE" or campaign["offer"]["currency"] != "EUR":
         reasons.append("the wording only fits German ads with prices in euros")
     reasons += [f"unknown fact {name}" for name in creative.facts if name not in facts["facts"]]
+    delivered = campaign["city"] in facts["delivery_confirmed_in"]
+    needed = [name for name in creative.facts if facts["facts"].get(name, {}).get("delivery")]
+    if needed and not delivered:
+        reasons.append(f"delivery in {campaign['city']} is not confirmed: fact {needed[0]}")
     for text in _free_texts(creative):
         reasons += [
             f"{rule['reason']}: {text}"
@@ -168,9 +196,39 @@ def check_copy(creative: Creative, campaign: dict, known_companies: set[str]) ->
             reasons.append(f"unknown placeholder {', '.join(sorted(left))}")
         if any(re.search(rf"\b{re.escape(n)}\b", text, re.I) for n in known_companies):
             reasons.append(f"customer or company that is not confirmed: {text}")
-        if campaign["city"].lower() in text.lower() and re.search(r"liefer|küche|koch", text, re.I):
+        here = campaign["city"].lower() in text.lower() and re.search(
+            r"liefer|küche|koch", text, re.I
+        )
+        promised = re.search(r"\b(wir |ge)?liefer(n|t|ung(en)?)\b", text, re.I)
+        if not delivered and (here or promised):
             reasons.append(f"delivery in {campaign['city']} is not confirmed: {text}")
     return list(dict.fromkeys(reasons))
+
+
+def check_spelling(creative: Creative) -> list[str]:
+    """Simple slips only. Whether the German is good is for a person to judge."""
+    rules = load_settings("facts")["spelling"]
+    return [
+        f"{rule['reason']}: {text}"
+        for text in _free_texts(creative)
+        for rule in rules
+        if re.search(rule["pattern"], text, re.I)
+    ]
+
+
+def find_duplicates(creatives: list[Creative]) -> dict[str, str]:
+    """Ads that repeat an earlier one under another ID. Only the first one counts."""
+    first: dict[str, str] = {}
+    found = {}
+    for creative in creatives:
+        seen = {k: v for k, v in asdict(creative).items() if k not in ("creative_id", "platform")}
+        for name in ("story", "angle"):  # Labels that nobody sees in the ad.
+            del seen[name]
+        key = " ".join(json.dumps(seen, sort_keys=True, ensure_ascii=False).casefold().split())
+        if key in first:
+            found[creative.creative_id] = f"the same ad as {first[key]}"
+        first.setdefault(key, creative.creative_id)
+    return found
 
 
 def prepare(creative: Creative, campaign: dict) -> dict:

@@ -5,10 +5,15 @@
   "status": "Colours and font match the public website. No brand guide was found, so use still needs approval. The logo is protected and not used: the name is set as plain text.",
   "fonts": {"text": "Figtree.ttf", "note": "Caveat.ttf"},
   "themes": {
-    "pink": {"ground": "#feaccf", "ink": "#043020", "panel": "#e5ffa6", "panel_ink": "#043020", "button": "#043020", "button_ink": "#e5ffa6", "quiet": "#41001b", "papers": ["#f9ffe9", "#e7fe65", "#ffffff", "#e5ffa6"]},
-    "green": {"ground": "#043020", "ink": "#f9ffe9", "panel": "#e5ffa6", "panel_ink": "#043020", "button": "#e5ffa6", "button_ink": "#043020", "quiet": "#a9c7b4", "papers": ["#feaccf", "#f9ffe9", "#e7fe65"]}
+    "pink": {"ground": "#feaccf", "ink": "#043020", "panel": "#e5ffa6", "panel_ink": "#043020", "button": "#043020", "button_ink": "#e5ffa6", "quiet": "#41001b", "papers": ["#f9ffe9", "#e7fe65", "#ffffff", "#e5ffa6"], "panel_button": "#043020", "panel_button_ink": "#e5ffa6", "rim": "#feaccf"},
+    "green": {"ground": "#043020", "ink": "#f9ffe9", "panel": "#e5ffa6", "panel_ink": "#043020", "button": "#e5ffa6", "button_ink": "#043020", "quiet": "#a9c7b4", "papers": ["#feaccf", "#f9ffe9", "#e7fe65"], "panel_button": "#043020", "panel_button_ink": "#e5ffa6", "rim": "#feaccf"},
+    "lime": {"ground": "#e5ffa6", "ink": "#043020", "panel": "#feaccf", "panel_ink": "#043020", "button": "#043020", "button_ink": "#e5ffa6", "quiet": "#41001b", "papers": ["#f9ffe9", "#feaccf", "#e7fe65"], "panel_button": "#043020", "panel_button_ink": "#e5ffa6", "rim": "#f9ffe9"},
+    "cream": {"ground": "#f9ffe9", "ink": "#043020", "panel": "#043020", "panel_ink": "#f9ffe9", "button": "#043020", "button_ink": "#e5ffa6", "quiet": "#41001b", "papers": ["#feaccf", "#e5ffa6", "#e7fe65"], "panel_button": "#e5ffa6", "panel_button_ink": "#043020", "rim": "#feaccf"},
+    "yellow": {"ground": "#e7fe65", "ink": "#043020", "panel": "#feaccf", "panel_ink": "#043020", "button": "#043020", "button_ink": "#e7fe65", "quiet": "#41001b", "papers": ["#f9ffe9", "#feaccf", "#e5ffa6"], "panel_button": "#043020", "panel_button_ink": "#e7fe65", "rim": "#f9ffe9"},
+    "rose": {"ground": "#feaccf", "ink": "#41001b", "panel": "#41001b", "panel_ink": "#feaccf", "button": "#41001b", "button_ink": "#feaccf", "quiet": "#41001b", "papers": ["#f9ffe9", "#e7fe65", "#e5ffa6"], "panel_button": "#feaccf", "panel_button_ink": "#41001b", "rim": "#e7fe65"},
+    "wine": {"ground": "#41001b", "ink": "#feaccf", "panel": "#e7fe65", "panel_ink": "#41001b", "button": "#feaccf", "button_ink": "#41001b", "quiet": "#f9ffe9", "papers": ["#f9ffe9", "#feaccf", "#e5ffa6"], "panel_button": "#41001b", "panel_button_ink": "#e7fe65", "rim": "#feaccf"}
   },
-  "ctas": ["Lunch-Budget berechnen"],
+  "ctas": {"Lunch-Budget berechnen": ["CFO"], "Benefit fürs Team durchrechnen": ["HR"]},
   "personas": {
     "Office Manager": "Die Bestellungen laufen nicht mehr über einen Schreibtisch.",
     "CFO": "Ihr entscheidet, welchen Anteil das Unternehmen übernimmt.",

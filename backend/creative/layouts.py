@@ -1,6 +1,10 @@
-"""The two pilot layouts. Each one composes a static ad, carousel slides and a film differently."""
+"""Shared parts of all layouts, and the first two: lunch notes and the canteen floor plan.
+
+Each layout composes a static ad, carousel slides and a film differently.
+"""
 
 import math
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
@@ -44,19 +48,17 @@ def ease(value: float) -> float:
     return 1 - (1 - min(max(value, 0), 1)) ** 3
 
 
-def _name(page: Page, sheet: Sheet, words: dict, color: str, on: str) -> None:
+def brand_name(page: Page, sheet: Sheet, words: dict, color: str, on: str) -> None:
     x, y, w, _ = sheet.area
     page.text(words["name"], (x, y, w, 60 * sheet.unit), round(46 * sheet.unit), color, on=on)
 
 
-def end_card(sheet: Sheet, words: dict, recipe: int) -> Page:
-    """Price and next step on the light panel, with one large bowl cut off by the edge."""
+def end_card(sheet: Sheet, words: dict, recipe: int | None) -> Page:
+    """Price and next step on the panel, with one large bowl cut off by the edge if wanted."""
     page, theme = sheet.page(panel=True), sheet.theme
     ink, on, u = theme["panel_ink"], theme["panel"], sheet.unit
     x, y, w, h = sheet.area
-    size = round(sheet.size[0] * 0.8)
-    page.place(bowl(size, recipe, "#feaccf"), (sheet.size[0] * 0.84, sheet.size[1] + size * 0.22))
-    _name(page, sheet, words, ink, on)
+    brand_name(page, sheet, words, ink, on)
     price, _, unit = words["price_line"].partition(" € ")
     tall = sheet.size[1] / sheet.size[0] > 1.1
     end = page.text(
@@ -78,8 +80,102 @@ def end_card(sheet: Sheet, words: dict, recipe: int) -> Page:
         weight=500,
         leading=1.16,
     )
-    page.button(words["cta"], (x, end + 44 * u, w * 0.78, 104 * u), "#043020", "#e5ffa6")
+    page.button(
+        words["cta"],
+        (x, end + 44 * u, w * 0.78, 104 * u),
+        theme["panel_button"],
+        theme["panel_button_ink"],
+    )
+    if recipe is not None:
+        top, room = free_room(page, sheet)
+        size = round(sheet.size[0] * (0.8 if room < 0.4 * sheet.size[0] else 1.05))
+        spot = (sheet.size[0] * 0.8, top + room * 0.3 + size / 2)
+        page.place(bowl(size, recipe, theme["rim"]), spot)
     return page
+
+
+def free_room(page: Page, sheet: Sheet) -> tuple[float, float]:
+    """Where the space below the button of an end card begins, and how high it is."""
+    top = page.texts[-1].bounds[3] + 46 * sheet.unit
+    return top, sheet.size[1] - top
+
+
+def headline(page: Page, sheet: Sheet, text: str, box: tuple, size: float, **more) -> int:
+    """Large text. Every sentence starts on a new line, and dots on capitals get more room."""
+    leading = 1.04 if set(text) & set("ÄÖÜ") else 0.96
+    style = {
+        "color": sheet.theme["ink"],
+        "weight": 900,
+        "leading": leading,
+        "balance": True,
+        **more,
+    }
+    return page.text(re.sub(r"(?<=[.?!]) ", "\n", text), box, round(size * sheet.unit), **style)
+
+
+def small(page: Page, sheet: Sheet, text: str, box: tuple, size: float = 42, **more) -> int:
+    style = {"color": sheet.theme["quiet"], "weight": 600, "leading": 1.14, **more}
+    return page.text(text, box, round(size * sheet.unit), **style)
+
+
+def footer(page: Page, sheet: Sheet, words: dict) -> float:
+    """Name and button at the lower edge of a static ad. Returns where they begin."""
+    x, y, w, h = sheet.area
+    theme, u = sheet.theme, sheet.unit
+    top = y + h - 100 * u
+    brand_name(page, replace_top(sheet, top + 24 * u), words, theme["ink"], theme["ground"])
+    box = (x + w * 0.38, top, w * 0.62, 100 * u)
+    page.button(words["cta"], box, theme["button"], theme["button_ink"])
+    return top
+
+
+def bubble(page: Page, sheet: Sheet, text: str, box: tuple, color: str, ink: str, tail: float):
+    """A speech bubble. The tail is a share of the width, counted from the left."""
+    x, y, w, h = box
+    u, foot = sheet.unit, x + w * tail
+    page.shape("rounded", box, color, 44 * u)
+    points = [
+        (foot - 34 * u, y + h - 4),
+        (foot + 34 * u, y + h - 4),
+        (foot - 30 * u, y + h + 54 * u),
+    ]
+    page.polygon(points, color)
+    inner = (x + 40 * u, y + 24 * u, w - 80 * u, h - 48 * u)
+    page.text(text, inner, round(h * 0.4), ink, on=color, weight=700, valign="middle", smallest=0.4)
+
+
+def slide_left(below: Image.Image, above: Image.Image, share: float) -> Image.Image:
+    edge = round(below.width * (1 - share))
+    result = Image.new("RGB", below.size)
+    result.paste(below, (edge - below.width, 0))
+    result.paste(above, (edge, 0))
+    return result
+
+
+def open_circle(below: Image.Image, above: Image.Image, share: float) -> Image.Image:
+    """The next picture grows out of the middle."""
+    (w, h), mask = below.size, Image.new("L", below.size, 0)
+    r = math.hypot(w, h) / 2 * share
+    ImageDraw.Draw(mask).ellipse((w / 2 - r, h / 2 - r, w / 2 + r, h / 2 + r), fill=255)
+    return Image.composite(above, below, mask)
+
+
+def play(parts: list[tuple[float, Callable]], stills: list[Page], change: Callable) -> Film:
+    """Show the parts one after the other, then the last still as the end card."""
+    scenes = [*parts, (3.6, lambda now: stills[-1].image)]
+
+    def frame(now: float) -> Image.Image:
+        number = 0
+        while number < len(scenes) - 1 and now >= scenes[number][0]:
+            now -= scenes[number][0]
+            number += 1
+        image = scenes[number][1](now)
+        if number and now < 0.45:
+            seconds, before = scenes[number - 1]
+            return change(before(seconds), image, ease(now / 0.45))
+        return image
+
+    return Film(sum(seconds for seconds, _ in scenes), frame, stills)
 
 
 # Story 1: contradicting lunch notes
@@ -136,7 +232,7 @@ def notes_static(sheet: Sheet, words: dict) -> Page:
     )
     end = page.text(
         words["hook"],
-        (x, y + h * 0.55, w, h * 0.25),
+        (x, y + h * 0.55, w, min(h * 0.25, h * 0.45 - 240 * u)),
         round(104 * u),
         theme["ink"],
         weight=900,
@@ -150,7 +246,7 @@ def notes_static(sheet: Sheet, words: dict) -> Page:
         weight=600,
         leading=1.14,
     )
-    _name(page, replace_top(sheet, y + h - 78 * u), words, theme["ink"], theme["ground"])
+    brand_name(page, replace_top(sheet, y + h - 78 * u), words, theme["ink"], theme["ground"])
     page.button(
         words["cta"],
         (x + w * 0.39, y + h - 104 * u, w * 0.61, 104 * u),
@@ -175,7 +271,7 @@ def notes_carousel(sheet: Sheet, words: dict) -> list[Page]:
     _stick(
         first, _notes(sheet, words, (x + w * 0.5, y + h * 0.66, w * 0.5, h * 0.36), 1, 370 * u, 1)
     )
-    _name(first, replace_top(sheet, y + h - 62 * u), words, theme["ink"], theme["ground"])
+    brand_name(first, replace_top(sheet, y + h - 62 * u), words, theme["ink"], theme["ground"])
 
     second = sheet.page()
     box = (x * 0.7, y * 0.4, sheet.size[0] - x * 1.4, sheet.size[1] - y * 0.8)
@@ -284,12 +380,12 @@ def notes_film(sheet: Sheet, words: dict) -> Film:
                 if grown > 0.05:
                     page.place(bowl(round(size), number).resize((round(size * grown),) * 2), spot)
             return page.image
-        return _slide_up(table.image, card.image, ease((now - close) / 0.45))
+        return slide_up(table.image, card.image, ease((now - close) / 0.45))
 
     return Film(close + 3.6, frame, [wall, table, card])
 
 
-def _slide_up(below: Image.Image, above: Image.Image, share: float) -> Image.Image:
+def slide_up(below: Image.Image, above: Image.Image, share: float) -> Image.Image:
     if share >= 1:
         return above
     result = below.copy()
@@ -463,7 +559,7 @@ def plan_static(sheet: Sheet, words: dict) -> Page:
     foot = y + h - 92 * u
     plan = Plan((x, end + 28 * u, w, foot - end - 56 * u), len(words["rooms"]))
     _draw_plan(page, sheet, plan, words, built=True, crossed=True)
-    _name(page, replace_top(sheet, foot + 22 * u), words, theme["ink"], theme["ground"])
+    brand_name(page, replace_top(sheet, foot + 22 * u), words, theme["ink"], theme["ground"])
     page.button(
         words["cta"], (x + w * 0.42, foot, w * 0.58, 92 * u), theme["button"], theme["button_ink"]
     )
@@ -477,7 +573,7 @@ def plan_carousel(sheet: Sheet, words: dict) -> list[Page]:
     first.text(
         words["hook"], (x, y, w, h * 0.8), round(172 * u), theme["ink"], weight=900, leading=0.94
     )
-    _name(first, replace_top(sheet, y + h - 62 * u), words, theme["ink"], theme["ground"])
+    brand_name(first, replace_top(sheet, y + h - 62 * u), words, theme["ink"], theme["ground"])
     pages = [first]
     for text, built in ((words["need"], True), (words["contrast"], False)):
         page = sheet.page()
@@ -554,7 +650,7 @@ def plan_film(sheet: Sheet, words: dict) -> Film:
                     )
                     image.paste(left.image.crop(area), area[:2])
             return image
-        return _slide_up(left.image, card.image, ease((now - close) / 0.45))
+        return slide_up(left.image, card.image, ease((now - close) / 0.45))
 
     return Film(close + 3.6, frame, [full, left, card])
 

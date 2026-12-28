@@ -16,7 +16,9 @@ dt { font-weight: 600; } dd { margin: 0; }
 </head>
 <body>
 <h1>Anzeigen {{ batch }}</h1>
-<p>{{ note }} Kampagne {{ campaign }}. <a href="contact_sheet.png">Übersicht als Bild</a></p>
+<p>{{ note }} Kampagne {{ campaign }}. Texte dazu: <a href="brief.json">Briefing</a>. Daten: <a href="index.csv">Tabelle</a>, <a href="index.json">JSON</a>, <a href="quality_report.json">Prüfbericht</a>.</p>
+<p>{{ report.passed_automatic_checks }} von {{ report.requested }} Anzeigen haben die automatische Prüfung bestanden. Kein Mensch hat sie bisher freigegeben. Erstellt in {{ report.seconds }} Sekunden, {{ report.reused }} davon unverändert übernommen, ohne bezahlte Dienste.</p>
+<p>Übersichten: {% for sheet in sheets %}<a href="{{ sheet }}">{{ sheet }}</a> {% endfor %}</p>
 <h2>Muss noch ein Mensch prüfen</h2>
 <ul>{% for item in human_review %}<li>{{ item }}</li>{% endfor %}</ul>
 {% for ad in creatives %}
@@ -29,9 +31,9 @@ dt { font-weight: 600; } dd { margin: 0; }
 <dt>Aufhänger</dt><dd>{{ ad.hook }}</dd>
 <dt>Format</dt><dd>{{ ad.format }}, {{ ad.platform }}</dd>
 <dt>Aufforderung</dt><dd>{{ ad.cta }}</dd>
-<dt>Formular</dt><dd><code>{{ ad.form_link }}</code></dd>
+<dt>Tracking</dt><dd><code>{{ ad.tracking_parameter }}</code></dd>
 </dl>
-{% if ad.approved %}<div class="files">{% for file in ad.files %}<a href="{{ file|urlencode }}">{% if ad.format == "video" %}<video src="{{ file|urlencode }}" controls muted playsinline></video>{% else %}<img src="{{ file|urlencode }}" alt="{{ ad.hook }}, Bild {{ forloop.counter }}">{% endif %}</a>{% endfor %}</div>{% endif %}
+{% if ad.approved %}<div class="files">{% for file in ad.files %}<a href="{{ file|urlencode }}">{% if ad.format == "video" %}<video preload="metadata" src="{{ file|urlencode }}" controls muted playsinline></video>{% else %}<img src="{{ file|urlencode }}" alt="{{ ad.hook }}, Bild {{ forloop.counter }}">{% endif %}</a>{% endfor %}</div>{% endif %}
 </section>
 {% endfor %}
 </body>

@@ -1,6 +1,7 @@
 """The creative engine: which briefs are refused, what is rendered, and what the index promises."""
 
 import copy
+import csv
 import json
 import re
 import shutil
@@ -444,3 +445,171 @@ def test_the_creative_id_reaches_the_form_and_the_test_lead(client, pilot):
     details = {"name": "Test", "company": "Test", "email": "t@example.com", "headcount": 80}
     client.post("/", {**form.initial, **details})
     assert Lead.objects.get().creative_id == key
+
+
+# The batch of thirty ads
+
+
+LAUNCH = BRIEFS / "launch.json"
+
+
+@pytest.fixture
+def launch():
+    return json.loads(LAUNCH.read_text(encoding="utf-8"))
+
+
+def stories_with(batch, *names, form="static"):
+    batch["stories"] = [story for story in batch["stories"] if story["story"] in names]
+    for number in range(len(batch["stories"])):
+        only(batch, number, form)
+    return batch
+
+
+def test_the_launch_brief_has_ten_stories_in_all_formats_on_both_platforms(launch):
+    _, creatives = rules.read_batch(LAUNCH, CAMPAIGN["offer"]["cta"])
+    assert len({ad.creative_id for ad in creatives}) == 30
+    for form in rules.FORMATS:
+        same = [ad for ad in creatives if ad.format == form]
+        assert len({ad.story for ad in same}) == 10
+        assert sorted(ad.platform for ad in same) == ["linkedin"] * 5 + ["meta"] * 5
+    assert len({story["layout"] for story in launch["stories"]}) == 10
+    assert {ad.persona for ad in creatives} == {"Office Manager", "HR", "CFO"}
+    assert rules.find_duplicates(creatives) == {}
+    plan = json.loads((BRIEFS / "story_plan.json").read_text(encoding="utf-8"))["stories"]
+    assert {(s["story"], s["hook"], s["persona"]) for s in plan} == {
+        (s["story"], s["hook"], s["persona"]) for s in launch["stories"]
+    }
+
+
+@pytest.mark.parametrize("platform", ["meta", "linkedin"])
+@pytest.mark.parametrize(
+    "name", [story["layout"] for story in json.loads(LAUNCH.read_text())["stories"]]
+)
+def test_every_layout_is_readable_on_both_platforms(name, platform):
+    """Pictures and the resting moments of the films, so an ad can move to the other platform."""
+    _, creatives = rules.read_batch(LAUNCH, CAMPAIGN["offer"]["cta"])
+    formats, brand = rules.load_settings("formats"), rules.load_settings("brand")
+    for ad in (ad for ad in creatives if ad.layout == name):
+        assert rules.check_copy(ad, CAMPAIGN, set()) + rules.check_spelling(ad) == []
+        wanted = formats["platforms"][platform][ad.format]
+        sheet = layouts.Sheet(
+            tuple(wanted["size"]), tuple(wanted["safe"]), brand["themes"][ad.theme]
+        )
+        words = rules.prepare(ad, CAMPAIGN)
+        drawn = studio.LAYOUTS[name][ad.format](sheet, words)
+        pages = [drawn] if isinstance(drawn, draw.Page) else getattr(drawn, "stills", drawn)
+        assert [p for page in pages for p in checks.check_page(page, sheet.safe)] == []
+        assert checks.check_message(pages, words) == []
+        assert {page.size for page in pages} == {sheet.size}
+        if ad.format != "static":
+            assert "7,90 bis 10,40 €" in {text.text for text in pages[-1].texts}
+
+
+@pytest.mark.parametrize("name", ["gewerbegebiet", "quittungen"])
+def test_the_new_films_play_to_a_still_end_card(make, launch, name):
+    [ad] = make(stories_with(launch, name, form="video")).entries
+    assert ad["reasons"] == []
+    assert ad["measured"]["frames"] == round(ad["measured"]["seconds"] * 25)
+
+
+def test_a_batch_carries_everything_a_reviewer_needs(make, launch):
+    result = make(stories_with(launch, "umzug", "regen", form="carousel"))
+    report = json.loads((result.folder / "quality_report.json").read_text(encoding="utf-8"))
+    assert report["passed_automatic_checks"] == report["human_review_open"] == 2
+    assert report["cost"]["paid_services_eur"] == 0
+    assert (result.folder / "brief.json").read_bytes() == (
+        result.folder.parents[1] / "brief.json"
+    ).read_bytes()
+    rows = list(csv.DictReader((result.folder / "index.csv").open(encoding="utf-8")))
+    assert [row["creative_id"] for row in rows] == ["NUE-05-CAROUSEL", "NUE-08-CAROUSEL"]
+    for row in rows:
+        assert all(row.values())
+        assert row["human_review"] == "open"
+        assert row["tracking_parameter"] == f"creative_id={row['creative_id']}"
+        assert all((result.folder / name).is_file() for name in row["files"].split())
+
+
+def test_a_batch_without_any_approved_ad_still_reports(make, launch):
+    batch = stories_with(launch, "regen")
+    batch["stories"][0]["hook"] = "Heute gratis"
+    result = make(batch)
+    report = json.loads((result.folder / "quality_report.json").read_text(encoding="utf-8"))
+    assert report["passed_automatic_checks"] == 0
+    assert list(report["rejected"]) == ["NUE-08-STATIC"]
+
+
+def test_a_changed_hook_and_persona_keep_the_earlier_batch(make, launch):
+    batch = stories_with(launch, "mikrowelle", "umzug", "regen")
+    first = make(batch, "first")
+    before = {path: path.read_bytes() for path in first.folder.rglob("*") if path.is_file()}
+    batch["stories"][0]["hook"] = "Zwölf Dosen. Eine Mikrowelle."
+    batch["stories"][1]["persona"] = "HR"
+    path = first.folder.parents[1] / "changed.json"
+    path.write_text(json.dumps(batch), encoding="utf-8")
+    second = studio.make_batch(path, "second", CAMPAIGN, set(), "first")
+    assert [ad["approved"] for ad in second.entries] == [True] * 3
+    assert [ad["reused"] for ad in second.entries] == [False, False, True]
+    same = [
+        a["digests"] == b["digests"] for a, b in zip(first.entries, second.entries, strict=True)
+    ]
+    assert same == [False, False, True]
+    assert {p: p.read_bytes() for p in first.folder.rglob("*") if p.is_file()} == before
+    with pytest.raises(rules.BriefProblem, match="no batch missing"):
+        studio.make_batch(path, "third", CAMPAIGN, set(), "missing")
+
+
+def test_the_same_ad_under_another_id_does_not_count(make, launch):
+    batch = stories_with(launch, "regen")
+    twin = copy.deepcopy(batch["stories"][0])
+    twin.update(story="regen_2", angle="Regen", hook=twin["hook"].replace(" ", "  "))
+    twin["creatives"][0].update(creative_id="NUE-99", platform="meta")
+    batch["stories"].append(twin)
+    first, second = make(batch).entries
+    assert first["approved"]
+    assert second["reasons"] == ["the same ad as NUE-08-STATIC"]
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ({"cta": "Lunch-Budget berechnen"}, "does not fit the persona HR"),
+        ({"cta": "Jetzt kaufen"}, "not approved"),
+        ({"facts": ["plan", "choice", "price"]}, "delivery in Nürnberg is not confirmed"),
+        ({"hook": "Wir liefern bei jedem Wetter."}, "delivery in Nürnberg is not confirmed"),
+        ({"hook": "Es regnet im im Hof."}, "repeated word"),
+        ({"hook": "Es regnet , immer noch."}, "punctuation"),
+        ({"hook": "Mittagessen fuer alle."}, "umlauts"),
+    ],
+)
+def test_unfit_calls_to_action_deliveries_and_slips_are_rejected(make, launch, change, reason):
+    batch = stories_with(launch, "regen")
+    batch["stories"][0].update(change)
+    [ad] = make(batch).entries
+    assert not ad["approved"]
+    assert any(reason in found for found in ad["reasons"]), ad["reasons"]
+
+
+def test_shapes_over_text_and_real_backgrounds_are_checked():
+    page = draw.Page((1080, 1080), "#ffffff")
+    page.text("Unter der Schale", (100, 100, 800, 100), 80, "#141414")
+    page.place(draw.bowl(300, 1), (300, 150))
+    page.shape("rounded", (100, 500, 800, 200), "#141414")
+    page.text("Dunkel auf dunkel", (120, 540, 700, 100), 80, "#043020", on="#ffffff")
+    found = checks.check_page(page, (0, 0, 0, 0))
+    assert "text is covered: Unter der Schale" in found
+    assert "too little contrast: Dunkel auf dunkel" in found
+
+
+def test_an_ad_without_hook_sender_or_call_to_action_is_found():
+    words = {"hook": "Aufhänger", "cta": "Weiter", "name": "Absender", "persona": "Botschaft"}
+    page = draw.Page((1080, 1080), "#ffffff")
+    page.text("Etwas anderes", (100, 100, 800, 100), 80, "#141414")
+    found = " ".join(checks.check_message([page], words))
+    for missing in ("hook", "call to action", "sender", "persona"):
+        assert missing in found
+
+
+def test_identical_files_stop_the_batch(tmp_path):
+    ad = {"approved": True, "format": "static", "files": [], "digests": {"a": "1"}}
+    found = checks.check_index(tmp_path, [{**ad, "creative_id": "A"}, {**ad, "creative_id": "B"}])
+    assert found == ["B looks exactly like A"]

@@ -14,13 +14,16 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("brief", type=Path, help="JSON file with one story or a batch.")
         parser.add_argument("--output", required=True, help="Folder name below var/creatives.")
+        parser.add_argument(
+            "--reuse", help="Copy unchanged ads from this earlier batch, which stays as it is."
+        )
         parser.add_argument("--campaign", help="Campaign version. Optional if there is only one.")
 
-    def handle(self, *args, brief, output, campaign, **options):
+    def handle(self, *args, brief, output, campaign, reuse=None, **options):
         settings = find_campaign(campaign).as_settings()
         companies = set(Company.objects.values_list("name", flat=True))
         try:
-            result = make_batch(brief, output, settings, companies)
+            result = make_batch(brief, output, settings, companies, reuse)
         except BriefProblem as problem:
             raise CommandError(str(problem)) from problem
         for ad in result.entries:
