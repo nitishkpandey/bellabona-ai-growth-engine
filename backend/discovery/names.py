@@ -7,7 +7,8 @@ from urllib.parse import unquote, urlsplit
 from crm.contacts import plain_words
 
 STREET_OF = re.compile(
-    r"\b\w+(?:-\w+)*-(?:stra(?:ß|ss)e|str|platz|weg|allee|ring|ufer|damm|gasse|chaussee|promenade)\b",
+    r"\b\w+(?:-\w+)*-(?:stra(?:ß|ss)e|str|platz|weg|allee|ring|ufer|damm|gasse|chaussee|promenade"
+    r"|hof|markt|steig|stieg|steg|pfad|br(?:ü|ue)cke|park|kai)\b",
     re.I,
 )
 

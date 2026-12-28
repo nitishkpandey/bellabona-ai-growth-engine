@@ -43,6 +43,8 @@ def test_a_mixed_file_with_such_a_street_is_stored_once(employers, save):  # noq
         ("Manfred Fuchs", "Manfred-Fuchs-Platz"),
         ("Max Muster", "28359 Bremen, Erika-Muster-Str. 5"),
         ("Max Beispiel", "Clara-Beispiel-Straße 12a"),
+        ("Max Beispiel", "Clara-Beispiel-Hof 3"),
+        ("Max Beispiel", "Clara-Beispiel-Brücke 1"),
         ("Max Beispiel", "An der Clara-Beispiel-Allee 3"),
     ],
 )
