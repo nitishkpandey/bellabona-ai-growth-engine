@@ -4,7 +4,7 @@ from pathlib import Path
 
 import imageio_ffmpeg
 
-from creative.layouts import Film
+from engines.creative_engine.templates.shared import Film
 
 
 def save(film: Film, folder: Path, size: tuple[int, int], fps: int) -> list[Path]:

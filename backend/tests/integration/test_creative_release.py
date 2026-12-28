@@ -6,9 +6,9 @@ from django.contrib.auth.models import Permission, User
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 
-from creative.experiments.results import visible_content
 from creative.models import CreativeRelease, CreativeVersion
 from engines.creative_engine import copywriter
+from engines.creative_engine.results import visible_content
 
 pytestmark = pytest.mark.django_db
 BRIEF = settings.BASE_DIR / "creative" / "briefs" / "launch.json"

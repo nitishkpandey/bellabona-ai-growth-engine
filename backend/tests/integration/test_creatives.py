@@ -14,9 +14,9 @@ from django.core.management import CommandError
 from django.test import override_settings
 from PIL import Image
 
-from creative import draw, layouts
-from engines.creative_engine import copywriter, export, quality
+from engines.creative_engine import copywriter, draw, export, quality
 from engines.creative_engine.renderers import video
+from engines.creative_engine.templates import shared as layouts
 from inbound.models import Lead
 
 BRIEFS = project.BASE_DIR / "creative" / "briefs"

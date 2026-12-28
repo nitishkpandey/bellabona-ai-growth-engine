@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-ASSETS = Path(__file__).parent / "assets"
+ASSETS = Path(__file__).parents[2] / "creative" / "assets"
 SHARP = 3  # Shapes are drawn larger and scaled down, because Pillow does not smooth edges.
 MIN_CONTRAST = 4.5  # WCAG AA for normal text.
 Corners = tuple[tuple[float, float], ...]

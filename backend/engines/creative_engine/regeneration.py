@@ -12,10 +12,10 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from core.llm.local_model import ModelProblem, ask_model
-from creative.experiments.results import visible_content
 from creative.models import CreativeVersion, PerformanceResult
 from engines.creative_engine.copywriter import Creative, check_copy, check_spelling
 from engines.creative_engine.copywriter import load_settings as load_creative_settings
+from engines.creative_engine.results import visible_content
 
 from .feedback import SHARES, divide, needed_sample
 

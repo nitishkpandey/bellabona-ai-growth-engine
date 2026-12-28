@@ -2,7 +2,7 @@ from pathlib import Path
 
 from django.core.management import BaseCommand, CommandError
 
-from creative.experiments.results import ResultProblem, import_results
+from engines.creative_engine.results import ResultProblem, import_results
 
 
 class Command(BaseCommand):

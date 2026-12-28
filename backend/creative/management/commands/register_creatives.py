@@ -1,8 +1,8 @@
 from django.core.management import BaseCommand, CommandError
 
-from creative.experiments.results import ResultProblem, register_batch
 from crm.management.commands._shared import find_campaign
 from engines.creative_engine.copywriter import BriefProblem
+from engines.creative_engine.results import ResultProblem, register_batch
 
 
 class Command(BaseCommand):

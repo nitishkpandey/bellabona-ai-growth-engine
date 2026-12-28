@@ -288,7 +288,9 @@ unset BACKEND_DB
 | `outreach/voice_audio.py` | The spoken call and its private recordings |
 | `outreach/voice_views.py` | Staff page for the call |
 | `engines/creative_engine/copywriter.py`, `settings/` | What a brief needs and what an ad may say |
-| `creative/draw.py`, `layouts.py`, `briefs/` | Text, illustrations, compositions and the planned ads |
+| `engines/creative_engine/draw.py`, `templates/` | Text, illustrations and compositions |
+| `engines/creative_engine/results.py`, `report.py`, `simulation.py` | Imported and simulated ad results, and their report |
+| `creative/briefs/`, `creative/assets/` | The planned ads and the fonts |
 | `engines/creative_engine/quality.py` | Checks of finished files |
 | `engines/creative_engine/export.py`, `renderers/` | Output folder, index and the files of each format |
 | `engines/inbound_engine/calculator.py` | Employer costs and break-even. No Django or database |

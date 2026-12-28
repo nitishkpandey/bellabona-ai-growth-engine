@@ -19,12 +19,12 @@ from django.core.exceptions import ValidationError
 from django.template.loader import render_to_string
 from PIL import Image
 
-from creative.draw import MissingAsset, Page
-from creative.layouts import LAYOUTS as FIRST
-from creative.layouts import Film, Sheet
-from creative.layouts_around import AROUND
-from creative.layouts_office import OFFICE
 from creative.models import CreativeVersion
+from engines.creative_engine.draw import MissingAsset, Page
+from engines.creative_engine.templates.around import AROUND
+from engines.creative_engine.templates.office import OFFICE
+from engines.creative_engine.templates.shared import LAYOUTS as FIRST
+from engines.creative_engine.templates.shared import Film, Sheet
 from inbound.models import identifier
 
 from .copywriter import (
@@ -164,9 +164,10 @@ def content_digest(creative: Creative, words: dict) -> str:
 
 def _fingerprint(creative: Creative, words: dict) -> str:
     """Changes whenever the brief, the campaign, the settings, a font or the program changes."""
+    code = ("*.py", "renderers/*.py", "templates/*.py")
     parts = [_content(creative, words)]
     for folder in (Path(__file__).parent, settings.BASE_DIR / "creative"):
-        for pattern in ("*.py", "renderers/*.py", "settings/*.json", "assets/*.ttf"):
+        for pattern in (*code, "settings/*.json", "assets/*.ttf"):
             parts += [path.read_bytes() for path in sorted(folder.glob(pattern))]
     return hashlib.sha256(b"\0".join(parts)).hexdigest()[:16]
 

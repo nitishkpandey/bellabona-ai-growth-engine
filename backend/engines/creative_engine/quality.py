@@ -7,7 +7,7 @@ from pathlib import Path
 import imageio_ffmpeg
 from PIL import Image, ImageStat
 
-from creative.draw import MIN_CONTRAST, Corners, Page, Text
+from engines.creative_engine.draw import MIN_CONTRAST, Corners, Page, Text
 
 SMALLEST_TEXT = 26  # Pixels on a 1080 wide picture, about what stays readable on a phone.
 
