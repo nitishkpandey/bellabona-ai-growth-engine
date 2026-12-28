@@ -7,11 +7,11 @@ import json
 import pytest
 
 from crm.models import Contact, Evidence, Site
-from crm.services import run_campaign
-from discovery.audit import audit_sample, review_csv, summary
 from discovery.models import Candidate
-from discovery.services import choose_sample, discover, promote_sample
 from discovery.web import Fetcher, Page, Reply, Skipped
+from engines.lead_engine.discovery import choose_sample, discover, promote_sample
+from engines.lead_engine.enrichment import audit_sample, review_csv, summary
+from engines.lead_engine.verification import run_campaign
 from tests.integration.test_discovery import extract, office  # noqa: F401
 
 HOME = "https://alpha.example/"

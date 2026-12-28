@@ -12,13 +12,15 @@ from crm.coverage import coverage_warning
 from crm.management.commands._shared import find_campaign, refuse_working_database
 from crm.signals import signal_age_limits
 from discovery import shortlist
-from discovery.audit import audit_sample, sampled
 from discovery.management.commands.audit_sample import _write_private, read_limits
 from discovery.management.commands.check_sources import _csv
 from discovery.models import Candidate, DiscoveryRun, ResearchRank
 from discovery.osm import SourceProblem, fetch_extract
 from discovery.research import facts_on_file, save_research
-from discovery.services import (
+from discovery.targets import TargetProblem, import_targets, read_targets
+from discovery.web import Fetcher
+from engines.lead_engine.deduplication import split_name
+from engines.lead_engine.discovery import (
     candidates_of,
     discover,
     existing_site,
@@ -26,9 +28,7 @@ from discovery.services import (
     promote_sample,
     research_queue,
 )
-from discovery.targets import TargetProblem, import_targets, read_targets
-from discovery.web import Fetcher
-from engines.lead_engine.deduplication import split_name
+from engines.lead_engine.enrichment import audit_sample, sampled
 from outreach.sequences import COPY, Batch, choose_steps, create_sequences, sequences_to_csv
 from outreach.services import load_copy
 

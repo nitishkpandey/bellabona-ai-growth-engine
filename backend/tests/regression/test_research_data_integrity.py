@@ -17,11 +17,10 @@ from creative import rules
 from crm import contacts
 from crm.importers import import_sites
 from crm.models import Company, Contact, Evidence, Site
-from discovery import audit, services
 from discovery.models import Candidate, DiscoveryRun
 from discovery.targets import import_targets
 from discovery.web import Fetcher, Forbidden, Reply
-from engines.lead_engine import decision_makers, headcount
+from engines.lead_engine import decision_makers, discovery, enrichment, headcount
 from inbound.models import FollowUpTask, Lead
 from planning import overview, report
 from planning.economics import Model
@@ -53,7 +52,7 @@ class Banning(FakeWeb):
 
 def test_a_ban_behind_a_redirect_names_both_websites():
     web = Banning({}, {HOME: "https://alpha-group.example/"})
-    visit = audit._visit("alpha.example", web)
+    visit = enrichment._visit("alpha.example", web)
     assert set(visit.banned) == {HOME, "https://alpha-group.example/"}
     assert set(web.forgotten) == {HOME, "https://alpha-group.example/"}
 
@@ -89,12 +88,12 @@ def test_a_ban_on_one_page_removes_what_came_from_it(campaign, extract, extra_pa
     }
     pages[page] = pages.get(page, "") + staff
     path = extract((10, 0.01, office("Alpha GmbH", website="alpha.example")))
-    run = services.discover(campaign, path)
-    services.choose_sample(run, size=1, seed=1)
-    services.promote_sample(run)
+    run = discovery.discover(campaign, path)
+    discovery.choose_sample(run, size=1, seed=1)
+    discovery.promote_sample(run)
 
     def sources(banned):
-        audit.audit_sample(run, Banning(pages, banned), extra_pages=extra_pages)
+        enrichment.audit_sample(run, Banning(pages, banned), extra_pages=extra_pages)
         found = Evidence.objects.filter(field="site_staff")
         return set(found.values_list("source_url", flat=True))
 
@@ -206,7 +205,7 @@ def test_another_spelling_of_the_city_finds_the_same_research(campaign, make_sit
     known = report.market_for("Nürnberg", report.read_json(report.ASSUMPTIONS))
     assert report.market_for("Nuremberg", report.read_json(report.ASSUMPTIONS)) == known
     assert overview._forecast("Nuremberg") == overview._forecast("Nürnberg") is not None
-    from crm.services import run_campaign
+    from engines.lead_engine.verification import run_campaign
 
     make_site("a")
     run = run_campaign(campaign, "research")
@@ -218,9 +217,9 @@ def test_another_spelling_adds_no_second_site(campaign, extract, make_site):  # 
     site = make_site("hand", address="Teststraße 1")
     Company.objects.filter(pk=site.company_id).update(name="Alpha GmbH")
     Site.objects.filter(pk=site.pk).update(search_city="Nürnberg")
-    assert services.seed_names("Nuremberg") == ["Alpha GmbH"]
+    assert discovery.seed_names("Nuremberg") == ["Alpha GmbH"]
     path = extract((10, 0.01, office("Alpha GmbH")))
-    services.discover(rename(campaign, "Nuremberg"), path)
+    discovery.discover(rename(campaign, "Nuremberg"), path)
     assert Candidate.objects.get().status == Candidate.Status.KNOWN
 
 
@@ -266,8 +265,8 @@ def test_going_back_with_two_campaigns_explains_itself(campaign):
 
 
 def test_the_start_page_counts_the_newest_run_and_companies_once(campaign, research):
-    from crm.services import run_campaign
     from discovery.models import ResearchRank
+    from engines.lead_engine.verification import run_campaign
 
     old, new = run_campaign(campaign, "research"), run_campaign(campaign, "research")
     ResearchRank.objects.create(

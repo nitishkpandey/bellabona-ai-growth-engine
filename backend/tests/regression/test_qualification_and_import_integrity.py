@@ -8,8 +8,8 @@ from django.core.management import CommandError, call_command
 from django.db import DatabaseError, connection, transaction
 
 from crm.models import Contact, Site
-from crm.services import run_campaign
 from engines.lead_engine.export import safe_cell
+from engines.lead_engine.verification import run_campaign
 
 
 def only_result(campaign, data_class="research"):

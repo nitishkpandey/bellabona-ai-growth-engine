@@ -13,10 +13,10 @@ from django.db.migrations.executor import MigrationExecutor
 from django.utils import timezone
 
 from crm.models import Campaign, CampaignRun, Contact, ErasedContact, Evidence, ScoreResult, Site
-from crm.services import run_campaign
-from discovery.audit import audit_sample
 from discovery.models import Candidate, DiscoveryRun, ResearchRank
-from discovery.services import discover, promote_sample
+from engines.lead_engine.discovery import discover, promote_sample
+from engines.lead_engine.enrichment import audit_sample
+from engines.lead_engine.verification import run_campaign
 from outreach.models import Draft
 from tests.integration.test_audit import FakeWeb
 from tests.integration.test_discovery import extract, office  # noqa: F401
@@ -686,7 +686,7 @@ def test_a_place_already_in_the_crm_keeps_its_record(employers, save, campaign):
 
 
 def test_the_newest_spelling_of_a_city_decides(employers, campaign, places):  # noqa: F811
-    from discovery.services import candidates_of
+    from engines.lead_engine.discovery import candidates_of
 
     (only,) = employers(1)
     old = Candidate.objects.get()

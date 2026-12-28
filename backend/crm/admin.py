@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 
 from engines.lead_engine.export import run_to_csv
+from engines.lead_engine.verification import run_campaign
 
 from .coverage import same_place
 from .models import (
@@ -21,7 +22,6 @@ from .models import (
     ScoreResult,
     Site,
 )
-from .services import run_campaign
 
 HTTPS_LINKS = {models.URLField: {"assume_scheme": "https"}}
 

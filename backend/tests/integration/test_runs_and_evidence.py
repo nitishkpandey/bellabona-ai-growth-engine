@@ -4,7 +4,7 @@ from django.db import DatabaseError, IntegrityError, transaction
 from django.utils import timezone
 
 from crm.models import Campaign, CampaignRun, Company, Contact, Evidence, ScoreResult, Site
-from crm.services import run_campaign
+from engines.lead_engine.verification import run_campaign
 
 
 def factor(result, name):

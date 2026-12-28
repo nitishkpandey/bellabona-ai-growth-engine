@@ -6,7 +6,7 @@ from django.conf import settings
 from django.core.management import CommandError, call_command
 
 from crm.models import Campaign, Company, Contact, Evidence, Site
-from crm.services import run_campaign
+from engines.lead_engine.verification import run_campaign
 
 SITES = settings.CAMPAIGNS_DIR / "sites.example.csv"
 DEVELOPMENT = settings.TEST_DATA_DIR / "development.json"

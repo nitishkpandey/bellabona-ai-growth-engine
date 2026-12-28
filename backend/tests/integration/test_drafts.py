@@ -11,7 +11,7 @@ from django.urls import reverse
 
 from crm.models import Contact
 from crm.safety import external_action
-from crm.services import run_campaign
+from engines.lead_engine.verification import run_campaign
 from outreach.models import Draft
 from outreach.services import create_email_draft
 

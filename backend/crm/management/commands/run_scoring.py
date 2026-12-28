@@ -1,7 +1,7 @@
 from django.core.management import BaseCommand
 
 from crm.models import DataClass
-from crm.services import run_campaign
+from engines.lead_engine.verification import run_campaign
 
 from ._shared import find_campaign
 

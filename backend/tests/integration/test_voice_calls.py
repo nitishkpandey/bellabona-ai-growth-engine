@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from crm.models import CampaignRun, Company, Contact, Evidence, Site
 from crm.safety import external_action
-from crm.services import run_campaign
+from engines.lead_engine.verification import run_campaign
 from outreach import calls, german
 from outreach.models import Draft, SimulatedBooking, VoiceCall
 from outreach.understanding import ModelProblem, Understanding

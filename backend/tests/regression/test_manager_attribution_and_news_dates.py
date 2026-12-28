@@ -5,11 +5,11 @@ import datetime as dt
 import pytest
 
 from crm.models import Contact, Site
-from discovery.audit import audit_sample
 from discovery.extract import page_text
-from discovery.services import choose_sample, discover, promote_sample
 from discovery.web import Reply
 from engines.lead_engine.decision_makers import executive
+from engines.lead_engine.discovery import choose_sample, discover, promote_sample
+from engines.lead_engine.enrichment import audit_sample
 from engines.lead_engine.signals import signals
 from tests.integration.test_audit import HOME, PAGES, FakeWeb, audit_of, sampled  # noqa: F401
 from tests.integration.test_discovery import extract, office  # noqa: F401

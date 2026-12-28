@@ -9,8 +9,8 @@ from django.urls import reverse
 
 from crm.models import Company, Contact, Site
 from crm.safety import external_action
-from crm.services import run_campaign
 from engines.lead_engine.export import run_to_csv
+from engines.lead_engine.verification import run_campaign
 from inbound.models import FollowUpTask, Lead
 
 form_site = pytest.mark.urls("inbound.urls")

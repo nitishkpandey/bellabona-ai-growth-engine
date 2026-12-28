@@ -13,7 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from crm.models import CampaignRun, Contact, ScoreResult
-from crm.services import run_campaign
+from engines.lead_engine.verification import run_campaign
 from outreach.models import Draft
 from outreach.services import create_email_draft
 

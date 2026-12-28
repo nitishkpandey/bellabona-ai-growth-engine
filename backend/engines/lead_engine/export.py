@@ -5,7 +5,7 @@ import io
 import re
 
 from crm.models import CampaignRun, Contact
-from crm.services import is_verified_buyer
+from engines.lead_engine.verification import is_verified_buyer
 
 # ASCII and full-width characters that make a spreadsheet treat a cell as a formula. Spaces and
 # quotes before them are ignored. A semicolon, tab or line break may start a new cell, depending

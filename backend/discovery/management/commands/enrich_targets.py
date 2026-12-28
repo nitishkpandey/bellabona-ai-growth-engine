@@ -9,14 +9,14 @@ from django.core.management import BaseCommand, CommandError
 
 from crm.management.commands._shared import find_campaign
 from crm.models import DataClass, Evidence
-from crm.services import run_campaign
-from discovery.audit import audit_sample, review_csv, sampled, summary
 from discovery.management.commands.audit_sample import _write_private, read_limits
 from discovery.osm import SourceProblem, region_slug
 from discovery.targets import TargetProblem, import_targets, read_targets
 from discovery.web import Fetcher
+from engines.lead_engine.enrichment import audit_sample, review_csv, sampled, summary
 from engines.lead_engine.export import safe_cell
 from engines.lead_engine.headcount import precision
+from engines.lead_engine.verification import run_campaign
 
 
 def _evidence(run) -> list[dict]:

@@ -5,7 +5,7 @@ import json
 import pytest
 
 from crm.models import CampaignRun
-from crm.services import run_campaign
+from engines.lead_engine.verification import run_campaign
 from outreach import calls
 from outreach.models import Draft
 from outreach.services import create_email_draft

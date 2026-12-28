@@ -5,9 +5,9 @@ from datetime import date
 import pytest
 
 from crm.models import Site
-from discovery.audit import sampled
 from discovery.targets import import_targets
 from engines.lead_engine.canteen import canteen
+from engines.lead_engine.enrichment import sampled
 from engines.lead_engine.headcount import staff_claims
 from engines.lead_engine.signals import signals
 from tests.integration.test_discovery import extract  # noqa: F401
@@ -65,8 +65,8 @@ def test_city_total_cannot_complete_site(campaign, path):  # noqa: F811
     import csv
     import io
 
-    from crm.services import run_campaign
-    from discovery.audit import audit_sample, review_csv
+    from engines.lead_engine.enrichment import audit_sample, review_csv
+    from engines.lead_engine.verification import run_campaign
     from tests.integration.test_audit import FakeWeb
     from tests.integration.test_targets import HOME, PAGES
 

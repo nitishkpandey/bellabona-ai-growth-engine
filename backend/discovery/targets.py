@@ -18,10 +18,16 @@ from django.utils.text import slugify
 from crm.coverage import same_place
 from crm.models import Campaign, DataClass, Evidence, Site
 from engines.lead_engine.deduplication import address_key, distance_m, same_company
+from engines.lead_engine.discovery import (
+    city_centre,
+    company_for,
+    coverage_problem,
+    save_candidates,
+    seed_names,
+)
 
 from . import osm
 from .models import Candidate, DiscoveryRun
-from .services import city_centre, company_for, coverage_problem, save_candidates, seed_names
 
 REQUIRED = ("company", "industry", "website", "address", "city", "address_source")
 MUST_AGREE = ("website", "industry", "postal_code")  # Between repeated rows.

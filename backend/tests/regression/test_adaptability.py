@@ -3,7 +3,7 @@
 import copy
 
 from crm.models import CampaignRun, Evidence
-from crm.services import run_campaign
+from engines.lead_engine.verification import run_campaign
 
 
 def eligibility(run):

@@ -13,7 +13,11 @@ from django.utils.text import slugify
 
 from crm.coverage import same_place
 from crm.models import Campaign, Company, DataClass, Evidence, Site
-from engines.lead_engine.deduplication import (
+from discovery.models import Candidate, DiscoveryRun
+from discovery.osm import RawPlace, read_places, read_source, region_slug
+from discovery.web import base_domain
+
+from .deduplication import (
     SAME_SPOT_M,
     address_key,
     distance_m,
@@ -21,10 +25,6 @@ from engines.lead_engine.deduplication import (
     similar_name,
     split_name,
 )
-
-from .models import Candidate, DiscoveryRun
-from .osm import RawPlace, read_places, read_source, region_slug
-from .web import base_domain
 
 TYPES = json.loads((Path(__file__).parent / "office_types.json").read_text(encoding="utf-8"))
 AGENCY_NAME = re.compile(r"personal|zeitarbeit|staffing|recruit", re.I)

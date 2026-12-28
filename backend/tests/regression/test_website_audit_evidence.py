@@ -7,13 +7,13 @@ import io
 import pytest
 
 from crm.models import Contact, Evidence, Site
-from crm.services import run_campaign
-from discovery.audit import audit_sample, review_csv, summary
-from discovery.services import choose_sample, discover
 from engines.lead_engine.canteen import canteen
 from engines.lead_engine.decision_makers import executive
+from engines.lead_engine.discovery import choose_sample, discover
+from engines.lead_engine.enrichment import audit_sample, review_csv, summary
 from engines.lead_engine.headcount import staff_claims
 from engines.lead_engine.signals import signals
+from engines.lead_engine.verification import run_campaign
 from tests.integration.test_audit import HOME, PAGES, FakeWeb, audit_of, sampled  # noqa: F401
 from tests.integration.test_discovery import extract, office  # noqa: F401
 

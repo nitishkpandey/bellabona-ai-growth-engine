@@ -7,9 +7,9 @@ from xml.sax.saxutils import quoteattr
 import pytest
 
 from crm.models import Company, Evidence, Site
-from crm.services import run_campaign
 from discovery.models import Candidate
-from discovery.services import choose_sample, discover, promote_sample
+from engines.lead_engine.discovery import choose_sample, discover, promote_sample
+from engines.lead_engine.verification import run_campaign
 
 CENTRE = (49.45, 11.08)
 

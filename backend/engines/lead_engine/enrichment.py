@@ -13,17 +13,17 @@ from django.db import transaction
 
 from crm.contacts import add_contact
 from crm.models import CampaignRun, Company, DataClass, Evidence, Site
-from crm.services import build_facts
 from crm.signals import signal_age_limits
-from engines.lead_engine import canteen, decision_makers, headcount, signals
-from engines.lead_engine.deduplication import contains_address, mentions, similar_name
-from engines.lead_engine.export import safe_cell
+from discovery import extract, shortlist
+from discovery.models import Candidate, DiscoveryRun
+from discovery.names import hide_names, hide_page, with_last_names
+from discovery.shortlist import contact_kind
+from discovery.web import Forbidden, Page, Skipped, base_domain
 
-from . import extract, shortlist
-from .models import Candidate, DiscoveryRun
-from .names import hide_names, hide_page, with_last_names
-from .shortlist import contact_kind
-from .web import Forbidden, Page, Skipped, base_domain
+from . import canteen, decision_makers, headcount, signals
+from .deduplication import contains_address, mentions, similar_name
+from .export import safe_cell
+from .verification import build_facts
 
 # The legal pages come first, because they may forbid reading the rest.
 ORDER = ("imprint", "terms", "location", "about", "career", "news")

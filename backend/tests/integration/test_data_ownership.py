@@ -3,6 +3,7 @@
 import datetime as dt
 import threading
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from django.contrib.admin.models import CHANGE, LogEntry
@@ -14,11 +15,12 @@ from django.utils import timezone
 
 from crm import contacts
 from crm.models import Company, Contact, ErasedContact, Evidence
-from discovery import research, services
+from discovery import research
 from discovery.models import Candidate, DiscoveryRun
 from discovery.names import hide_names
 from discovery.shortlist import FactProblem, parse_facts
 from engines.inbound_engine import lead_capture
+from engines.lead_engine import discovery
 from inbound.models import Lead
 from inbound.transfer import import_lines, leads_as_lines
 from inbound.views import health
@@ -128,8 +130,8 @@ def place(campaign):
 def test_companies_of_the_same_name_share_contacts_only_if_they_are_one(
     place, city, website, shared
 ):
-    first = services.site_for(place(1, "Nürnberg", "https://alpha.example")).company
-    second = services.site_for(place(2, city, website)).company
+    first = discovery.site_for(place(1, "Nürnberg", "https://alpha.example")).company
+    second = discovery.site_for(place(2, city, website)).company
     assert (first == second) is shared
 
 
@@ -151,7 +153,7 @@ def test_the_migration_leaves_rows_that_a_person_edited(place, make_site, admin_
 
     from django.apps import apps
 
-    site = services.site_for(place(1, "Nürnberg"))
+    site = discovery.site_for(place(1, "Nürnberg"))
     Candidate.objects.update(audit={"pages": {"home": URL}})
     values = {
         "site": site,
@@ -166,7 +168,7 @@ def test_the_migration_leaves_rows_that_a_person_edited(place, make_site, admin_
         user=admin_user, content_type=ContentType.objects.get_for_model(Evidence),
         object_id=str(edited.pk), object_repr="x", action_flag=CHANGE,
     )  # fmt: skip
-    name = next(services.Path(services.__file__).parent.glob("migrations/0002*.py")).stem
+    name = next(Path(research.__file__).parent.glob("migrations/0002*.py")).stem
     importlib.import_module(f"discovery.migrations.{name}").name_the_reader(apps, None)
     read.refresh_from_db()
     edited.refresh_from_db()

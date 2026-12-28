@@ -9,8 +9,8 @@ from django.urls import reverse
 
 from creative.models import CreativeVersion, PerformanceResult
 from crm.models import Campaign, CampaignRun, Company, Evidence, Site
-from crm.services import run_campaign
 from discovery.models import ResearchRank
+from engines.lead_engine.verification import run_campaign
 from inbound.models import Lead
 from outreach.models import Draft, VoiceCall
 from planning.management.commands import load_demo

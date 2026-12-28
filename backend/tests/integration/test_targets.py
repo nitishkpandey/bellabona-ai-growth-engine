@@ -7,10 +7,10 @@ import pytest
 from django.core.management import CommandError
 
 from crm.models import Company, Contact, Evidence, Site
-from crm.services import run_campaign
-from discovery.audit import audit_sample
 from discovery.models import Candidate
 from discovery.targets import TargetProblem, import_targets
+from engines.lead_engine.enrichment import audit_sample
+from engines.lead_engine.verification import run_campaign
 from tests.integration.test_audit import FakeWeb
 from tests.integration.test_discovery import extract, office  # noqa: F401
 

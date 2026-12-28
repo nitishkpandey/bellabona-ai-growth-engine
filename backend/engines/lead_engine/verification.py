@@ -11,13 +11,13 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from engines.lead_engine.scoring import SiteFacts, rank_key, score_site
-from engines.lead_engine.signals import why_not_current
+from crm.coverage import coverage_warning, same_place
+from crm.models import Campaign, CampaignRun, Contact, DataClass, Evidence, ScoreResult, Site
+from crm.safety import SIMULATION
+from crm.signals import signal_age_limits, why_not_fresh
 
-from .coverage import coverage_warning, same_place
-from .models import Campaign, CampaignRun, Contact, DataClass, Evidence, ScoreResult, Site
-from .safety import SIMULATION
-from .signals import signal_age_limits, why_not_fresh
+from .scoring import SiteFacts, rank_key, score_site
+from .signals import why_not_current
 
 logger = logging.getLogger(__name__)
 VERIFIED = Evidence.Confidence.VERIFIED

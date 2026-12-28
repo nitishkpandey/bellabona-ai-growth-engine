@@ -265,7 +265,7 @@ unset BACKEND_DB
 |---|---|
 | `crm/models.py` | Tables, validation and database constraints |
 | `engines/lead_engine/scoring.py` | The only scoring, eligibility and qualification rules. No database access |
-| `crm/services.py` | Turns records into verified facts and saves a run |
+| `engines/lead_engine/verification.py` | Turns records into verified facts and saves a run |
 | `crm/coverage.py`, `city_names.json` | Spellings of one city. Decides whether research covers the campaign's city and region |
 | `crm/importers.py`, `engines/lead_engine/export.py` | Files in and out |
 | `engines/lead_engine/deduplication.py` | Compares names and addresses. No database access |
@@ -292,13 +292,14 @@ unset BACKEND_DB
 | `config/admin.py`, `planning/overview.py` | The admin start page |
 | `planning/economics.py`, `report.py`, `assumptions.json` | Forecast and the printable launch plan |
 | `config/public_settings.py`, `deploy/` | Hosting the comparison page and its hourly deletion. Steps in `deploy/README.md` |
-| `discovery/osm.py`, `services.py` | Extract, duplicates, sample, copy into the CRM |
+| `discovery/osm.py`, `engines/lead_engine/discovery.py` | Extract, duplicates, sample, copy into the CRM |
 | `discovery/sources.py` | Chosen pages about known employers, results for review only |
 | `discovery/names.py` | Keeps names of people out of evidence |
 | `discovery/shortlist.py`, `research.py` | Research order, and saving it with its facts in the CRM |
 | `outreach/management/commands/run_city.py` | The whole path for one city |
 | `discovery/targets.py` | Hand-picked employers, same audit as the random sample |
-| `discovery/web.py`, `extract.py`, `audit.py` | Website access, page text and links, review sheet |
+| `discovery/web.py`, `extract.py` | Website access, page text and links |
+| `engines/lead_engine/enrichment.py` | Reads the websites of a sample, saves findings as evidence, writes the review sheet |
 | `engines/lead_engine/headcount.py`, `canteen.py` | Staff numbers, canteens and lunch benefits on a page |
 | `engines/lead_engine/decision_makers.py`, `signals.py` | Published managers and contacts, vacancies and moves |
 | `engines/lead_engine/german_text.py` | Sentences, months and city names, used by the four readers above |

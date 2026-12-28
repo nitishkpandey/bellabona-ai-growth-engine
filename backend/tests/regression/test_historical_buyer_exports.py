@@ -6,8 +6,8 @@ import io
 import pytest
 
 from crm.models import Contact
-from crm.services import run_campaign
 from engines.lead_engine.export import run_to_csv
+from engines.lead_engine.verification import run_campaign
 
 
 @pytest.fixture

@@ -5,7 +5,7 @@ from django.core.management import BaseCommand, CommandError
 
 from crm.management.commands._shared import find_campaign
 from discovery.osm import SourceProblem, fetch_extract
-from discovery.services import choose_sample, discover
+from engines.lead_engine.discovery import choose_sample, discover
 
 
 class Command(BaseCommand):

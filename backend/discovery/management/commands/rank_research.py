@@ -15,8 +15,8 @@ from discovery.management.commands.audit_sample import _write_private
 from discovery.management.commands.check_sources import _csv
 from discovery.models import ResearchRank
 from discovery.research import save_research
-from discovery.services import candidates_of
 from discovery.shortlist import CRITERIA
+from engines.lead_engine.discovery import candidates_of
 
 
 def _as_text(fact: dict) -> dict:

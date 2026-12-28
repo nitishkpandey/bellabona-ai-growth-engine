@@ -8,10 +8,10 @@ from django.core.management import BaseCommand, CommandError
 from crm.coverage import coverage_warning, same_place
 from crm.management.commands._shared import find_campaign
 from crm.models import Campaign, DataClass
-from crm.services import run_campaign
-from discovery.audit import audit_sample, review_csv, sampled, summary
-from discovery.services import promote_sample
 from discovery.web import Fetcher, LimitProblem, source_limits
+from engines.lead_engine.discovery import promote_sample
+from engines.lead_engine.enrichment import audit_sample, review_csv, sampled, summary
+from engines.lead_engine.verification import run_campaign
 
 
 def _write_private(path: Path, text: str) -> None:

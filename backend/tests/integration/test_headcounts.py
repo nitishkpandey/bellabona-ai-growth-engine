@@ -1,7 +1,7 @@
 """Five different headcounts exist. Only the one for the exact site may decide anything."""
 
 from crm.models import Company
-from crm.services import run_campaign
+from engines.lead_engine.verification import run_campaign
 
 
 def test_wider_headcounts_are_separate_and_never_stand_in_for_the_site(campaign, make_site):

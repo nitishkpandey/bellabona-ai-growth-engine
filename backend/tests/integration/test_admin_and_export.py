@@ -9,7 +9,7 @@ from django.core.management import CommandError, call_command
 from django.urls import get_resolver, reverse
 
 from crm.models import Campaign, CampaignRun, Company, Contact, Site
-from crm.services import run_campaign
+from engines.lead_engine.verification import run_campaign
 
 BACKEND = Path(__file__).resolve().parent.parent.parent
 

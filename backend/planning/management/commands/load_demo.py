@@ -18,7 +18,7 @@ from crm.models import Campaign, Site
 from discovery import shortlist
 from discovery.models import Candidate, DiscoveryRun
 from discovery.research import import_facts
-from discovery.services import site_for
+from engines.lead_engine.discovery import site_for
 from inbound.models import Lead
 from planning.refresh import refresh
 

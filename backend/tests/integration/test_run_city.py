@@ -213,9 +213,9 @@ def test_a_city_whose_websites_all_fail_is_a_failure(many, tmp_path):
 
 
 def test_what_was_read_before_an_interruption_is_kept(many, monkeypatch):
-    from discovery import audit
+    from engines.lead_engine import enrichment
 
-    record, seen = audit._record, []
+    record, seen = enrichment._record, []
 
     def once(item, *rest):
         if seen:
@@ -223,7 +223,7 @@ def test_what_was_read_before_an_interruption_is_kept(many, monkeypatch):
         seen.append(item)
         record(item, *rest)
 
-    monkeypatch.setattr(audit, "_record", once)
+    monkeypatch.setattr(enrichment, "_record", once)
     with pytest.raises(KeyboardInterrupt):
         many(sample=2)
     assert Evidence.objects.filter(field="site_staff").count() == 1

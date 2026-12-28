@@ -8,13 +8,13 @@ from django.core.management import CommandError
 from django.urls import reverse
 
 from crm.models import Contact, Evidence, Site
-from crm.services import run_campaign
-from discovery.audit import audit_sample, summary
 from discovery.models import Candidate, DiscoveryRun
-from discovery.services import choose_sample, discover, promote_sample
 from discovery.web import Reply, Skipped, base_domain
 from engines.lead_engine.canteen import canteen
+from engines.lead_engine.discovery import choose_sample, discover, promote_sample
+from engines.lead_engine.enrichment import audit_sample, summary
 from engines.lead_engine.headcount import staff_claims
+from engines.lead_engine.verification import run_campaign
 from outreach.services import create_email_draft
 from tests.integration.test_audit import HOME, PAGES, FakeWeb, audit_of, sampled  # noqa: F401
 from tests.integration.test_discovery import extract, office  # noqa: F401
@@ -136,16 +136,16 @@ class TestAudit:
     def test_unsaveable_page_does_not_stop_the_others(self, sampled, monkeypatch):  # noqa: F811
         from django.core.exceptions import ValidationError
 
-        from discovery import audit
+        from engines.lead_engine import enrichment
 
-        real = audit._save_findings
+        real = enrichment._save_findings
 
         def fail_once(site, visit, *args):
             if site.site_id == "osm-n10":
                 raise ValidationError("bad")
             return real(site, visit, *args)
 
-        monkeypatch.setattr(audit, "_save_findings", fail_once)
+        monkeypatch.setattr(enrichment, "_save_findings", fail_once)
         audit_sample(sampled(), FakeWeb(PAGES))
         assert "could not be saved" in audit_of("Alpha GmbH")["website"]
         assert audit_of("Beta GmbH")["website"] == "none listed"

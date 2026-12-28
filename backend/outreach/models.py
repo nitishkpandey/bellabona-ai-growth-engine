@@ -9,7 +9,7 @@ from django.db import models
 from django.utils import timezone
 
 from crm.models import DataClass, ScoreResult, Site, ValidatedModel
-from crm.services import is_verified_buyer
+from engines.lead_engine.verification import is_verified_buyer
 
 
 def _normalise(text: str) -> str:
