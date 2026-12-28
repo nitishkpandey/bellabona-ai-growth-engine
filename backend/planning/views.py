@@ -24,15 +24,16 @@ def refresh_campaign(request: HttpRequest, pk: int) -> HttpResponse:
     except ValidationError as error:
         messages.error(request, "; ".join(error.messages))
         return redirect("admin:index")
-    target = f"{campaign.city}, {campaign.persona}"
+    target = f"{done.run.settings['city']}, {done.run.settings['persona']}"
     messages.info(request, f"New run {done.run.pk} for {target}, from research on file.")
     if done.batch:
         batch = done.batch
         messages.success(
             request,
             f"{len(batch.drafts)} drafts for {len(batch.sequences)} employers, "
-            f"{batch.new_drafts} of them new. {batch.other_contact.total()} employers have no "
-            f"known contact for {batch.persona}. Nothing was sent.",
+            f"{batch.new_drafts} of them new. Without a draft: {batch.other_contact.total()} have "
+            f"no known contact for {batch.persona}, {batch.unverified} are not verified, "
+            f"{batch.incomplete} are not ready, {batch.excluded} are excluded. Nothing was sent.",
         )
     else:
         messages.warning(request, f"No drafts. {done.problem}")

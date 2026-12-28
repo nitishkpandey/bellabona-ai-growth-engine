@@ -164,8 +164,9 @@ def create_sequences(run: CampaignRun, limit: int, include_unverified: bool = Fa
     signal_age_limits(run.settings)  # Refuse unusable settings before the first draft.
     results = run.results.order_by("rank").select_related("run", "site__company")
     estimates = {}
+    known = {e.result_id: e for e in ResearchRank.objects.filter(run=run)}
     if include_unverified:
-        estimates = {e.result_id: e for e in ResearchRank.objects.filter(run=run)}
+        estimates = known
         if not estimates and (ranked := _ranked_run(run)):
             raise ValidationError(
                 f"This run has no research order, but run {ranked.pk} has one. Name that run with "
@@ -191,6 +192,8 @@ def create_sequences(run: CampaignRun, limit: int, include_unverified: bool = Fa
             batch.other_contact[estimate.contact_kind] += 1
         elif result.eligibility == REVIEW and not include_unverified:
             batch.unverified += 1
+        elif (rank := known.get(result.pk)) and not rank.persona_contact:
+            batch.other_contact[rank.contact_kind] += 1  # Verified, but nobody for this persona.
         elif any(is_same_employer(result, other) for other in chosen):
             batch.duplicates += 1
         else:

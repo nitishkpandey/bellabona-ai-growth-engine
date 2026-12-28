@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.utils import timezone
 
 from crm.coverage import coverage_warning
@@ -29,11 +30,13 @@ class Refreshed:
     problem: str = ""
 
 
+@transaction.atomic
 def refresh(campaign: Campaign, previews: bool | None = None) -> Refreshed:
     """A new run for the campaign as it is now, with drafts for employers that fit it.
 
     Drafts for unverified employers need the demo's setting, and never enter the working CRM.
     """
+    campaign = Campaign.objects.get(pk=campaign.pk)  # One state for the ranking and the run.
     allowed = settings.ALLOW_PREVIEWS if previews is None else previews
     if coverage_warning(campaign):
         run = run_campaign(campaign, DataClass.RESEARCH)  # Keeps the warning, without results.

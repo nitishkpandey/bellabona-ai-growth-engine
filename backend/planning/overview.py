@@ -48,15 +48,29 @@ def _campaign(campaign: Campaign) -> dict:
     return {
         "campaign": campaign,
         "run": run,
+        "changed": bool(run) and run.settings != _settings(campaign),
+        "order_from": ordered if ordered != run else None,
         "companies": _companies(run.results.all()) if run else 0,
         "qualified": _companies(run.results.filter(qualified=True)) if run else 0,
         "ready": groups["ready"],
         "top": ranks.filter(group="ready").select_related("result")[:TOP],
         "open": ranks.exclude(group="ready").select_related("result")[:TOP],
         "drafts": Draft.objects.filter(result__run__in=ours, persona=campaign.persona).count(),
-        "drafts_query": urlencode({"persona": campaign.persona, "run_city": campaign.city}),
+        "drafts_query": urlencode(
+            {
+                "persona": campaign.persona,
+                "run_city": campaign.city,
+                "result__run__campaign__id__exact": campaign.pk,
+            }
+        ),
         "forecast": _forecast(campaign.city),
     }
+
+
+def _settings(campaign: Campaign) -> dict:
+    """The campaign as a run would keep it."""
+    today = {**campaign.as_settings(), "source_region": campaign.source_region}
+    return json.loads(json.dumps(today))
 
 
 def _companies(results: QuerySet[ScoreResult]) -> int:

@@ -44,6 +44,18 @@ def _score(request, queryset, data_class):
             messages.success(request, f"Scored {run.results.count()} sites. Run {run.pk}")
 
 
+def _known_area(campaign) -> tuple[str, str, str] | None:
+    """Region, source city and source region of the newest usable research in this city."""
+    for found in campaign.discoveries.filter(coverage_warning=""):
+        if same_place(found.city, campaign.city):
+            return found.region, found.city, found.region
+    for run in campaign.runs.filter(coverage_warning="", data_class=DataClass.RESEARCH):
+        used = run.settings
+        if same_place(used["city"], campaign.city):
+            return used["region"], used["source_city"], used["source_region"]
+    return None
+
+
 @admin.register(Campaign)
 class CampaignAdmin(admin.ModelAdmin):
     formfield_overrides = HTTPS_LINKS
@@ -62,13 +74,10 @@ class CampaignAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         """A new city brings its own region and source, if this campaign has research there."""
         areas = {"region", "source_city", "source_region"} & set(form.changed_data)
-        if "city" in form.changed_data and not areas:
-            found = [r for r in obj.discoveries.all() if same_place(r.city, obj.city)]
-            if found and not found[0].coverage_warning:
-                obj.region = obj.source_region = found[0].region
-                obj.source_city = found[0].city
-                text = f"Region and research source now follow the research on file for {obj.city}."
-                messages.info(request, text)
+        if "city" in form.changed_data and not areas and (known := _known_area(obj)):
+            obj.region, obj.source_city, obj.source_region = known
+            text = f"Region and research source now follow the research on file for {obj.city}."
+            messages.info(request, text)
         super().save_model(request, obj, form, change)
 
     @admin.action(description="Score research companies", permissions=["change"])
@@ -212,8 +221,17 @@ class CampaignRunAdmin(ReadOnlyAdmin):
     @admin.display(description="Employers and drafts of this run")
     def contents(self, obj):
         sites = ("crm_scoreresult", "run__id__exact", "sites", obj.results.count())
+        # Ranking the same target again keeps a draft with the run that first wrote it.
         written = obj.results.filter(drafts__isnull=False).count()
-        links = [sites, ("outreach_draft", "result__run__id__exact", "drafts", written)]
+        links = [
+            sites,
+            (
+                "outreach_draft",
+                "result__run__id__exact",
+                "drafts first written in this run",
+                written,
+            ),
+        ]
         return format_html_join(
             ", ",
             '<a href="{}?{}={}">{} {}</a>',

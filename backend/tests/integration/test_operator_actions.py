@@ -9,9 +9,12 @@ from django.urls import reverse
 
 from creative.models import CreativeVersion, PerformanceResult
 from crm.models import Campaign, CampaignRun, Company, Evidence, Site
+from crm.services import run_campaign
+from discovery.models import ResearchRank
 from inbound.models import Lead
 from outreach.models import Draft, VoiceCall
 from planning.management.commands import load_demo
+from planning.refresh import refresh as refresh_directly
 from tests.integration.test_voice_page import speech_tools  # noqa: F401
 
 
@@ -25,6 +28,16 @@ def demo(db, settings, tmp_path, run_command, speech_tools):  # noqa: F811
 def refresh(client, campaign):
     page = client.post(reverse("admin:campaign_refresh", args=[campaign.pk]), follow=True)
     return page.content.decode(), CampaignRun.objects.latest("created_at")
+
+
+def save_campaign(client, campaign, **changes):
+    page = reverse("admin:crm_campaign_change", args=[campaign.pk])
+    form = client.get(page).context["adminform"].form
+    data = {}
+    for name, field in form.fields.items():
+        value = field.prepare_value(form.initial.get(name))
+        data[name] = "" if value is None else value
+    assert client.post(page, {**data, **changes}).status_code == 302
 
 
 def test_the_demo_can_be_loaded_again_and_keeps_changes(demo, run_command):
@@ -63,17 +76,103 @@ def test_the_demo_refuses_a_database_with_requests(campaign, run_command):
         run_command("load_demo")
 
 
-@pytest.mark.parametrize("allowed", [False, True])
+@pytest.mark.parametrize(
+    ("allowed", "working", "drafts"), [(True, False, 6), (False, False, 0), (True, True, 0)]
+)
 def test_only_the_demo_drafts_for_unverified_employers(
-    demo, admin_client, settings, monkeypatch, allowed
+    demo, admin_client, settings, monkeypatch, allowed, working, drafts
 ):
     """Neither another database nor the setting alone is enough for the working CRM."""
     Campaign.objects.update(persona="CFO")
     settings.ALLOW_PREVIEWS = allowed
-    monkeypatch.setattr("planning.refresh.is_working_database", lambda: allowed)
+    monkeypatch.setattr("planning.refresh.is_working_database", lambda: working)
     page, run = refresh(admin_client, demo)
     assert run.settings["persona"] == "CFO"
-    assert "0 drafts for 0 employers" in page and not Draft.objects.filter(persona="CFO").exists()
+    assert f"{drafts} drafts for {drafts // 6} employers" in page
+    assert Draft.objects.filter(persona="CFO").count() == drafts
+    if not drafts:
+        assert "5 are not verified" in page
+
+
+def test_a_verified_employer_without_a_contact_for_the_persona_gets_no_draft(demo, admin_client):
+    site = Site.objects.get(site_id="demo-ahorn")  # Its only contact works in HR.
+    staff = site.evidence.get(field="site_staff")
+    site.evidence.filter(pk=staff.pk).update(confidence="verified")
+    Site.objects.filter(pk=site.pk).update(site_staff=int(staff.value))
+    _, run = refresh(admin_client, demo)
+    assert run.results.get(site_ref="demo-ahorn").eligibility == "eligible"
+    Campaign.objects.update(persona="CFO")
+    page, run = refresh(admin_client, demo)
+    assert run.results.get(site_ref="demo-ahorn").eligibility == "eligible"
+    assert not Draft.objects.filter(persona="CFO").exists()
+    assert "1 have no known contact for CFO" in page
+
+
+def test_the_overview_says_when_its_results_are_older_than_the_campaign(demo, admin_client):
+    def page():
+        return admin_client.get("/admin/").content.decode()
+
+    first = CampaignRun.objects.get()
+    assert "changed after this run" not in page() and "order comes from" not in page()
+    Campaign.objects.update(min_employees_at_site=200)
+    assert "changed after this run" in page()
+    later = run_campaign(Campaign.objects.get(), "research")  # A run without a research order.
+    assert "changed after this run" not in page()
+    assert f'Showing the saved run <a href="/admin/crm/campaignrun/{later.pk}' in page()
+    assert "order comes from the earlier run" in page() and str(first.pk) in page()
+
+
+def test_the_demo_starts_again_after_ordinary_edits(demo, run_command):
+    copy = Campaign.objects.get()
+    copy.pk, copy.version = None, "second"
+    copy.save()
+    company = Company.objects.create(company_id="own", name="Own test", data_class="research")
+    Site.objects.create(
+        site_id="own",
+        company=company,
+        city="Nürnberg",
+        search_city="Nürnberg",
+        data_class="research",
+    )
+    run_command("load_demo")
+    assert CampaignRun.objects.count() == 1
+
+
+def test_drafts_stay_on_the_page_of_their_first_run_and_are_counted_once(demo, admin_client):
+    refresh(admin_client, demo)
+    overview = admin_client.get("/admin/").content.decode()
+    assert "<b>12</b> drafts on file for HR" in overview
+    later, first = CampaignRun.objects.all()
+    pages = [
+        admin_client.get(reverse("admin:crm_campaignrun_change", args=[run.pk])).content.decode()
+        for run in (first, later)
+    ]
+    assert "12 drafts first written in this run" in pages[0]
+    assert "0 drafts first written in this run" in pages[1]
+
+
+def test_the_draft_link_finds_the_same_city_under_another_name(demo, admin_client):
+    Campaign.objects.update(city="Nuremberg", source_city="Nuremberg")
+    page = admin_client.get("/admin/")
+    query = page.context["overview"]["campaigns"][0]["drafts_query"]
+    found = admin_client.get(f"{reverse('admin:outreach_draft_changelist')}?{query}")
+    assert found.context["cl"].result_count == 12
+
+
+@pytest.mark.parametrize(("words", "found"), [("demo-ahorn", 6), ("demo-ahor", 0), ("Ahorn", 6)])
+def test_drafts_are_found_by_company_name_or_the_whole_place_id(demo, admin_client, words, found):
+    """The link of a result searches its place ID, which may begin like another one."""
+    page = admin_client.get(f"{reverse('admin:outreach_draft_changelist')}?q={words}")
+    assert page.context["cl"].result_count == found
+
+
+def test_a_ranking_uses_one_state_of_the_campaign(demo):
+    """Another tab may save a new persona after this page was loaded."""
+    Campaign.objects.update(persona="CFO")
+    done = refresh_directly(demo, previews=True)  # The object still says HR.
+    assert done.run.settings["persona"] == "CFO"
+    ranks = ResearchRank.objects.filter(run=done.run, persona_contact=True)
+    assert [rank.result.site_ref for rank in ranks] == ["demo-celesta"]
 
 
 def test_a_persona_without_wording_is_ranked_but_not_drafted(demo, admin_client):
@@ -119,16 +218,27 @@ def test_a_refresh_needs_a_post_and_the_right_to_change_campaigns(demo, admin_cl
 def test_a_new_city_brings_its_source_only_if_research_is_on_file(
     demo, admin_client, changes, expected
 ):
-    page = reverse("admin:crm_campaign_change", args=[demo.pk])
-    form = admin_client.get(page).context["adminform"].form
-    data = {}
-    for name, field in form.fields.items():
-        value = field.prepare_value(form.initial.get(name))
-        data[name] = "" if value is None else value
-    answer = admin_client.post(page, {**data, **changes})
-    assert answer.status_code == 302
+    save_campaign(admin_client, demo, **changes)
     demo.refresh_from_db()
     assert (demo.city, demo.region, demo.source_city, demo.source_region) == expected
+
+
+def test_a_city_can_be_left_and_entered_again(demo, admin_client):
+    """A newer empty discovery changes nothing, and a city without any uses its last run."""
+    found = demo.discoveries.get(city="Bremen")
+    found.pk, found.coverage_warning = None, "No companies here."
+    found.save()
+    save_campaign(admin_client, demo, city="Bremen")
+    demo.refresh_from_db()
+    assert (demo.region, demo.source_city) == ("Bremen", "Bremen")
+    demo.discoveries.filter(city="Nürnberg").delete()
+    save_campaign(admin_client, demo, city="Nürnberg")
+    demo.refresh_from_db()
+    assert (demo.region, demo.source_city, demo.source_region) == (
+        "Mittelfranken",
+        "Nürnberg",
+        "Mittelfranken",
+    )
 
 
 def test_a_call_is_created_only_by_a_person_with_the_right(demo, admin_client, client):
@@ -183,6 +293,12 @@ def test_a_recommendation_belongs_to_the_ad_on_the_page(demo, admin_client):
         own = PerformanceResult.objects.get(version=version)
         assert f"{version.creative_id} ({version.variant_id})" in page
         assert f"{own.impressions} impressions, {own.clicks} clicks" in page
+        rest = PerformanceResult.objects.exclude(version=version)
+        clicks, shown = sum(r.clicks for r in rest), sum(r.impressions for r in rest)
+        change = round(100 * (own.clicks / own.impressions * shown / clicks - 1))
+        side = "above" if change > 0 else "below"
+        assert f"The click through rate is {abs(change)}% {side} the comparison" in page
+        assert ("<strong>Promising</strong>" in page) == (version.creative_id == "DEMO-HR-1")
         others = CreativeVersion.objects.exclude(pk=version.pk)
         assert not any(other.variant_id in page for other in others)
 

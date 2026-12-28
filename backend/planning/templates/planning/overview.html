@@ -20,8 +20,10 @@
 {% if overview.may_refresh %}<form method="post" action="{% url "admin:campaign_refresh" item.campaign.pk %}">{% csrf_token %}<button class="button">Rank and draft for {{ item.campaign.city }}, {{ item.campaign.persona }}</button> Uses the research on file. Reads no website and sends nothing.</form>{% endif %}
 {% if item.run %}
 <p>Showing the saved run <a href="{% url "admin:crm_campaignrun_change" item.run.pk %}">{{ item.run.pk }}</a> of {{ item.run.created_at|date:"j M Y H:i" }}.</p>
+{% if item.changed %}<p class="help">The campaign was changed after this run. Rank again to see results for its settings of today.</p>{% endif %}
+{% if item.order_from %}<p class="help">This run has no research order. The order comes from the earlier run <a href="{% url "admin:crm_campaignrun_change" item.order_from.pk %}">{{ item.order_from.pk }}</a> and its settings.</p>{% endif %}
 {% if item.run.coverage_warning %}<p class="errornote">{{ item.run.coverage_warning }}</p>{% endif %}
-<p class="numbers"><span><b>{{ item.companies }}</b> companies researched</span><span><b>{{ item.ready }}</b> ready for outreach research</span>{% if overview.may_see_drafts %}<span><a href="{% url "admin:outreach_draft_changelist" %}?{{ item.drafts_query }}"><b>{{ item.drafts }}</b> drafts for {{ item.campaign.persona }}</a></span>{% endif %}<span><b>{{ item.qualified }}</b> qualified leads</span>{% if item.forecast %}<span>Launch plan: <b>{{ item.forecast.companies }}</b> of {{ item.forecast.target }} forecast for {{ item.forecast.spend|euro }}, not a result</span>{% endif %}</p>
+<p class="numbers"><span><b>{{ item.companies }}</b> companies researched</span><span><b>{{ item.ready }}</b> ready for outreach research</span>{% if overview.may_see_drafts %}<span><a href="{% url "admin:outreach_draft_changelist" %}?{{ item.drafts_query }}"><b>{{ item.drafts }}</b> drafts on file for {{ item.campaign.persona }}</a></span>{% endif %}<span><b>{{ item.qualified }}</b> qualified leads</span>{% if item.forecast %}<span>Launch plan: <b>{{ item.forecast.companies }}</b> of {{ item.forecast.target }} forecast for {{ item.forecast.spend|euro }}, not a result</span>{% endif %}</p>
 {% if item.top %}
 <table>
 <caption>Best {{ item.top|length }} by estimated research order, not verified</caption>

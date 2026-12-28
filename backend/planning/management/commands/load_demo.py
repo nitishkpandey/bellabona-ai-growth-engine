@@ -31,20 +31,20 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         refuse_working_database()
         data = json.loads((settings.FOUNDATION_DIR / "demo.json").read_text(encoding="utf-8"))
-        loaded = Candidate.objects.filter(candidate_id__startswith="demo-").exists()
-        others = (
-            Site.objects.filter(data_class="research").exclude(site_id__startswith="demo-"),
-            Candidate.objects.exclude(candidate_id__startswith="demo-"),
-            Lead.objects.none() if loaded else Lead.objects.all(),
-        )
-        if any(rows.exists() for rows in others):
-            raise CommandError("This database holds other records. Use an empty one for the demo.")
-        if not Campaign.objects.exists():
-            call_command("import_campaign", stdout=self.stdout)
-        campaign = find_campaign(None)
-        if loaded:
+        if demo := Candidate.objects.filter(candidate_id__startswith="demo-").first():
             self.stdout.write("The demo employers are already there and stay as they are.")
+            campaign = demo.campaign
         else:
+            research = Site.objects.filter(data_class="research")
+            if any(
+                rows.exists() for rows in (research, Candidate.objects.all(), Lead.objects.all())
+            ):
+                raise CommandError(
+                    "This database holds other records. Use an empty one for the demo."
+                )
+            if not Campaign.objects.exists():
+                call_command("import_campaign", stdout=self.stdout)
+            campaign = find_campaign(None)
             self._employers(campaign, data)
         self._ads(campaign, data["ads"])
 

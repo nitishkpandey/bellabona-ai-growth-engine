@@ -7,6 +7,7 @@ from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
 
 from crm.admin import link
+from crm.coverage import main_name, same_place
 from crm.models import Campaign, CampaignRun
 
 from . import voice_views
@@ -46,10 +47,16 @@ class RunCityFilter(admin.SimpleListFilter):
 
     def lookups(self, request, model_admin):
         runs = CampaignRun.objects.filter(results__drafts__isnull=False)
-        return [(city, city) for city in sorted({run.settings["city"] for run in runs.distinct()})]
+        cities = {main_name(run.settings["city"]): run.settings["city"] for run in runs.distinct()}
+        return [(city, city) for city in sorted(cities.values())]
 
     def queryset(self, request, queryset):
-        return queryset.filter(result__run__settings__city=self.value()) if self.value() else None
+        if not (city := self.value()):
+            return None
+        runs = CampaignRun.objects.filter(results__drafts__isnull=False).distinct()
+        return queryset.filter(
+            result__run__in=[run.pk for run in runs if same_place(run.settings["city"], city)]
+        )
 
 
 @admin.register(Draft)
@@ -67,8 +74,16 @@ class DraftAdmin(admin.ModelAdmin):
         "preview",
         "reviewed_by",
     )
-    list_filter = ("status", RunCityFilter, "persona", "channel", "step", "result__run")
-    search_fields = ("result__company_name", "result__site_ref")
+    list_filter = (
+        "status",
+        RunCityFilter,
+        "persona",
+        "channel",
+        "step",
+        "result__run__campaign",
+        "result__run",
+    )
+    search_fields = ("result__company_name", "=result__site_ref")
     list_select_related = ("result__run", "reviewed_by")
     form = DraftForm
     fields = (

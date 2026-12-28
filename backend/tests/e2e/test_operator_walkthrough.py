@@ -211,14 +211,14 @@ class Operator:
             "title": self.page.locator(".overview h2").first.inner_text().split(" (")[0],
             "run": run and run[1],
             "companies": number(r"(\d+) companies researched", text) if run else None,
-            "drafts": number(r"(\d+) drafts for", text) if run else None,
+            "drafts": number(r"(\d+) drafts on file for", text) if run else None,
             "ready": ready.locator("tbody a").all_inner_texts() if ready.count() else [],
         }
 
     def drafts(self):
         """Who the listed drafts are for: company, city and persona of every row."""
         self.home()
-        self.page.locator(".overview a", has_text=" drafts for ").click()
+        self.page.locator(".overview a", has_text=" drafts on file for ").click()
         self.page.wait_for_selector("#changelist")
         rows = self.page.locator("#result_list tbody tr")
         cells = [f".field-{name}" for name in ("company", "city", "persona")]
@@ -391,7 +391,7 @@ def test_a_changed_persona_or_city_changes_everything_and_keeps_history(operator
     operator.follow(operator.home().get_by_role("link", name="All saved runs"))
     operator.page.goto(f"{CRM}crm/campaignrun/{first['run']}/change/")
     seen = operator.text()
-    assert "5 sites" in seen and "12 drafts" in seen
+    assert "5 sites" in seen and "12 drafts first written" in seen
     assert operator.page.locator(".field-city .readonly").inner_text() == "Nürnberg"
     assert operator.page.locator(".field-persona .readonly").inner_text() == "HR"
     operator.note("17-original-run", f"{first['run']}: Nürnberg, HR, 5 sites, 12 drafts")
