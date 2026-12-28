@@ -11,7 +11,7 @@ from .calculator import Comparison, Option, Workplace, compare
 from .models import Lead
 
 SETTINGS = json.loads((Path(__file__).parent / "settings.json").read_text(encoding="utf-8"))
-_THOUSANDS = re.compile(r"-?[0-9]{1,3}(\.[0-9]{3})+(,[0-9]+)?")
+_THOUSANDS = re.compile(r"-?[1-9][0-9]{0,2}(\.[0-9]{3})+(,[0-9]+)?")
 _ONE_LINE = RegexValidator(
     r"[\x00-\x1f\x7f-\x9f\u2028\u2029]", "Bitte nur eine Zeile Text eingeben.", inverse_match=True
 )
@@ -19,7 +19,10 @@ _PLAIN = re.compile(r"-?[0-9]+([.,][0-9]+)?")
 
 
 class GermanNumberField(forms.DecimalField):
-    """Reads 3,50 and 3.50 as well as 1.000 and 1.000,50 the way a German reader means them."""
+    """Reads 3,50 and 3.50 as well as 1.000 and 1.000,50 the way a German reader means them.
+
+    No group of thousands starts with a zero, so 0.500 is a half and never five hundred.
+    """
 
     widget = forms.TextInput
 

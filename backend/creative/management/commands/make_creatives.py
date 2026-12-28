@@ -34,7 +34,8 @@ class Command(BaseCommand):
         except BriefProblem as problem:
             raise CommandError(str(problem)) from problem
         for ad in result.entries:
-            state = "unchanged" if ad["reused"] else "approved" if ad["approved"] else "REJECTED"
+            passed = "unchanged, needs review" if ad["reused"] else "needs review"
+            state = passed if ad["approved"] else "REJECTED"
             self.stdout.write(f"{ad['creative_id']}: {state} in {ad['seconds']} s")
             for reason in ad["reasons"]:
                 self.stdout.write(f"  {reason}")

@@ -4,6 +4,7 @@ import datetime as dt
 import hashlib
 import json
 import logging
+from collections.abc import Iterable
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
@@ -159,8 +160,11 @@ def _evidence_snapshot(site: Site) -> list[dict]:
 
 
 @transaction.atomic
-def run_campaign(campaign: Campaign, data_class: str) -> CampaignRun:
-    """Score one class of records with the saved settings and freeze the outcome."""
+def run_campaign(campaign: Campaign, data_class: str, also: Iterable[int] = ()) -> CampaignRun:
+    """Score one class of records with the saved settings and freeze the outcome.
+
+    `also` names sites researched for a neighbouring city that this campaign found as well.
+    """
     if campaign.mode != SIMULATION:
         raise ValidationError("Only simulation mode exists.")
     if data_class not in DataClass.values:
@@ -174,7 +178,8 @@ def run_campaign(campaign: Campaign, data_class: str) -> CampaignRun:
     if not warning:
         records = Site.objects.filter(data_class=data_class).select_related("company")
         records = records.prefetch_related("evidence", "company__contacts")
-        sites = [s for s in records if same_place(s.search_city, campaign.city)]
+        extra = set(also)
+        sites = [s for s in records if same_place(s.search_city, campaign.city) or s.pk in extra]
         if not sites:
             warning = f"No {data_class} records are on file for {campaign.city}."
 

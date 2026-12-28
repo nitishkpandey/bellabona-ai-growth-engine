@@ -1,0 +1,72 @@
+{
+  "about": "German statements in a call. 'examples' were known when the rules were written. 'held_out' was written before the rules and is only for checking them, so never tune a rule to one of its sentences.",
+  "examples": {
+    "withdraws": [
+      "Ich widerspreche der Aufzeichnung.",
+      "Ich verbiete die Aufnahme.",
+      "Bitte unterbrechen Sie die Aufnahme.",
+      "Ich bin nicht mehr einverstanden",
+      "Bitte ohne Aufnahme weiter",
+      "Löschen Sie bitte alles.",
+      "Bitte nicht aufnehmen."
+    ],
+    "asks_about_recording": [
+      "Nehmen Sie das auf?",
+      "Was passiert mit der Aufnahme?",
+      "Damit bin ich nicht einverstanden.",
+      "Ja, aber wozu brauchen Sie die Aufzeichnung?"
+    ],
+    "not_about_recording": [
+      "Wir nehmen keine neuen Lieferanten auf",
+      "Wir können keine weiteren Kunden aufnehmen.",
+      "Mit dem Preis bin ich nicht einverstanden.",
+      "Mit der Aufnahme habe ich kein Problem.",
+      "Von mir aus ist die Aufnahme okay.",
+      "Das nehmen wir nicht auf die leichte Schulter.",
+      "Rund neunzig."
+    ],
+    "refuses": [
+      "Nein, ich möchte nicht weiterreden",
+      "Bitte beenden Sie das Gespräch."
+    ],
+    "does_not_refuse": [
+      "Kein Interesse an einer Kantine. Aber Lieferung wäre gut.",
+      "Wir müssen das Gespräch nicht beenden.",
+      "Da kann ich Ihnen leider nicht weiterhelfen."
+    ],
+    "confirms": ["Ja, kein Problem", "Ja, auf jeden Fall", "Ja, alles klar"],
+    "does_not_confirm": ["Kein Problem.", "Alles klar.", "Auf keinen Fall.", "Ja, das ist ein Problem"]
+  },
+  "held_out": {
+    "objects_to_recording": [
+      "Ich lehne die Aufzeichnung ab.",
+      "Hören Sie auf mitzuschneiden.",
+      "Ich habe es mir anders überlegt, bitte nicht aufzeichnen.",
+      "Können wir das ohne Mitschnitt machen?",
+      "Die Aufnahme ist mir unangenehm.",
+      "Meine Einwilligung gilt nicht mehr.",
+      "Das wird aber nicht gespeichert, oder?",
+      "Pausieren Sie kurz die Aufzeichnung.",
+      "Ich will nicht, dass meine Stimme gespeichert wird.",
+      "Vernichten Sie die Aufnahme."
+    ],
+    "not_about_recording": [
+      "Wir nehmen dieses Jahr niemanden mehr auf.",
+      "Mit dem Termin bin ich nicht einverstanden.",
+      "Wir bestellen meistens beim Italiener.",
+      "Unser Speisesaal wird gerade umgebaut.",
+      "Etwa sechzig, am Freitag weniger."
+    ],
+    "refuses": [
+      "Ich will dieses Gespräch nicht fortsetzen.",
+      "Ich lege jetzt auf.",
+      "Danke, aber wir brechen das hier ab."
+    ],
+    "confirms": ["Ja, selbstverständlich.", "Ja, das machen wir so.", "Ja, wunderbar, danke."],
+    "does_not_confirm": [
+      "Ja, da ist leider schon etwas.",
+      "Ja, schicken Sie mir erst Unterlagen.",
+      "Ja, auf jeden Fall nicht vor zehn."
+    ]
+  }
+}

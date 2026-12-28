@@ -8,7 +8,7 @@ from django.core.management import BaseCommand, CommandError
 
 from crm.exports import safe_cell
 from crm.management.commands._shared import find_campaign
-from discovery.management.commands.audit_sample import _write_private
+from discovery.management.commands.audit_sample import _write_private, read_limits
 from discovery.sources import SourceListProblem, check_sources, read_sources
 from discovery.web import Fetcher
 
@@ -34,13 +34,14 @@ class Command(BaseCommand):
         campaign = find_campaign(campaign)
         if not re.fullmatch(r"[a-z0-9_-]+", folder):
             raise CommandError("Use lower case letters, digits, - and _ for the folder.")
+        limits = read_limits(campaign)
         folder = settings.VAR_DIR / folder
         targets = [folder / "direct_pages.csv", folder / "direct_findings.csv"]
         if any(target.exists() for target in targets):
             raise CommandError("This folder already has results. Choose another one.")
         folder.mkdir(exist_ok=True, mode=0o700)
         source = Path(sources)
-        fetcher = Fetcher(campaign.later_settings["source_limits"], folder / "cache")
+        fetcher = Fetcher(limits, folder / "cache")
         try:
             rows = read_sources(source)
             results = check_sources(rows, fetcher, source.parent, campaign.as_settings())

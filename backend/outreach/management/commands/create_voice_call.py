@@ -3,7 +3,7 @@ from django.core.management import BaseCommand, CommandError
 from django.urls import reverse
 
 from crm.management.commands._shared import find_campaign
-from outreach.calls import create_call
+from outreach.calls import create_call, withdraw_unanswered
 
 
 class Command(BaseCommand):
@@ -14,6 +14,7 @@ class Command(BaseCommand):
         parser.add_argument("--company", default="Musterwerk", help="An invented company name.")
 
     def handle(self, *args, campaign, company, **options):
+        withdraw_unanswered()
         try:
             call = create_call(find_campaign(campaign), company)
         except ValidationError as error:

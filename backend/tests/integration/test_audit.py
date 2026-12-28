@@ -11,7 +11,7 @@ from crm.services import run_campaign
 from discovery.audit import audit_sample, review_csv, summary
 from discovery.models import Candidate
 from discovery.services import choose_sample, discover, promote_sample
-from discovery.web import Page, Skipped
+from discovery.web import Fetcher, Page, Reply, Skipped
 from tests.integration.test_discovery import extract, office  # noqa: F401
 
 HOME = "https://alpha.example/"
@@ -147,3 +147,39 @@ def test_review_sheet_and_summary(sampled, campaign):
     assert totals["fields_found"]["canteen"] == 0
     assert totals["signals_found"] == {"office_or_hr_vacancy": 1, "office_opening_or_move": 1}
     assert "Erika" not in json.dumps(totals)
+
+
+def test_a_site_that_forbids_reading_later_loses_its_old_findings(sampled, tmp_path):
+    run = sampled()
+    audit_sample(run, FakeWeb(PAGES))
+    site = Site.objects.get(company__name="Alpha GmbH")
+    imported = site.evidence.filter(field="signal").first()
+    Evidence.objects.filter(pk=imported.pk).update(origin="imported")
+    assert site.evidence.filter(origin="read").count() > 2
+    notice = PAGES[HOME + "impressum"] + "<p>Automatisiertes Auslesen ist nicht gestattet.</p>"
+    audit_sample(run, FakeWeb({**PAGES, HOME + "impressum": notice}))
+    assert not site.evidence.filter(origin="read").exists()
+    # What a person entered, and a contact, may also come from elsewhere. A person decides.
+    assert site.evidence.filter(pk=imported.pk).exists()
+    assert "Check 2 records" in audit_of("Alpha GmbH")["review"]
+
+
+def test_forgetting_a_website_removes_pages_of_earlier_runs(campaign, tmp_path):
+    pages = {HOME + name: Reply(200, {"content-type": "text/html"}, b"x") for name in "ab"}
+    pages["https://jobs.alpha.example/"] = pages["https://other.example/"] = pages[HOME + "a"]
+
+    def fetcher():
+        return Fetcher(
+            campaign.later_settings["source_limits"],
+            tmp_path / "cache",
+            send=lambda url, *_: pages.get(url, Reply(404, {}, b"")),
+            sleep=lambda s: None,
+            resolve=lambda host: ["93.184.216.34"],
+        )
+
+    first = fetcher()
+    for url in pages:
+        first.get(url)
+    fetcher().forget([HOME + "a"])
+    left = [json.loads(p.read_text())["url"] for p in (tmp_path / "cache").iterdir()]
+    assert left == ["https://other.example/"]

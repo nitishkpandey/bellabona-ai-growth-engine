@@ -44,9 +44,10 @@ def test_verified_facts_score_through_the_database(campaign, make_site, prove):
     prove(site, "canteen", "no")
     prove(site, "attendance", "yes")
     prove(site, "delivery", "yes")
-    prove(site, "signal", "office_or_hr_vacancy")
-    prove(site, "signal", "office_or_hr_vacancy", source_url="https://example.com/b")
     today = timezone.localdate()  # Read on the day of the move, whenever the test runs.
+    prove(site, "signal", "office_or_hr_vacancy", checked_on=today)
+    other = "https://example.com/b"
+    prove(site, "signal", "office_or_hr_vacancy", checked_on=today, source_url=other)
     prove(site, "signal", "office_opening_or_move", event_date=today, checked_on=today)
     Contact.objects.create(
         company=site.company,

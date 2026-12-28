@@ -97,9 +97,12 @@ def rows_to_csv(rows: list[dict]) -> str:
     return "\ufeff" + out.getvalue()
 
 
-def run_to_csv(run: CampaignRun) -> str:
+def run_to_csv(run: CampaignRun, with_names: bool = True) -> str:
     results = run.results.order_by("rank").select_related("run", "site__company")
     rows = [_row(r) for r in results.prefetch_related("site__company__contacts")]
+    for row in rows if not with_names else ():
+        if row["contact_name"] != "unknown":
+            row["contact_name"] = "withheld, use --output"
     if not rows:
         rows = [{"warning": run.coverage_warning or "This run has no results."}]
     return rows_to_csv(rows)

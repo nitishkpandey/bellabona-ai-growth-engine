@@ -11,12 +11,14 @@ import re
 from collections import Counter
 from pathlib import Path
 
+from crm.contacts import plain_role
 from crm.coverage import same_place
 from crm.models import Campaign, CampaignRun, DataClass, Evidence, ScoreResult
 from crm.signals import MOVE, VACANCY, signal_age_limits, why_not_fresh
 
 from .extract import is_person, why_not_current
 from .models import Candidate
+from .services import candidates_of
 from .sources import OWN_PAGES
 from .targets import _place as address_form
 
@@ -26,6 +28,7 @@ SCOPES = {"site", "company", "city", "group"}
 COLUMNS = ("site_id", "field", "value", "scope", "source_url", "excerpt", "event_date")
 COLUMNS += ("checked_on", "method")
 LOCAL = ("site", "company")
+LEGAL_NOTICE = r"impressum|imprint|legal-?notice"
 OUT = {Candidate.Status.AGENCY, Candidate.Status.NON_TARGET, Candidate.Status.DUPLICATE}
 
 
@@ -58,8 +61,47 @@ def read_facts(path: Path, known: set[str]) -> dict[str, list[dict]]:
             if missing := set(COLUMNS) - set(reader.fieldnames or ()):
                 raise FactProblem(f"Missing columns: {', '.join(sorted(missing))}")
             rows = list(reader)
-    except (OSError, UnicodeError) as error:
+    except (OSError, UnicodeError, csv.Error) as error:
         raise FactProblem(f"Cannot read {path.name}: {type(error).__name__}") from error
+    return parse_facts(rows, known)
+
+
+def read_findings(path: Path) -> list[dict]:
+    """The findings file of `check_sources`."""
+    needed = ("employer_id", "url", "source_type", "field", "value", "scope", "event_date")
+    needed += ("reported_on", "quote", "checked_on")
+    try:
+        with path.open(encoding="utf-8-sig", newline="") as handle:
+            rows = [{k: v or "" for k, v in row.items() if k} for row in csv.DictReader(handle)]
+    except (OSError, UnicodeError, csv.Error) as error:
+        raise FactProblem(f"Cannot read {path.name}: {type(error).__name__}") from error
+    for number, row in enumerate(rows, start=1):
+        if missing := [name for name in needed if name not in row]:
+            raise FactProblem(f"{path.name}: missing columns: {', '.join(missing)}")
+        try:
+            for name in ("event_date", "reported_on", "checked_on"):
+                if row[name] or name == "checked_on":
+                    dt.date.fromisoformat(row[name])
+        except ValueError:
+            raise FactProblem(f"{path.name}, row {number}: unreadable date") from None
+    return rows
+
+
+def parse_usable(rows: list[dict], known: set[str]) -> tuple[dict[str, list[dict]], list[str]]:
+    """As parse_facts, but one unusable row costs only that row. Also returns what was wrong."""
+    usable, problems = [], []
+    for row in rows:
+        try:
+            parse_facts([row], known)
+            usable.append(row)
+        except FactProblem as problem:
+            reason = str(problem).partition(": ")[2]
+            problems.append(f"{row['site_id']}, {row['field']}: {reason}")
+    return parse_facts(usable, known), problems
+
+
+def parse_facts(rows: list[dict], known: set[str]) -> dict[str, list[dict]]:
+    """Checked facts per site from the text of a table."""
     facts: dict[str, list[dict]] = {}
     for number, raw in enumerate(rows, start=1):
         row = {k: (v or "").strip() for k, v in raw.items() if k}
@@ -68,12 +110,16 @@ def read_facts(path: Path, known: set[str]) -> dict[str, list[dict]]:
             row["event_date"], row["latest"] = _days(row["event_date"])
             row["checked_on"] = _days(row["checked_on"])[0]
             row["reported_on"] = _days(row.get("reported_on", ""))[0]
+            if row["field"] == "contact" and "@" not in row["value"]:  # That is refused later.
+                row["value"] = plain_role(row["value"])
             if row["field"] == "site_staff":
                 row["low"], row["high"] = _staff_range(row["value"])
             if row["field"] == "distance_km":
                 row["km"] = float(row["value"])
         except ValueError as error:
-            raise FactProblem(f"Row {number}: {error}") from error
+            # The cell itself is not repeated: with shifted columns it could be a name.
+            reason = str(error) if "must look like" in str(error) else "unreadable date or number"
+            raise FactProblem(f"Row {number}: {reason}") from None
         problem = ""
         if row["site_id"] not in known:
             problem = "unknown site_id"
@@ -214,6 +260,26 @@ def _contact(facts: list[dict], criteria: dict) -> dict:
     return best
 
 
+def _fits_persona(facts: list[dict], persona: str, criteria: dict) -> bool:
+    """Whether a named person here has the role this campaign writes to.
+
+    A managing director counts as a possible decision-maker, without any proof of authority. One
+    who is only named in the legal notice does not: that page is no source for contacts.
+    """
+    wanted = contact_kind(persona, criteria)
+    for f in facts:
+        if f["field"] != "contact" or f["scope"] not in LOCAL or not is_person(f.get("person", "")):
+            continue
+        kind = contact_kind(f["value"], criteria)
+        if kind == "executive" and re.search(LEGAL_NOTICE, f["source_url"], re.I):
+            continue
+        if re.search(criteria.get("not_the_persona", {}).get(kind, "$^"), f["value"], re.I):
+            continue  # A similar title, such as an assistant to the management.
+        if kind == wanted if wanted != "other" else persona.casefold() in f["value"].casefold():
+            return True
+    return False
+
+
 def _authority(facts: list[dict], person: str) -> str:
     """Only an undisputed yes about the selected contact is evidence of buying authority."""
     rows = [f for f in facts if f["field"] == "buyer_authority"]
@@ -313,7 +379,7 @@ def assess(item: Candidate, facts: list[dict], campaign: Campaign, criteria: dic
     rejected, review = [], []
     if item.status in OUT:
         rejected.append(f"Not a separate target employer: {Candidate.Status(item.status).label}")
-    if item.industry not in settings["industries"]:
+    if item.industry and item.industry not in settings["industries"]:
         rejected.append(f"Industry '{item.industry}' is not in the campaign")
     if in_range == "no":
         rejected.append(f"{km} km is outside the {campaign.radius_km} km radius")
@@ -327,10 +393,13 @@ def assess(item: Candidate, facts: list[dict], campaign: Campaign, criteria: dic
         review.append(
             f"{staff['staff']} staff is a company total without proof of a single workplace"
         )
+    persona_contact = _fits_persona(facts, settings["persona"], criteria)
     ready_contact = bool(contact["person"]) and contact["kind"] in criteria["ready_contact_kinds"]
+    ready_contact = ready_contact or persona_contact
     gaps = [
         name
         for name, missing in (
+            ("industry", not item.industry),
             ("site headcount", staff["verdict"] == "missing"),
             ("address on a source page", not address),
             ("named HR, office or facilities contact", not ready_contact),
@@ -407,9 +476,31 @@ def assess(item: Candidate, facts: list[dict], campaign: Campaign, criteria: dic
         "signals_not_current": "; ".join(stale),
         "facts_not_used": "; ".join(sorted(unused)),
         "buyer_authority": authority,
+        "persona_contact": "yes" if persona_contact else "no",
         "reasons": "; ".join(reasons),
         "missing": "; ".join(missing),
         "problems": "; ".join([*rejected, *review]),
+        **_fit_and_evidence(facts, staff, canteen, gap, attendance, current, persona_contact),
+    }
+
+
+def _fit_and_evidence(facts, staff, canteen, gap, attendance, current, persona_contact) -> dict:
+    """How well the place fits, and how well that is known. One number would hide which is weak."""
+    lunch = "yes" if gap == "yes" else "no" if canteen == "yes" else "unknown"
+    size = {"pass": "yes", "outside range": "no"}.get(staff["verdict"], "unknown")
+    answers = {
+        "size": size,
+        "lunch need": lunch,
+        "office days": attendance if attendance in ("yes", "no") else "unknown",
+        "contact for the persona": "yes" if persona_contact else "unknown",
+        "current signal": "yes" if current else "unknown",
+    }
+    known = sum(answer != "unknown" for answer in answers.values())
+    pages = len({f["source_url"] for f in facts})
+    return {
+        "fit": "; ".join(f"{name}: {answer}" for name, answer in answers.items()),
+        "evidence_quality": f"{known} of {len(answers)} known; headcount "
+        f"{staff['confidence'] or 'missing'}; {pages} source pages",
     }
 
 
@@ -417,8 +508,10 @@ def build_shortlist(
     campaign: Campaign, facts: dict[str, list[dict]], criteria: dict, today: dt.date
 ) -> list[dict]:
     """Every candidate once, best first. Equal points are ordered by gaps, then by identifier."""
-    items = Candidate.objects.filter(run__campaign=campaign)
-    rows = [assess(c, facts.get(c.candidate_id, []), campaign, criteria, today) for c in items]
+    rows = [
+        assess(c, facts.get(c.candidate_id, []), campaign, criteria, today)
+        for c in candidates_of(campaign)
+    ]
     order = {"ready": 0, "incomplete": 1, "review": 2, "rejected": 3}
     rows.sort(
         key=lambda r: (
@@ -435,11 +528,8 @@ def summary(campaign: Campaign, rows: list[dict], top: int, rejections: int) -> 
     """Counts and reasons without names of people. Fit and leads stay apart from research."""
     live = [r for r in rows if r["group"] != "rejected"]
     ids = {r["site_id"]: r for r in rows}
-    scored = (
-        CampaignRun.objects.filter(campaign=campaign, data_class=DataClass.RESEARCH)
-        .order_by("-pk")
-        .first()
-    )
+    runs = CampaignRun.objects.filter(campaign=campaign, data_class=DataClass.RESEARCH)
+    scored = next((r for r in runs if same_place(r.settings["city"], campaign.city)), None)
     results = list(ScoreResult.objects.filter(run=scored)) if scored else []
     automatic = Counter(k for r in live for k in r["signals_automatic"].split("; ") if k)
     announced = Counter(k for r in live for k in r["announcements_automatic"].split("; ") if k)

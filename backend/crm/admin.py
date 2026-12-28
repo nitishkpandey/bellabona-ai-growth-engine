@@ -17,10 +17,6 @@ from .models import (
 )
 from .services import run_campaign
 
-admin.site.site_header = "Growth engine CRM (simulation only)"
-admin.site.site_title = "Growth engine CRM"
-
-
 HTTPS_LINKS = {models.URLField: {"assume_scheme": "https"}}
 
 
@@ -95,6 +91,11 @@ class SiteAdmin(admin.ModelAdmin):
     list_select_related = ("company",)
     inlines = (EvidenceInline,)
 
+    def save_formset(self, request, form, formset, change):
+        for row in formset.save(commit=False):
+            row.origin = Evidence.Origin.IMPORTED  # A person's row now, so the reader keeps it.
+        super().save_formset(request, form, formset, change)
+
 
 @admin.register(Contact)
 class ContactAdmin(admin.ModelAdmin):
@@ -116,6 +117,10 @@ class EvidenceAdmin(admin.ModelAdmin):
     list_filter = ("site__data_class", "field", "scope", "confidence")
     search_fields = ("site__site_id", "site__company__name", "value")
     list_select_related = ("site",)
+
+    def save_model(self, request, obj, form, change):
+        obj.origin = Evidence.Origin.IMPORTED  # A person's row now, so the reader keeps it.
+        super().save_model(request, obj, form, change)
 
     @admin.display(description="Source")
     def source(self, obj):

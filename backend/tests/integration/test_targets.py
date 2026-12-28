@@ -107,6 +107,17 @@ def test_deeper_visit_finds_what_the_shallow_one_misses(campaign, path):
     assert "Beispiel" not in json.dumps(result.evidence, ensure_ascii=False)
 
 
+def test_only_the_title_of_a_contact_is_kept(campaign, path):
+    """A role is copied into rankings that nobody can delete, so nothing else may stand in it."""
+    line = "Erika Beispiel, HR Manager, Tel. 0911 123456, erika@alpha.example"
+    pages = {k: v.replace("HR Manager</p>", f"</p><p>{line}</p>") for k, v in PAGES.items()}
+    assert pages != PAGES
+    run = import_targets(campaign, [row()], path)
+    audit_sample(run, FakeWeb(pages), extra_pages=5)
+    assert Contact.objects.get(name="Erika Beispiel").role == "HR Manager"
+    assert Candidate.objects.get().audit["buyer_role"] == "HR Manager"
+
+
 def test_page_limit_is_respected(campaign, path):
     web = FakeWeb(PAGES)
     audit_sample(import_targets(campaign, [row()], path), web, extra_pages=1)

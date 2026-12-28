@@ -14,6 +14,7 @@ from .understanding import Understanding
 QUESTIONS = ("attendance", "lunch", "decides")
 MAX_TRIES = 3  # Then a question stays open and the call goes on.
 MAX_MISSES = 3
+MAX_REPEATS = 5  # How often the same appointment may be asked for again.
 HARMLESS = {"confirm", "answer"}  # Anything else in a reply to a proposal needs another look.
 
 
@@ -35,6 +36,7 @@ class State:
     errors: int = 0
     outcome: str | None = None
     last_reply: str = ""
+    paused: bool = False  # Whether the recording may go on is being asked. Nothing is kept.
 
     def as_json(self) -> dict:
         return asdict(self)
@@ -78,6 +80,8 @@ class Script:
 
     def ask(self, state: State) -> str:
         """The next open question, word for word, so a yes always refers to what was just said."""
+        if state.paused:
+            return self.say("ask_recording")
         if state.stage == "slot" and state.slot:
             words = self.slot_words(dt.datetime.fromisoformat(state.slot))
             return self.say("ask_slot").replace("{slot}", words)
@@ -136,6 +140,8 @@ def _missed(state: State, script: Script, reason: str) -> str:
     """Nothing usable was said. Ask again, but not forever."""
     state.misses += 1
     if state.misses >= MAX_MISSES:
+        if state.paused:
+            return _end(state, script, "consent_withdrawn")
         return _end(state, script, "not_understood")
     return f"{script.say(reason)} {script.ask(state)}"
 
@@ -154,7 +160,8 @@ def _learn(state: State, text: str, meant: Understanding) -> tuple[bool, bool]:
     elif meant.lunch and "answer" in meant.intents and (pending == "lunch" or state.lunch):
         state.lunch = meant.lunch
     if pending == "decides" and meant.intents & HARMLESS:
-        state.decides = "yes" if german.is_clear_yes(text) else meant.decides
+        denied = meant.decides in ("no", "shared") and not german.confirms(text)
+        state.decides = "yes" if german.is_clear_yes(text) and not denied else meant.decides
     after = (state.attendance, state.lunch, state.decides)
     changed = any(old is not None and old != new for old, new in zip(before, after, strict=True))
     return before != after, changed
@@ -180,6 +187,8 @@ def _acknowledge(state: State, script: Script, meant: Understanding) -> list[str
 def _propose(state: State, script: Script, slot: dt.datetime) -> None:
     state.stage, state.slot = "slot", slot.isoformat()
     state.proposals += 1
+    state.misses = 0
+    state.unanswered["slot"] = 0
 
 
 def _answer_slot(
@@ -213,6 +222,9 @@ def _answer_slot(
     elif "decline_slot" in meant.intents or (german.is_no(text) and not parts):
         wanted, reason = script.next_slot(now, current), "other_slot"
     elif parts:
+        state.unanswered["slot"] = state.unanswered.get("slot", 0) + 1
+        if state.unanswered["slot"] >= MAX_REPEATS:
+            return _end(state, script, "no_slot")
         return " ".join([*parts, script.ask(state)])
     else:
         return _missed(state, script, "unclear")
@@ -254,13 +266,24 @@ def respond(
     now = now.astimezone(ZoneInfo(script.time_zone))
     if german.withdraws_recording(text) or (meant and "withdraw_consent" in meant.intents):
         return _end(state, script, "consent_withdrawn")
+    if state.paused and text.strip():
+        if not german.agrees_to_recording(text):
+            return _end(state, script, "consent_withdrawn")
+        state.paused = False
+        return f"{script.say('recording_goes_on')} {script.ask(state)}"
     if german.is_refusal(text):
-        return _end(state, script, "refused")
+        # Whoever leaves and also doubts the recording has not agreed to keeping it.
+        unsure = german.doubts_recording(text)
+        return _end(state, script, "consent_withdrawn" if unsure else "refused")
+    if german.doubts_recording(text):
+        state.paused = True
+        return script.ask(state)
     if not text.strip():
         return _missed(state, script, "unclear")
     if state.stage == "refusal":
         # Ending is always safe, so only a clear wish to go on continues the call.
-        if german.is_clear_yes(text) or (meant and "refuse" in meant.intents):
+        lost = meant is None and not german.is_no(text)
+        if lost or german.is_clear_yes(text) or (meant and "refuse" in meant.intents):
             return _end(state, script, "refused")
         state.stage = "slot" if state.slot else "questions"
         if german.is_no(text) and not (meant and "wrong_contact" in meant.intents):
@@ -271,15 +294,14 @@ def respond(
     if "refuse" in meant.intents:
         state.stage = "refusal"
         return script.ask(state)
-    if meant.intents != {"unclear"}:
-        state.misses = 0
+    if meant.intents != {"unclear"} and state.stage != "slot":
+        state.misses = 0  # At the appointment only a new proposal starts the count again.
     if state.stage == "slot":
         return _answer_slot(state, script, text, meant, now)
     return _answer_question(state, script, text, meant, now)
 
 
 def needs_model(text: str) -> bool:
-    """Refusal, withdrawal and silence are decided without waiting for the model."""
-    return (
-        bool(text.strip()) and not german.is_refusal(text) and not german.withdraws_recording(text)
-    )
+    """Refusal, silence and anything about the recording are decided without the model."""
+    decided = german.is_refusal, german.withdraws_recording, german.doubts_recording
+    return bool(text.strip()) and not any(rule(text) for rule in decided)

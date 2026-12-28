@@ -25,7 +25,12 @@
     {"pattern": "\\b(beste[rnsm]?|führend\\w*|nummer eins|nr\\. ?1|testsieger\\w*|einzigartig\\w*)\\b", "reason": "unsupported claim"},
     {"pattern": "\\b(gesund\\w*|gesünder\\w*|allergenfrei\\w*|allergikergeeignet)\\b", "reason": "unsupported health claim"},
     {"pattern": "\\b(kund(e|en|in|innen)|referenz\\w*|zufriedene\\w*|begeistert\\w*|vertrauen (uns|auf)|erfahrung(en)? mit)\\b|\\b(gmbh|ag|se|kg|ohg|ug|e\\. ?v\\.|inc|ltd)(?!\\w)", "reason": "customer or company that is not confirmed"},
-    {"pattern": "[„“”»«\"★⭐]|\\b(bewertung\\w*|testimonial\\w*|sterne|empfiehlt|empfohlen|empfehlen|sagt|schwärmt)\\b", "reason": "review or endorsement"},
+    {"pattern": "\\b(schon|bereits|auch) (mit|dabei|\\d+)\\b|\\bsetz(t|en) auf\\b|\\b\\d+ (teams?|büros?|firmen|unternehmen|betriebe)\\b", "reason": "customer or company that is not confirmed"},
+    {"pattern": "\\b(klima(neutral|freundlich|positiv|schonend)\\w*|co2\\w*|nachhaltig\\w*|umweltfreundlich\\w*|bio|regional\\w*)\\b", "reason": "unsupported environmental claim"},
+    {"pattern": "\\bin (nur )?\\d+ (min|minuten|stunden?|tagen?)\\b|\\b\\w*kündbar\\w*\\b|\\bohne (vertrag|mindest\\w*|laufzeit)\\b", "reason": "unsupported service promise"},
+    {"pattern": "\\b(produktiv\\w*|motivier\\w*|leistungsfähig\\w*|krankentage\\w*|fluktuation\\w*)\\b", "reason": "unsupported effect"},
+    {"pattern": "\\b(hunderte|tausende|dutzende)\\b|\\d von \\d", "reason": "unsupported number"},
+    {"pattern": "[„“”»«\"★⭐]|\\b(bewertung\\w*|testimonial\\w*|bewertet\\w*|sterne|empfiehlt|empfohlen|empfehlen|sagt|schwärmt)\\b", "reason": "review or endorsement"},
     {"pattern": "[–—-]\\s*[A-ZÄÖÜ][a-zäöüß]+ [A-ZÄÖÜ][a-zäöüß]*\\.?\\s*$", "reason": "review or endorsement", "match_case": true}
   ]
 }

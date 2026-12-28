@@ -17,6 +17,9 @@
   "personas": {
     "Office Manager": "Die Bestellungen laufen nicht mehr über einen Schreibtisch.",
     "CFO": "Ihr entscheidet, welchen Anteil das Unternehmen übernimmt.",
-    "HR": "Mittagessen, das alle im Team selbst auswählen."
+    "HR": "Mittagessen, das alle im Team selbst auswählen.",
+    "Facility Manager": "Gekocht wird nicht bei euch im Büro.",
+    "Managing Director": "Ihr legt fest, welchen Anteil das Unternehmen trägt.",
+    "Procurement": "Der Preisrahmen steht vorher fest: {price} pro Gericht."
   }
 }

@@ -5,13 +5,13 @@ from pathlib import Path
 from django.conf import settings
 from django.core.management import BaseCommand, CommandError
 
-from crm.coverage import coverage_warning
+from crm.coverage import coverage_warning, same_place
 from crm.management.commands._shared import find_campaign
-from crm.models import DataClass
+from crm.models import Campaign, DataClass
 from crm.services import run_campaign
 from discovery.audit import audit_sample, review_csv, sampled, summary
 from discovery.services import promote_sample
-from discovery.web import Fetcher
+from discovery.web import Fetcher, LimitProblem, source_limits
 
 
 def _write_private(path: Path, text: str) -> None:
@@ -19,6 +19,13 @@ def _write_private(path: Path, text: str) -> None:
     with os.fdopen(descriptor, "w", encoding="utf-8", newline="") as handle:
         os.fchmod(descriptor, 0o600)
         handle.write(text)
+
+
+def read_limits(campaign: Campaign) -> dict:
+    try:
+        return source_limits(campaign.later_settings)
+    except LimitProblem as error:
+        raise CommandError(str(error)) from error
 
 
 class Command(BaseCommand):
@@ -29,15 +36,15 @@ class Command(BaseCommand):
 
     def handle(self, *args, campaign, **options):
         campaign = find_campaign(campaign)
+        limits = read_limits(campaign)
         run = campaign.discoveries.exclude(source__has_key="selection").first()
-        if not run or not run.sample.get("ids") or run.city != campaign.city:
+        if not run or not run.sample.get("ids") or not same_place(run.city, campaign.city):
             raise CommandError("No sample for this campaign's city. Use discover first.")
         if len(sampled(run)) != len(run.sample["ids"]):
             raise CommandError("The sampled places belong to a newer run. Use discover again.")
         if warning := coverage_warning(campaign):
             raise CommandError(f"{warning} Then set the campaign's source city and region.")
         promote_sample(run)
-        limits = campaign.later_settings["source_limits"]
         audit_sample(run, Fetcher(limits, settings.VAR_DIR / "cache"))
         scored = run_campaign(campaign, DataClass.RESEARCH)
         folder = settings.VAR_DIR / "pilot"

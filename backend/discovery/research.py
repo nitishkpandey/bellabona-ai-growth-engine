@@ -1,0 +1,259 @@
+"""Bring sourced research facts into the CRM and keep the estimated order with a scoring run.
+
+Everything imported here stays "reported". Only a person can verify a fact, accept a value on a
+site or confirm that somebody buys lunch.
+"""
+
+import datetime as dt
+import re
+from collections import Counter
+from dataclasses import dataclass, field
+from decimal import Decimal
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+
+from crm.contacts import add_contact, person_key
+from crm.coverage import coverage_warning
+from crm.models import Campaign, CampaignRun, Contact, DataClass, Evidence, Site
+from crm.scoring import score_site
+from crm.services import build_facts, run_campaign
+
+from .audit import NAME_WITHHELD
+from .extract import bare_role, is_person, redact
+from .models import ResearchRank
+from .names import hide_names, hide_page, names_somebody, with_last_names
+from .services import candidates_of, existing_site, site_for
+
+SCOPES = {"site": "site", "city": "city", "company": "group", "group": "group"}
+FIELDS = {"address": "listed_address", "contact": "public_contact"}
+SAME_NAME = ("site_staff", "canteen", "attendance", "signal")
+LUNCH_GAP = "lunch gap: "  # How a documented gap is kept among the meal notes.
+REPORTED = Evidence.Confidence.REPORTED
+
+
+@dataclass
+class SavedResearch:
+    run: CampaignRun
+    new_evidence: int
+    not_imported: Counter = field(default_factory=Counter)
+    changed: list[str] = field(default_factory=list)  # Sites with another official result.
+
+
+def _crm_field(fact: dict) -> tuple[str, str] | None:
+    """The CRM's name and wording for a fact, or None if it has no place there."""
+    name, value = fact["field"], fact["value"]
+    if name == "site_staff" and fact["low"] != fact["high"]:
+        return "city_staff_band", value  # The CRM keeps a range apart from an exact number.
+    if name == "site_staff":
+        return name, str(fact["low"])
+    if name in ("canteen", "attendance") and value.casefold() in ("yes", "no"):
+        return name, value.casefold()  # As the CRM writes it, or a repeated import finds no match.
+    if name == "canteen" and value.casefold() not in ("yes", "no"):
+        return "meal_note", value
+    if name == "lunch_gap":
+        return "meal_note", f"{LUNCH_GAP}{value}"
+    if name in SAME_NAME:
+        return name, value
+    return (FIELDS[name], value) if name in FIELDS else None
+
+
+def without_names(facts: list[dict], company: str) -> list[dict]:
+    """The facts as they may be copied into a run, which nobody can erase later.
+
+    A person's name belongs to the contact alone. The contact also keeps the full address.
+    """
+    people, cleaned = with_last_names(f.get("person", "") for f in facts), []
+    for fact in facts:
+        if "@" in fact["value"] or names_somebody(fact["value"], people, company):
+            raise ValidationError(
+                f"the value of '{fact['field']}' names a person. Move it to the person column."
+            )
+        page = fact["source_url"]
+        excerpt, url = hide_names(fact["excerpt"], people), hide_page(page, people, company)
+        cleaned.append({**fact, "excerpt": excerpt, "source_url": url, "page": page})
+    return cleaned
+
+
+def _collect(facts: list[dict], left_out: Counter) -> dict[tuple, list[dict]]:
+    """Facts by the key that makes evidence unique, so one page is one record."""
+    found: dict[tuple, list[dict]] = {}
+    for fact in facts:
+        if target := _crm_field(fact):
+            key = (*target, SCOPES[fact["scope"]], fact["source_url"])
+            found.setdefault(key, []).append(fact)
+        else:
+            left_out[fact["field"]] += 1
+    return found
+
+
+def _details(name: str, rows: list[dict]) -> dict:
+    quotes = dict.fromkeys(redact(row["excerpt"]) for row in rows)
+    days = {row["event_date"] for row in rows}
+    # Several dates do not fit one field. All of them stay readable in the text.
+    exact = len(days) == 1
+    stated = {row["published"] for row in rows if row["published"]}
+    stated -= {str(day) for day in days} if exact else set()
+    stated |= {f"reported on {row['reported_on']}" for row in rows if row["reported_on"]}
+    return {
+        "excerpt": NAME_WITHHELD if name == Evidence.Field.CONTACT else " / ".join(quotes)[:600],
+        "event_date": next(iter(days)) if exact else None,
+        "date_as_published": "; ".join(sorted(stated)),
+        "checked_on": max(row["checked_on"] for row in rows),
+    }
+
+
+def import_facts(site: Site, facts: list[dict], left_out: Counter) -> int:
+    """Store the facts as unverified evidence. Return how many records are new."""
+    new = 0
+    facts = without_names(facts, site.company.name)
+    for (name, value, scope, url), rows in _collect(facts, left_out).items():
+        details = _details(name, rows)
+        record, created = Evidence.objects.get_or_create(
+            site=site,
+            field=name,
+            value=value,
+            scope=scope,
+            source_url=url,
+            defaults={**details, "confidence": REPORTED},
+        )
+        new += created
+        if name == Evidence.Field.CONTACT:
+            # Once only, so that a corrected or erased contact stays as a person left it.
+            people = {" ".join(row.get("person", "").split()): row["page"] for row in rows}
+            for person, page in people.items():
+                if not is_person(person):
+                    continue
+                there = [person_key(c.name) for c in site.company.contacts.all()]
+                # Somebody new in the same role is added. Whoever was erased or corrected is not.
+                if created or person_key(person) not in there:
+                    add_contact(site.company, person, value, page, details["checked_on"])
+                there = [person_key(c.name) for c in site.company.contacts.all()]
+                left_out["contact"] += person_key(person) not in there
+        if created or record.confidence != REPORTED:
+            continue
+        if record.checked_on > details["checked_on"]:
+            details = {}  # The newer reading stays, but the fact is now a person's as well.
+        details["origin"] = Evidence.Origin.IMPORTED
+        if any(getattr(record, key) != value for key, value in details.items()):
+            for key, value in details.items():
+                setattr(record, key, value)
+            record.save()
+    return new
+
+
+def _official(site: Site, campaign: Campaign) -> tuple[float, str]:
+    settings = campaign.as_settings()
+    score = score_site(build_facts(site, settings), settings)
+    return float(score.score), score.eligibility
+
+
+def _estimate(row: dict) -> tuple:
+    """What the order rests on. Rows that agree in all of it are separated by identifier only."""
+    return row["group"], row["research_points"], len(row["missing"].split("; "))
+
+
+@transaction.atomic
+def save_research(
+    campaign: Campaign, facts: dict[str, list[dict]], rows: list[dict], today: dt.date
+) -> SavedResearch:
+    """Import the facts, score as usual, and keep the research order beside the official result."""
+    if warning := coverage_warning(campaign):
+        raise ValidationError(warning)
+    items = {c.candidate_id: c for c in candidates_of(campaign)}
+    left_out, new, sites, before = Counter(), 0, {}, {}
+    for row in rows:
+        name = row["site_id"]
+        site = existing_site(items[name])
+        if not site and (row["group"] == "rejected" or name not in facts):
+            continue  # Nothing was researched, or it is not a target. The export still lists it.
+        if site:
+            before.setdefault(site.pk, _official(site, campaign))
+        site = site or site_for(items[name])
+        try:
+            new += import_facts(site, facts.get(name, []), left_out)
+        except ValidationError as error:
+            raise ValidationError(f"{name}: {'; '.join(error.messages)}") from error
+        if site.pk not in sites.values():  # Two places can be one record. The better one counts.
+            sites[name] = site.pk
+    run = run_campaign(campaign, DataClass.RESEARCH, also=sites.values())
+    results = {result.site_id: result for result in run.results.all()}
+    changed = [
+        result.site_ref
+        for pk, result in results.items()
+        if pk in before and before[pk] != (float(result.score), result.eligibility)
+    ]
+    ties = Counter(_estimate(row) for row in rows)
+    ResearchRank.objects.bulk_create(
+        ResearchRank(
+            run=run,
+            result=results[sites[row["site_id"]]],
+            rank=row["research_rank"],
+            group=row["group"],
+            points=Decimal(str(row["research_points"])),
+            points_by_part=row["points_by_part"],
+            tied=ties[_estimate(row)],
+            contact_kind=row["kind"],
+            persona_contact=row["persona_contact"] == "yes",
+            fit=row["fit"],
+            evidence_quality=row["evidence_quality"],
+            reasons=row["reasons"],
+            missing=row["missing"],
+            as_of=today,
+        )
+        for row in rows
+        if row["site_id"] in sites
+    )
+    return SavedResearch(run, new, +left_out, sorted(changed))
+
+
+def facts_on_file(campaign: Campaign) -> list[dict]:
+    """What the CRM knows about this campaign's places, as rows for the research order.
+
+    The address from the map is left out, because it is the claim that a source should confirm.
+    """
+    rows = []
+    for item in candidates_of(campaign):
+        if not (site := existing_site(item)):
+            continue
+        on_map = item.source_url if item.candidate_id.startswith("osm-") else ""
+        scopes = {}
+        for e in site.evidence.all():
+            if e.field == Evidence.Field.CONTACT:
+                scopes[e.source_url, e.value] = e.scope
+            elif e.source_url != on_map and (named := _ranking_field(e)):
+                rows.append(_row(item.candidate_id, named, e.scope, e, e.excerpt))
+        for c in site.company.contacts.all():
+            scope = scopes.get((c.source_url, c.role), "company")
+            role = bare_role(c.role) or c.role  # It ends in a ranking that nobody can delete.
+            row = _row(item.candidate_id, ("contact", role), scope, c, NAME_WITHHELD)
+            rows.append({**row, "person": c.name})
+    return [row for row in rows if row["scope"] in SCOPES]
+
+
+def _ranking_field(e: Evidence) -> tuple[str, str] | None:
+    """The opposite of `_crm_field`. None for evidence that the order does not use."""
+    if e.field == Evidence.Field.CITY_STAFF_BAND and re.fullmatch(r"\d+-\d+", e.value):
+        return "site_staff", e.value
+    if e.field == Evidence.Field.MEAL_NOTE and e.value.startswith(LUNCH_GAP):
+        return "lunch_gap", e.value.removeprefix(LUNCH_GAP)
+    if e.field in SAME_NAME:
+        return e.field, e.value
+    return next(((name, e.value) for name, field in FIELDS.items() if field == e.field), None)
+
+
+def _row(
+    site_id: str, named: tuple[str, str], scope: str, source: Evidence | Contact, excerpt: str
+) -> dict:
+    row = dict.fromkeys(("event_date", "reported_on", "person"), "")
+    row |= {"site_id": site_id, "field": named[0], "value": named[1], "scope": scope}
+    row |= {"source_url": source.source_url, "excerpt": excerpt or named[1]}
+    row |= {"checked_on": str(source.checked_on), "method": "manual"}
+    if isinstance(source, Evidence):
+        row["method"] = "automatic" if source.origin == Evidence.Origin.READ else "manual"
+        inexact = source.date_as_published
+        reported = re.search(r"reported on (\d{4}-\d\d-\d\d)", inexact)
+        row["reported_on"] = reported[1] if reported else ""
+        month = re.fullmatch(r"\d{4}-\d\d", inexact)
+        row["event_date"] = str(source.event_date or (month[0] if month else ""))
+    return row

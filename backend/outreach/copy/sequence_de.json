@@ -21,6 +21,34 @@
       "checklist": "• Kosten: welchen Anteil pro Essen das Unternehmen und welchen die Mitarbeitenden tragen\n• Planbarkeit: wie stark die Zahl der Essen von Tag zu Tag schwankt\n• Verwaltung: wie viele Rechnungen und Abstimmungen anfallen",
       "tip": "Rechnen Sie mit den Kosten pro tatsächlich gegessenem Essen statt nur mit der Monatssumme. So lassen sich verschiedene Lösungen direkt vergleichen.",
       "topic": "Kosten für das Mittagessen"
+    },
+    "HR": {
+      "question": "Wie ist das Mittagessen an diesem Standort heute organisiert, und welche Rückmeldungen bekommen Sie dazu aus dem Team?",
+      "short_question": "Welche Rückmeldungen bekommen Sie heute aus dem Team zum Mittagessen an diesem Standort?",
+      "checklist": "• Teilnahme: welche Teams und Arbeitszeiten das Angebot erreichen soll\n• Auswahl: welche Ernährungswünsche im Team vorkommen\n• Fairness: wie auch Teilzeitkräfte und neue Kolleginnen und Kollegen teilnehmen können",
+      "tip": "Fragen Sie das Team in einer kurzen Umfrage, an welchen Tagen und mit welchen Ernährungswünschen es im Büro essen möchte. So planen Sie mit echten Antworten.",
+      "topic": "Mittagessen als Angebot für das Team"
+    },
+    "Facility Manager": {
+      "question": "Wie ist das Mittagessen an diesem Standort heute organisiert, und wer nimmt Lieferungen im Gebäude an?",
+      "short_question": "Wer nimmt an diesem Standort heute Essenslieferungen im Gebäude an?",
+      "checklist": "• Annahme: wo und durch wen Lieferungen im Gebäude angenommen werden\n• Flächen: wo gegessen wird und wie viele Plätze es dort gibt\n• Entsorgung: wie Verpackungen und Reste abgeholt werden",
+      "tip": "Gehen Sie den Weg einer Lieferung vom Eingang bis zum Essplatz einmal ab. So zeigt sich früh, wo Zugang, Platz oder Entsorgung geklärt werden müssen.",
+      "topic": "Ablauf des Mittagessens im Gebäude"
+    },
+    "Managing Director": {
+      "question": "Wie ist das Mittagessen an diesem Standort heute geregelt, und wer entscheidet bei Ihnen darüber?",
+      "short_question": "Wer entscheidet bei Ihnen über das Mittagessen an diesem Standort?",
+      "checklist": "• Ziel: was das Angebot für den Standort erreichen soll\n• Verantwortung: wer entscheidet und wer sich im Alltag darum kümmert\n• Umfang: ob ein Test mit einem Team vor einer größeren Lösung sinnvoll ist",
+      "tip": "Legen Sie zuerst das Ziel und eine verantwortliche Person fest. Danach lassen sich Angebote deutlich schneller vergleichen.",
+      "topic": "Mittagessen am Standort"
+    },
+    "Procurement": {
+      "question": "Wie ist das Mittagessen an diesem Standort heute eingekauft, und über wie viele Anbieter läuft es?",
+      "short_question": "Über wie viele Anbieter läuft das Mittagessen an diesem Standort heute?",
+      "checklist": "• Leistung: was im Preis pro Essen enthalten ist und was nicht\n• Vertrag: welche Laufzeit, Mindestmenge und Kündigungsfrist gelten\n• Abrechnung: ob eine gemeinsame Rechnung für den Standort möglich ist",
+      "tip": "Lassen Sie sich von jedem Anbieter dieselben Angaben geben: enthaltene Leistungen, Mindestmenge und Kündigungsfrist. So vergleichen Sie Gleiches mit Gleichem.",
+      "topic": "Einkauf des Mittagessens"
     }
   },
   "channels": {

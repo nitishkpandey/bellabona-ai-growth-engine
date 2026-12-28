@@ -21,7 +21,7 @@ from crm.models import Campaign, DataClass, Evidence, Site
 from . import osm
 from .matching import address_key, distance_m, same_company
 from .models import Candidate, DiscoveryRun
-from .services import city_centre, company_for, coverage_problem, seed_names
+from .services import city_centre, company_for, coverage_problem, save_candidates, seed_names
 
 REQUIRED = ("company", "industry", "website", "address", "city", "address_source")
 MUST_AGREE = ("website", "industry", "postal_code")  # Between repeated rows.
@@ -36,7 +36,7 @@ def read_targets(path: Path) -> list[dict]:
     try:
         with path.open(encoding="utf-8-sig", newline="") as handle:
             return list(csv.DictReader(handle))
-    except (OSError, UnicodeError) as error:
+    except (OSError, UnicodeError, csv.Error) as error:
         raise TargetProblem(f"Cannot read {path.name}: {type(error).__name__}") from error
 
 
@@ -102,6 +102,8 @@ def _candidate(row: dict, candidate_id: str, run: DiscoveryRun) -> Candidate:
     return Candidate(
         candidate_id=candidate_id,
         run=run,
+        campaign=run.campaign,
+        search_city=run.city,
         name=row["company"].strip(),
         industry=row["industry"].strip(),
         office_type="selected by hand",
@@ -114,8 +116,6 @@ def _candidate(row: dict, candidate_id: str, run: DiscoveryRun) -> Candidate:
 def _status(item: Candidate, kept: list[Candidate], known: list[str], run: DiscoveryRun) -> str:
     if item.distance_km is not None and item.distance_km > run.radius_km:
         return Status.OUTSIDE_AREA
-    if not same_place(item.city, run.city):
-        return Status.NEARBY_CITY
     if any(same_company(item.name, name) for name in known):
         return Status.KNOWN
     for other in kept:
@@ -123,7 +123,13 @@ def _status(item: Candidate, kept: list[Candidate], known: list[str], run: Disco
         if same_address and same_company(other.name, item.name):
             item.match_of = other.candidate_id
             return Status.DUPLICATE
-    return Status.EMPLOYER
+    return Status.EMPLOYER if same_place(item.city, run.city) else Status.NEARBY_CITY
+
+
+def _is_in_reach(item: Candidate) -> bool:
+    """In the city, or in a town whose distance is known to be within the radius."""
+    nearby = item.status == Status.NEARBY_CITY and item.distance_km is not None
+    return nearby or item.status == Status.EMPLOYER
 
 
 @transaction.atomic
@@ -136,7 +142,8 @@ def import_targets(campaign: Campaign, rows: list[dict], extract: Path) -> Disco
     ids, rows = _identify(distinct), list(distinct.values())
     source = osm.read_source(extract)
     centre = city_centre(list(osm.read_places(extract)), campaign.city)
-    if problem := coverage_problem(campaign, source, centre):
+    problem = coverage_problem(campaign, source, centre)
+    if problem or centre is None:
         raise TargetProblem(problem)
     keys = [address_key(row["address"]) for row in rows]
     codes = [(row.get("postal_code") or "").strip() for row in rows]
@@ -166,23 +173,16 @@ def import_targets(campaign: Campaign, rows: list[dict], extract: Path) -> Disco
         pairs, key=lambda p: (p[0].candidate_id not in saved, -len(p[0].name), p[0].candidate_id)
     ):
         item.status = _status(item, kept, known, run)
-        if item.status == Status.EMPLOYER:
+        if _is_in_reach(item):
             kept.append(item)
             _promote(item, row, run)
-    updated = [
-        f.name
-        for f in Candidate._meta.concrete_fields
-        if f.name not in ("id", "candidate_id", "audit")
-    ]
-    Candidate.objects.bulk_create(
-        items, update_conflicts=True, unique_fields=["candidate_id"], update_fields=updated
-    )
+    save_candidates(items)
     run.counts = {
         "rows": total,
         "repeated_rows": total - len(rows),
         "by_status": dict(Counter(str(i.status) for i in items)),
     }
-    chosen = [item.candidate_id for item in items if item.status == Status.EMPLOYER]
+    chosen = [item.candidate_id for item in items if _is_in_reach(item)]
     run.sample = {"seed": None, "population": len(rows), "ids": chosen, "shortfall": 0}
     run.save()
     return run

@@ -1,0 +1,857 @@
+{
+ "note": "Every number of the launch plan. Change values here or in a copy (--assumptions); no code is needed. Money is in euros, net of VAT. Rates are shares: 0.05 is 5%. kind says what a number is: measured (counted in this project), benchmark (published by others, not about this company), price (published price) or hypothesis (our own estimate, to be replaced by results).",
+ "plan": {
+  "target_qualified": 20,
+  "duration_days": 30,
+  "ad_budget_eur": 1500
+ },
+ "engines": {
+  "lead": "Lead engine",
+  "outreach": "Outreach and voice",
+  "creative": "Creative engine",
+  "inbound": "Lunch calculator"
+ },
+ "markets": [
+  {
+   "city": "Nürnberg",
+   "name": "Nuremberg",
+   "discovered": 476,
+   "researched": 120,
+   "ready": 41,
+   "qualified": 0,
+   "measured_on": "2026-12-27",
+   "source": "Aggregates of the private research runs: 476 employers in the open map data within the campaign radius, 120 researched, 43 research-ready rows of which two contacts belong to sister companies.",
+   "canteen_note": "6 of 43 research-ready rows have a known canteen, 37 are unknown.",
+   "signal_note": "Two current buying signals were found.",
+   "imprint_note": "23 of 43 address links are imprints: replace them.",
+   "ready_note": "All 41 are provisional: none verified by a person, most canteens unknown, no buyer's authority documented.",
+   "gate": "The brief has Bella&Bona opening Nuremberg. Confirm start date, area and capacity in week 1. Ads, letters and calls wait for that.",
+   "gate_sources": [
+    "brief",
+    "bellabona"
+   ],
+   "gate_note": "The website listed Berlin, Munich and NRW on 28 December 2026. That says nothing about the planned opening."
+  }
+ ],
+ "message_test_channel": "meta",
+ "labour_eur_per_hour": {
+  "value": 45.0,
+  "kind": "benchmark",
+  "why": "Average labour cost per hour worked in Germany in 2025. An experienced salesperson or engineer costs more.",
+  "sources": [
+   "destatis"
+  ]
+ },
+ "contingency": {
+  "value": 0.1,
+  "label": "Contingency",
+  "kind": "hypothesis",
+  "why": "Room for small overruns. Ads are capped on the platform instead."
+ },
+ "paid": [
+  {
+   "id": "search",
+   "label": "Google Search",
+   "budget_share": 0.75,
+   "reason": "People already looking for team lunch",
+   "cost_per_click_eur": {
+    "conservative": 8.0,
+    "base": 5.49,
+    "optimistic": 4.0,
+    "kind": "hypothesis",
+    "why": "5.87 USD for business services at 1.0695 USD per EUR, from an earlier search summary. A second search did not confirm that row, only 5.42 USD across all industries, both for US campaigns. Check with the keyword planner.",
+    "sources": [
+     "wordstream",
+     "ecb"
+    ]
+   },
+   "clicks_available_per_30_days": {
+    "conservative": 100,
+    "base": 250,
+    "optimistic": 500,
+    "kind": "hypothesis",
+    "why": "Local search demand is unknown. Read it from the keyword planner before spending.",
+    "sources": []
+   },
+   "click_rate": {
+    "conservative": 0.04,
+    "base": 0.061,
+    "optimistic": 0.08,
+    "kind": "hypothesis",
+    "why": "6.10% for business services from the same unconfirmed row; 6.64% across all industries is confirmed by a search summary.",
+    "sources": [
+     "wordstream"
+    ]
+   },
+   "completed_comparison": {
+    "conservative": 0.25,
+    "base": 0.35,
+    "optimistic": 0.4,
+    "kind": "hypothesis",
+    "why": "Share of visitors who finish the calculator. No visitor has used it yet.",
+    "sources": []
+   },
+   "enquiry": {
+    "conservative": 0.1,
+    "base": 0.15,
+    "optimistic": 0.18,
+    "kind": "hypothesis",
+    "why": "With the step before 5.3% of clicks. WebFX names 5-10% for B2B services, in the US and without a method.",
+    "sources": [
+     "webfx"
+    ]
+   },
+   "qualified": {
+    "conservative": 0.25,
+    "base": 0.35,
+    "optimistic": 0.4,
+    "kind": "hypothesis",
+    "why": "Many enquiries will be too small, outside the area or not from a decision-maker.",
+    "sources": []
+   }
+  },
+  {
+   "id": "meta",
+   "label": "Meta",
+   "budget_share": 0.25,
+   "reason": "Cheap clicks for the message test, but dear per lead",
+   "cost_per_click_eur": {
+    "conservative": 2.5,
+    "base": 1.6,
+    "optimistic": 1.2,
+    "kind": "benchmark",
+    "why": "Base: one vendor's B2B customers, 2025.",
+    "sources": [
+     "dreamdata"
+    ]
+   },
+   "clicks_available_per_30_days": {
+    "conservative": 200,
+    "base": 600,
+    "optimistic": 1000,
+    "kind": "hypothesis",
+    "why": "Set by the size of the local audience, which has not been looked up.",
+    "sources": []
+   },
+   "click_rate": {
+    "conservative": 0.007,
+    "base": 0.01,
+    "optimistic": 0.015,
+    "kind": "hypothesis",
+    "why": "No B2B figure for Germany was found.",
+    "sources": []
+   },
+   "completed_comparison": {
+    "conservative": 0.15,
+    "base": 0.25,
+    "optimistic": 0.3,
+    "kind": "hypothesis",
+    "why": "Lower than search, because these visitors were not looking for lunch.",
+    "sources": []
+   },
+   "enquiry": {
+    "conservative": 0.05,
+    "base": 0.08,
+    "optimistic": 0.1,
+    "kind": "hypothesis",
+    "why": "Lower than search for the same reason.",
+    "sources": []
+   },
+   "qualified": {
+    "conservative": 0.1,
+    "base": 0.15,
+    "optimistic": 0.2,
+    "kind": "hypothesis",
+    "why": "Job title and company size can hardly be targeted here.",
+    "sources": []
+   }
+  },
+  {
+   "id": "linkedin",
+   "label": "LinkedIn",
+   "budget_share": 0,
+   "reason": "Not funded: a click costs too much",
+   "cost_per_click_eur": {
+    "conservative": 36.0,
+    "base": 30.8,
+    "optimistic": 20.0,
+    "kind": "benchmark",
+    "why": "Base: 32.94 USD median per landing page click for campaigns aimed at DACH.",
+    "sources": [
+     "searchlab",
+     "ecb"
+    ]
+   },
+   "clicks_available_per_30_days": {
+    "conservative": 100,
+    "base": 200,
+    "optimistic": 400,
+    "kind": "hypothesis",
+    "why": "Not looked up.",
+    "sources": []
+   },
+   "click_rate": {
+    "conservative": 0.0007,
+    "base": 0.0009,
+    "optimistic": 0.0015,
+    "kind": "benchmark",
+    "why": "Base: median click rate to the landing page, DACH.",
+    "sources": [
+     "searchlab"
+    ]
+   },
+   "completed_comparison": {
+    "conservative": 0.25,
+    "base": 0.35,
+    "optimistic": 0.4,
+    "kind": "hypothesis",
+    "why": "As for search.",
+    "sources": []
+   },
+   "enquiry": {
+    "conservative": 0.1,
+    "base": 0.15,
+    "optimistic": 0.18,
+    "kind": "hypothesis",
+    "why": "As for search.",
+    "sources": []
+   },
+   "qualified": {
+    "conservative": 0.35,
+    "base": 0.5,
+    "optimistic": 0.6,
+    "kind": "hypothesis",
+    "why": "Better than search, because job title and company size can be targeted.",
+    "sources": []
+   }
+  }
+ ],
+ "referral": {
+  "id": "referral",
+  "label": "Customer introductions",
+  "reason": "Customers ask a peer, who then contacts us",
+  "requests_per_30_days": {
+   "conservative": 30,
+   "base": 30,
+   "optimistic": 30,
+   "kind": "hypothesis",
+   "why": "Bella&Bona states more than 300 customers. How many know an employer in this city is unknown.",
+   "sources": [
+    "bellabona"
+   ]
+  },
+  "introduced": {
+   "conservative": 0.1,
+   "base": 0.2,
+   "optimistic": 0.3,
+   "kind": "hypothesis",
+   "why": "The first ten requests will show it.",
+   "sources": []
+  },
+  "qualified": {
+   "conservative": 0.25,
+   "base": 0.4,
+   "optimistic": 0.5,
+   "kind": "hypothesis",
+   "why": "The peer contacts us, so person and interest are known, but size and lunch need remain open.",
+   "sources": []
+  }
+ },
+ "outbound": {
+  "id": "outbound",
+  "letter_label": "Posted letters",
+  "call_label": "Human calls",
+  "letter_reason": "No prior consent needed for a business letter",
+  "call_reason": "Only with a documented concrete reason",
+  "suitable": {
+   "conservative": 0.4,
+   "base": 0.6,
+   "optimistic": 0.75,
+   "kind": "hypothesis",
+   "why": "Share of provisional companies left after a person checks size, canteen and contact.",
+   "sources": []
+  },
+  "letter_eligible": {
+   "conservative": 0.8,
+   "base": 0.9,
+   "optimistic": 0.95,
+   "kind": "hypothesis",
+   "why": "Share with an address from a permitted source and no objection. Holds only after the imprint links are replaced.",
+   "sources": []
+  },
+  "letter_reply": {
+   "conservative": 0.02,
+   "base": 0.04,
+   "optimistic": 0.08,
+   "kind": "hypothesis",
+   "why": "Nearest figure: 2.8% orders from existing customers of two B2B shops. Deutsche Post itself calls it not representative, and it is not about first contact.",
+   "sources": [
+    "cmc"
+   ]
+  },
+  "letter_qualified": {
+   "conservative": 0.4,
+   "base": 0.5,
+   "optimistic": 0.6,
+   "kind": "hypothesis",
+   "why": "A reply can also be a no.",
+   "sources": []
+  },
+  "call_eligible": {
+   "conservative": 0.1,
+   "base": 0.15,
+   "optimistic": 0.3,
+   "kind": "hypothesis",
+   "why": "Share with a concrete reason for presumed consent.",
+   "sources": []
+  },
+  "call_reached": {
+   "conservative": 0.1,
+   "base": 0.245,
+   "optimistic": 0.35,
+   "kind": "benchmark",
+   "why": "Base: share of contacts reached after several attempts.",
+   "sources": [
+    "belkins"
+   ]
+  },
+  "call_qualified": {
+   "conservative": 0.03,
+   "base": 0.1,
+   "optimistic": 0.2,
+   "kind": "hypothesis",
+   "why": "Published: 4.6% of cold conversations lead to a meeting. A documented reason should do better.",
+   "sources": [
+    "belkins"
+   ]
+  }
+ },
+ "overlap": {
+  "conservative": 0.1,
+  "base": 0.1,
+  "optimistic": 0.05,
+  "kind": "hypothesis",
+  "why": "Companies reached through two channels count once.",
+  "sources": []
+ },
+ "costs": [
+  {
+   "id": "hosting",
+   "label": "Hosting and storage",
+   "group": "tools",
+   "kind": "cash",
+   "frequency": "monthly",
+   "eur": 6.78,
+   "engines": [
+    "inbound"
+   ],
+   "basis": "price",
+   "why": "7.25 USD: small web service and 1 GB disk. Not yet approved.",
+   "sources": [
+    "render",
+    "ecb"
+   ]
+  },
+  {
+   "id": "computer",
+   "label": "Computer for local AI",
+   "group": "tools",
+   "kind": "in_kind",
+   "frequency": "monthly",
+   "eur": 35.0,
+   "engines": [
+    "lead",
+    "outreach",
+    "creative"
+   ],
+   "basis": "hypothesis",
+   "why": "Half of a 2,500 euro computer written off over 36 months. No cash leaves, but it is not free."
+  },
+  {
+   "id": "electricity",
+   "label": "Electricity for local AI",
+   "group": "tools",
+   "kind": "cash",
+   "frequency": "monthly",
+   "eur": 1.18,
+   "engines": [
+    "lead",
+    "outreach",
+    "creative"
+   ],
+   "basis": "hypothesis",
+   "why": "About 5 kWh at 23.66 cents. Consumption is estimated, not metered.",
+   "sources": [
+    "electricity"
+   ]
+  },
+  {
+   "id": "research",
+   "label": "Researching further companies",
+   "group": "other",
+   "kind": "labour",
+   "frequency": "per_unit",
+   "driver": "researched",
+   "minutes": 10,
+   "engines": [
+    "lead"
+   ],
+   "basis": "hypothesis",
+   "why": "Checking what the engine found. None planned in 30 days."
+  },
+  {
+   "id": "verification",
+   "label": "Verifying provisional companies",
+   "group": "other",
+   "kind": "labour",
+   "frequency": "per_unit",
+   "driver": "ready",
+   "minutes": 10,
+   "engines": [
+    "lead"
+   ],
+   "basis": "hypothesis",
+   "why": "Size, canteen, contact and address source, checked by a person."
+  },
+  {
+   "id": "lead_upkeep",
+   "label": "Lead engine upkeep",
+   "group": "other",
+   "kind": "labour",
+   "frequency": "monthly",
+   "minutes": 120,
+   "engines": [
+    "lead"
+   ],
+   "basis": "hypothesis",
+   "why": "Two hours a month."
+  },
+  {
+   "id": "letters",
+   "label": "Printing and postage",
+   "group": "other",
+   "kind": "cash",
+   "frequency": "per_unit",
+   "driver": "letters",
+   "eur": 1.5,
+   "engines": [
+    "outreach"
+   ],
+   "basis": "price",
+   "why": "1.15 postage from 1 January 2027 (provisionally approved) and 0.35 estimated for printing.",
+   "sources": [
+    "postage"
+   ]
+  },
+  {
+   "id": "letter_work",
+   "label": "Reviewing each letter",
+   "group": "other",
+   "kind": "labour",
+   "frequency": "per_unit",
+   "driver": "letters",
+   "minutes": 10,
+   "engines": [
+    "outreach"
+   ],
+   "basis": "hypothesis",
+   "why": "Read, correct, approve and send by hand."
+  },
+  {
+   "id": "calls",
+   "label": "Human calls",
+   "group": "other",
+   "kind": "labour",
+   "frequency": "per_unit",
+   "driver": "calls",
+   "minutes": 25,
+   "engines": [
+    "outreach"
+   ],
+   "basis": "hypothesis",
+   "why": "Writing down the reason and up to three attempts."
+  },
+  {
+   "id": "outreach_upkeep",
+   "label": "Outreach and voice upkeep",
+   "group": "other",
+   "kind": "labour",
+   "frequency": "monthly",
+   "minutes": 120,
+   "engines": [
+    "outreach"
+   ],
+   "basis": "hypothesis",
+   "why": "Two hours a month. Speech runs locally, so there is no fee per minute."
+  },
+  {
+   "id": "creative_work",
+   "label": "Reviewing creatives",
+   "group": "other",
+   "kind": "labour",
+   "frequency": "monthly",
+   "minutes": 240,
+   "engines": [
+    "creative"
+   ],
+   "basis": "hypothesis",
+   "why": "Checking claims and choosing variants. Rendering is local."
+  },
+  {
+   "id": "inbound_upkeep",
+   "label": "Calculator upkeep",
+   "group": "other",
+   "kind": "labour",
+   "frequency": "monthly",
+   "minutes": 120,
+   "engines": [
+    "inbound"
+   ],
+   "basis": "hypothesis",
+   "why": "Two hours a month, including the daily transfer of enquiries."
+  },
+  {
+   "id": "ad_work",
+   "label": "Running the ad accounts",
+   "group": "other",
+   "kind": "labour",
+   "frequency": "monthly",
+   "minutes": 480,
+   "only_with_ads": true,
+   "basis": "hypothesis",
+   "why": "Two hours a week."
+  },
+  {
+   "id": "introductions",
+   "label": "Asking for introductions",
+   "group": "other",
+   "kind": "labour",
+   "frequency": "per_unit",
+   "driver": "referral_requests",
+   "minutes": 10,
+   "basis": "hypothesis",
+   "why": "One personal request per customer."
+  },
+  {
+   "id": "follow_up",
+   "label": "Sales follow-up",
+   "group": "other",
+   "kind": "labour",
+   "frequency": "per_unit",
+   "driver": "follow_ups",
+   "minutes": 45,
+   "basis": "hypothesis",
+   "why": "One conversation and its notes for every enquiry, reply and introduction."
+  },
+  {
+   "id": "legal",
+   "label": "Legal review before launch",
+   "group": "other",
+   "kind": "cash",
+   "frequency": "once",
+   "eur": 600.0,
+   "basis": "hypothesis",
+   "why": "Letter, call rule, privacy notices. An estimate, no quote obtained."
+  }
+ ],
+ "weeks": [
+  {
+   "title": "Verify",
+   "share": 0.2333,
+   "ads": 0,
+   "other": 0.4,
+   "do": "Confirm delivery start in {city}. Verify {ready} provisional companies. Legal review and test enquiry. Then publish the calculator.",
+   "deliver": "{suitable} suitable companies, approved letter",
+   "decide": "No delivery date or legal approval: no launch, no ads."
+  },
+  {
+   "title": "Launch",
+   "share": 0.2333,
+   "ads": 0.25,
+   "other": 0.2,
+   "do": "{ads_start} Post {letters} letters. Ask {requests} customers for introductions. Humans call only documented cases.",
+   "deliver": "First {clicks_w2} ad clicks, all letters posted",
+   "decide": "Under 25% of visitors finish the calculator: fix the page before buying more clicks."
+  },
+  {
+   "title": "Learn",
+   "share": 0.2334,
+   "ads": 0.35,
+   "other": 0.2,
+   "do": "Compare messages, calculator buttons and routes. Follow up every enquiry within one working day. Find the weakest stage.",
+   "deliver": "Three experiment readings, one budget decision",
+   "decide": "Search above {pause} spent without a qualified company: pause it and move the rest to introductions."
+  },
+  {
+   "title": "Scale or stop",
+   "share": 0.3,
+   "ads": 0.4,
+   "other": 0.2,
+   "do": "Raise only channels below the planned cost. Verify size, person and interest of each lead. Remove duplicates.",
+   "deliver": "Verified list, actual cost per lead, new forecast",
+   "decide": "Fewer than {half} qualified: keep the budget flat and extend the period. Do not relax the definition."
+  }
+ ],
+ "experiments": [
+  {
+   "title": "Message",
+   "hypothesis": "Office managers click more on relief from lunch chores than on cost control.",
+   "control": "Cost-control hook",
+   "treatment": "Office-manager pain hook",
+   "changes": "Hook only; same audience, format and offer",
+   "metric": "Click rate",
+   "guardrail": "Cost per completed comparison at most {cost_ratio}x the control",
+   "sample": "{message_sample}; at least {min_impressions} impressions and {min_clicks} clicks each",
+   "period": "Days {launch_day}-{learn_end}",
+   "success": "Higher click rate at the {significance} level, guardrail held",
+   "stop": "Below the minimum it stays undecided."
+  },
+  {
+   "title": "Calculator button",
+   "hypothesis": "Asking for a tasting brings more enquiries than the current button.",
+   "control": "Save request (current)",
+   "treatment": "Request a tasting",
+   "changes": "Button text only; swapped on alternate days",
+   "metric": "Enquiries per completed comparison",
+   "guardrail": "Share of qualified enquiries does not fall",
+   "sample": "About {comparisons} comparisons, half each",
+   "period": "Days {launch_day}-{learn_end}",
+   "success": "At least 1.5x the enquiries",
+   "stop": "Under {min_leads} enquiries each it shows a direction only. Tastings need delivery and their own budget."
+  },
+  {
+   "title": "Route to the buyer",
+   "hypothesis": "An introduction starts more conversations than a posted letter.",
+   "control": "{letters} letters",
+   "treatment": "{requests} introduction requests",
+   "changes": "Route only; same offer",
+   "metric": "Conversations per company approached",
+   "guardrail": "No objection ignored; cost per qualified lead",
+   "sample": "{route_cost} of work and postage",
+   "period": "Days {launch_day}-{last_day}",
+   "success": "At least three more conversations; a direction, not proof",
+   "stop": "No reply by day {learn_end}: post and research no more."
+  }
+ ],
+ "compliance": [
+  {
+   "rule": "Email, LinkedIn",
+   "law": "§7(2) no. 2 UWG: prior express consent, also in B2B",
+   "handling": "Not used. Drafts only, a person approves, nothing can send.",
+   "control": "in_place",
+   "sources": [
+    "uwg",
+    "social"
+   ]
+  },
+  {
+   "rule": "Phone calls",
+   "law": "§7(2) no. 1 UWG: concrete reason; sole traders: consent",
+   "handling": "Humans only, reason written down. No field for it yet.",
+   "control": "missing",
+   "sources": [
+    "uwg",
+    "dsk",
+    "cjeu"
+   ]
+  },
+  {
+   "rule": "AI voice",
+   "law": "§7(2) no. 2 UWG: express consent; §201 StGB",
+   "handling": "Simulation only. Asks before recording, cannot dial.",
+   "control": "in_place",
+   "sources": [
+    "uwg",
+    "stgb"
+   ]
+  },
+  {
+   "rule": "Letters",
+   "law": "§7(1) UWG: allowed unless clearly unwanted",
+   "handling": "No letter text yet.",
+   "control": "missing",
+   "sources": [
+    "uwg",
+    "dsk"
+   ]
+  },
+  {
+   "rule": "Introductions",
+   "law": "GDPR 5, 14; DSK 4.4-4.5: no contact data from customers",
+   "handling": "The peer writes to us first. Request text missing.",
+   "control": "missing",
+   "sources": [
+    "uwg",
+    "gdpr",
+    "dsk"
+   ]
+  },
+  {
+   "rule": "Contact data",
+   "law": "GDPR 6(1)(f), 14, 21. Research is no permission to market",
+   "handling": "Test, notice (within a month), objection list, deletion missing.",
+   "control": "missing",
+   "sources": [
+    "gdpr",
+    "dsk"
+   ]
+  },
+  {
+   "rule": "Imprint pages",
+   "law": "DSK guidance 4.2: advertising use regarded as unlawful",
+   "handling": "{imprints}",
+   "control": "missing",
+   "sources": [
+    "dsk"
+   ]
+  },
+  {
+   "rule": "Calculator enquiries",
+   "law": "GDPR 6(1), 13, 21: full notice, no newsletter",
+   "handling": "Notice incomplete; copies in the CRM are deleted by hand.",
+   "control": "missing",
+   "sources": [
+    "gdpr"
+   ]
+  },
+  {
+   "rule": "Ad measurement",
+   "law": "§25 TDDDG: consent before marketing cookies or tags",
+   "handling": "Ad ID in the link only, no Google or Meta tags.",
+   "control": "in_place",
+   "sources": [
+    "tdddg"
+   ]
+  }
+ ],
+ "risks": [
+  "Delivery start in {city} still to be confirmed",
+  "local search demand unknown",
+  "almost every rate is our own estimate",
+  "no verified company or decision-maker yet"
+ ],
+ "doubling": "Pause Meta first, then search. Keep introductions. Check comparisons per click, then qualified per enquiry. Resume after two leads at the planned cost.",
+ "recovery": "Extend the period, ask more customers and add a licensed company list.",
+ "sources": {
+  "ecb": {
+   "title": "ECB reference rate, 24 December 2026: 1 EUR = 1.0695 USD",
+   "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml",
+   "accessed": "2026-12-28",
+   "quality": "primary"
+  },
+  "render": {
+   "title": "Render pricing",
+   "url": "https://render.com/pricing",
+   "accessed": "2026-12-28",
+   "quality": "primary"
+  },
+  "postage": {
+   "title": "Bundesnetzagentur, 18 December 2026: postage from 2027",
+   "url": "https://www.bundesnetzagentur.de/SharedDocs/Pressemitteilungen/DE/2026/20261218_Porto.html",
+   "accessed": "2026-12-28",
+   "quality": "primary"
+  },
+  "destatis": {
+   "title": "Destatis, 29 April 2026: labour cost per hour in 2025",
+   "url": "https://www.destatis.de/DE/Presse/Pressemitteilungen/2026/04/PD26_148_624.html",
+   "accessed": "2026-12-28",
+   "quality": "primary"
+  },
+  "electricity": {
+   "title": "Destatis: electricity for small non-household users, first half of 2026",
+   "url": "https://www.destatis.de/DE/Presse/Pressemitteilungen/2026/09/PD26_345_61243.html",
+   "accessed": "2026-12-28",
+   "quality": "primary; figure confirmed twice by search summaries, page not opened; provisional value without VAT"
+  },
+  "wordstream": {
+   "title": "WordStream Google Ads benchmarks 2026",
+   "url": "https://www.wordstream.com/blog/2026-google-ads-benchmarks",
+   "accessed": "2026-12-28",
+   "quality": "vendor data, US campaigns; the page refuses automated access. Only the all-industry averages were confirmed by a second search"
+  },
+  "webfx": {
+   "title": "WebFX Google Ads benchmarks",
+   "url": "https://www.webfx.com/blog/ppc/google-ads-benchmarks/",
+   "accessed": "2026-12-28",
+   "quality": "vendor blog, US, no method given; search summaries only"
+  },
+  "dreamdata": {
+   "title": "Dreamdata LinkedIn Ads benchmarks 2026: Meta 1.60 EUR per click",
+   "url": "https://dreamdata.io/blog/announcing-linkedin-ads-benchmarks-report-2026",
+   "accessed": "2026-12-28",
+   "quality": "vendor data, read"
+  },
+  "searchlab": {
+   "title": "Searchlab LinkedIn figures for DACH, quoting the Kiin panel 2026",
+   "url": "https://searchlab.nl/de/statistiken/linkedin-ads-statistiken-2026",
+   "accessed": "2026-12-28",
+   "quality": "agency quoting an agency panel, read"
+  },
+  "belkins": {
+   "title": "Belkins cold calling benchmarks 2025",
+   "url": "https://belkins.io/blog/cold-calling-benchmarks",
+   "accessed": "2026-12-28",
+   "quality": "vendor data, not Germany, read"
+  },
+  "cmc": {
+   "title": "Deutsche Post CMC print mailing study 2025",
+   "url": "https://www.deutschepost.de/dam/jcr:b79358de-8e32-4a36-aac1-4e977c875197/DP-CMC-PRINT-Mailing-Studie_2025.pdf",
+   "accessed": "2026-12-28",
+   "quality": "vendor study; figure and its limits confirmed twice by search summaries, document not opened"
+  },
+  "bellabona": {
+   "title": "Bella&Bona website: delivery areas, 300+ customers",
+   "url": "https://bellabona.com/",
+   "accessed": "2026-12-28",
+   "quality": "primary, read"
+  },
+  "uwg": {
+   "title": "§7 UWG",
+   "url": "https://www.gesetze-im-internet.de/uwg_2004/__7.html",
+   "accessed": "2026-12-28",
+   "quality": "primary, read"
+  },
+  "stgb": {
+   "title": "§201 StGB",
+   "url": "https://www.gesetze-im-internet.de/stgb/__201.html",
+   "accessed": "2026-12-28",
+   "quality": "primary, read"
+  },
+  "tdddg": {
+   "title": "§25 TDDDG",
+   "url": "https://www.gesetze-im-internet.de/ttdsg/__25.html",
+   "accessed": "2026-12-28",
+   "quality": "primary, read"
+  },
+  "gdpr": {
+   "title": "Regulation (EU) 2016/679",
+   "url": "https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+   "accessed": "2026-12-28",
+   "quality": "primary, read through publications.europa.eu"
+  },
+  "dsk": {
+   "title": "DSK guidance on direct marketing, February 2022",
+   "url": "https://www.datenschutzkonferenz-online.de/media/oh/OH-Werbung_Februar%202022_final.pdf",
+   "accessed": "2026-12-28",
+   "quality": "primary, relevant parts read; older than the current numbering of §7 UWG"
+  },
+  "social": {
+   "title": "Law firm summaries: social network messages count as electronic mail (OLG Hamm, 18 U 154/22, 3 May 2023)",
+   "url": "https://www.ra-plutte.de/2013/01/zulaessigkeit-von-werbenachrichten-via-social-media/",
+   "accessed": "2026-12-28",
+   "quality": "secondary, search summaries only. That case concerned a property portal, and the sources disagree on its form: requires verification"
+  },
+  "brief": {
+   "title": "Case study brief: Bella&Bona opens Nuremberg",
+   "url": null,
+   "accessed": "2026-12-28",
+   "quality": "assignment, as quoted in the review of 28 December 2026"
+  },
+  "cjeu": {
+   "title": "Law firm summaries of CJEU C-528/25, 19 November 2026: calls to self-employed people",
+   "url": "https://itmedialaw.com/blog/cold-calling-b2b-eugh-urteil-c-528-25",
+   "accessed": "2026-12-28",
+   "quality": "secondary, search summary only; judgment not read. Its effect on companies such as a GmbH is described differently: requires verification"
+  }
+ }
+}

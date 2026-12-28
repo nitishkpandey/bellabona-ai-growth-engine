@@ -1,13 +1,14 @@
 """Carries leads from the hosted page to the private CRM, and into a spreadsheet."""
 
 import json
+from datetime import datetime
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.dateparse import parse_datetime
 
 from .models import Lead
-from .services import KeyReused, save_submission
+from .services import KeyReused, current_leads, expiry, keep_days, save_submission
 
 FIELDS = ("submission_key", "name", "company", "email", "headcount", "creative_id")
 
@@ -19,7 +20,7 @@ class TransferProblem(Exception):
 def _rows() -> list[dict]:
     return [
         {**{name: getattr(lead, name) for name in FIELDS}, "created_at": lead.created_at}
-        for lead in Lead.objects.order_by("created_at", "pk")
+        for lead in current_leads().order_by("created_at", "pk")
     ]
 
 
@@ -37,7 +38,7 @@ def leads_as_csv() -> str:
     return rows_to_csv([{**row, "created_at": row["created_at"].isoformat()} for row in _rows()])
 
 
-def _read(line: str) -> tuple[dict, object]:
+def _read(line: str) -> tuple[dict, datetime]:
     row = json.loads(line)
     if not isinstance(row, dict) or set(row) != {*FIELDS, "created_at"}:
         raise ValueError
@@ -57,6 +58,9 @@ def import_lines(lines) -> dict:
     for number, line in enumerate(lines, start=1):
         try:
             row, created_at = _read(line)
+            if created_at < expiry(keep_days()):
+                counts["expired"] = counts.get("expired", 0) + 1
+                continue
             known = Lead.objects.filter(submission_key=row["submission_key"]).exists()
             lead = save_submission(row)
         except KeyReused:

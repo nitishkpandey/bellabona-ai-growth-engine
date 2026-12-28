@@ -8,7 +8,7 @@ from django.contrib.auth import get_user_model
 from django.core.management import CommandError, call_command
 from django.urls import get_resolver, reverse
 
-from crm.models import Campaign, CampaignRun, Company, Site
+from crm.models import Campaign, CampaignRun, Company, Contact, Site
 from crm.services import run_campaign
 
 BACKEND = Path(__file__).resolve().parent.parent.parent
@@ -194,3 +194,19 @@ def test_no_code_can_reach_the_network():
 def test_migrations_are_complete_on_a_clean_database(db, run_command):
     run_command("makemigrations", check=True, dry_run=True)
     assert Site.objects.count() == 0
+
+
+def test_a_printed_export_hides_the_names_that_the_file_holds(research, run_command, tmp_path):
+    site = Site.objects.get(site_id="datev-pa")
+    site.company.contacts.all().delete()
+    Contact.objects.create(
+        company=site.company,
+        name="Erika Beispiel",
+        role="HR Manager",
+        checked_on="2026-12-28",
+        source_url="https://example.com/team",
+    )
+    run_campaign(research, "research")
+    assert "Erika Beispiel" not in run_command("export_run")
+    run_command("export_run", output=str(tmp_path / "run.csv"))
+    assert "Erika Beispiel" in (tmp_path / "run.csv").read_text(encoding="utf-8")

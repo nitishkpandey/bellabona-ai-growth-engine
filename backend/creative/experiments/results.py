@@ -92,10 +92,16 @@ def register_batch(name: str, campaign: dict) -> tuple[int, int]:
             parent = CreativeVersion.objects.filter(creative_id=wanted).first()
             if parent is None:
                 raise ResultProblem(f"{ad.creative_id}: the parent {wanted} is unknown.")
-            changed = _changed_fields(parent.content, content)
-            if changed != {ad.experiment["changed_variable"]}:
+            variable = ad.experiment["changed_variable"]
+            if variable == "campaign":  # The price can stand in any text, so compare the brief.
+                brief = {k for k in content if k != "words" and content[k] != parent.content.get(k)}
+                single = brief <= {"cta"}
+            else:
+                single = _changed_fields(parent.content, content) == {variable}
+            if not single:
                 raise ResultProblem(f"{ad.creative_id}: more or less than one thing was changed.")
-            if set(files.values()) == set(parent.files.values()):
+            # Not every picture shows the price, so a renewed ad may look the same as before.
+            if variable != "campaign" and set(files.values()) == set(parent.files.values()):
                 raise ResultProblem(f"{ad.creative_id} looks exactly like {wanted}.")
         CreativeVersion(
             creative_id=ad.creative_id,
@@ -219,6 +225,8 @@ def import_results(path: Path, source: str | None = None) -> tuple[int, int]:
             stored = PerformanceResult.objects.filter(source=result.source)
             if stored.exclude(simulated=result.simulated).exists():
                 raise ResultProblem("one source cannot mix simulated and real results")
+            if not result.simulated and not result.version.is_released:
+                raise ResultProblem(f"{result.version.creative_id} was never released by a person")
             old = stored.filter(
                 version=result.version,
                 period_start__lte=result.period_end,
@@ -238,6 +246,14 @@ def import_results(path: Path, source: str | None = None) -> tuple[int, int]:
             text = "; ".join(error.messages) if isinstance(error, ValidationError) else str(error)
             raise ResultProblem(f"Line {number}: {text}. Nothing was imported.") from error
     return new, same
+
+
+def _origin(version: CreativeVersion) -> str:
+    """The ad that this one only renews, or nothing."""
+    first = version
+    while first.parent and first.experiment["changed_variable"] == "campaign":
+        first = first.parent
+    return "" if first is version else first.creative_id
 
 
 def load_performance(source: str) -> tuple[list[Performance], bool]:
@@ -269,8 +285,12 @@ def load_performance(source: str) -> tuple[list[Performance], bool]:
             spend_cents=total(rows, "spend_cents"),
             leads=total(rows, "leads"),
             qualified_leads=total(rows, "qualified_leads"),
-            parent=version.parent.creative_id if version.parent else "",
+            # A renewed ad is a fresh start, not a test against the ad with the old price.
+            parent=""
+            if version.parent is None or version.experiment["changed_variable"] == "campaign"
+            else version.parent.creative_id,
             changed=version.experiment.get("changed_variable", ""),
+            origin=_origin(version),
         )
         for version, rows in by_version.items()
     ]

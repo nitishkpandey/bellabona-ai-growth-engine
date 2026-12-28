@@ -1,0 +1,12 @@
+{
+  "about": "Published job titles, as search patterns, of people who may decide about lunch besides office and HR staff.",
+  "buyers": [
+    "Geschäftsführer(?:in)?",
+    "Managing Director",
+    "CFO",
+    "(?:Finanz|Einkaufs)leiter(?:in)?",
+    "Kaufmännische[r]? (?:Leiter(?:in)?|Leitung)",
+    "(?:Leiter(?:in)?|Leitung|Head of) (?:Finanzen|Finance|Einkauf|Procurement|Beschaffung)",
+    "(?:Senior |Strategische[r]? )?Einkäufer(?:in)?"
+  ]
+}

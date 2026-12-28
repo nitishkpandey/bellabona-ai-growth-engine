@@ -10,6 +10,7 @@ from . import calls, speech
 from .models import VoiceCall
 
 logger = logging.getLogger(__name__)
+WHOLE_CALL = "call.wav"
 
 
 @dataclass(frozen=True)
@@ -23,20 +24,33 @@ class SpokenReply:
 def disclosure(call: VoiceCall) -> tuple[str, bytes | None]:
     """The text before consent. Nothing is stored for it."""
     text = calls.read_script(call).copy["disclosure"]
-    return text, _speak(text, None)
+    return text, _speak(call, text, None)
 
 
-def _speak(text: str, keep_as: Path | None) -> bytes | None:
+def _speak(call: VoiceCall, text: str, keep_as: Path | None) -> bytes | None:
     """A reply without sound is still shown on the page, so a failure here ends nothing."""
     try:
-        if keep_as:
-            speech.say(text, keep_as)
-            return keep_as.read_bytes()
         with tempfile.TemporaryDirectory() as folder:
-            speech.say(text, Path(folder) / "reply.wav")
-            return (Path(folder) / "reply.wav").read_bytes()
-    except speech.SpeechProblem:
+            path = Path(folder) / "reply.wav"
+            speech.say(text, path)
+            sound = path.read_bytes()
+    except speech.SpeechProblem as problem:
+        logger.warning("Call %s: no sound for a reply. %s", call.pk, problem)
         return None
+    if keep_as:
+        _keep(sound, keep_as)
+    return sound
+
+
+def _keep(sound: bytes, path: Path) -> None:
+    """Add a private file, unless the recording was finished or deleted in the meantime."""
+    if (path.parent / WHOLE_CALL).exists():
+        return
+    try:
+        path.touch(mode=0o600)
+        path.write_bytes(sound)
+    except FileNotFoundError:
+        logger.info("%s was not kept, because the recording was deleted.", path.name)
 
 
 def _finish(call: VoiceCall) -> None:
@@ -45,7 +59,7 @@ def _finish(call: VoiceCall) -> None:
     pieces = sorted(folder.glob("turn-*.wav"))
     if pieces:
         try:
-            speech.join(pieces, folder / "call.wav")
+            speech.join(pieces, folder / WHOLE_CALL)
         except speech.SpeechProblem:
             logger.warning("Call %s was saved, but its recording stays in pieces.", call.pk)
             return
@@ -53,18 +67,20 @@ def _finish(call: VoiceCall) -> None:
             piece.unlink()
 
 
-def _answer(call: VoiceCall, reply: calls.Reply, heard: str, seconds: dict) -> SpokenReply:
+def _answer(
+    call: VoiceCall, reply: calls.Reply, heard: str, seconds: dict, part: str = "b"
+) -> SpokenReply:
     """Speak the reply. Only a call with consent that still stands has a folder."""
     folder = calls.recording_folder(call)
-    keep = folder.exists() and not reply.repeated
+    keep = folder.exists() and not reply.repeated and reply.keep
     started = time.monotonic()
-    sound = _speak(reply.text, folder / f"turn-{reply.turn:03}-b.wav" if keep else None)
+    sound = _speak(call, reply.text, folder / f"turn-{reply.turn:03}-{part}.wav" if keep else None)
     seconds["speak"] = round(time.monotonic() - started, 2)
     if keep:
         entry = {"turn": reply.turn, "prospect": heard, "assistant": reply.text}
         calls.add_transcript(call, {**entry, "seconds": seconds})
-        if reply.ended:
-            _finish(call)
+    if reply.ended and not reply.repeated and folder.exists():
+        _finish(call)
     return SpokenReply(reply, heard, sound, seconds)
 
 
@@ -75,35 +91,47 @@ def start(call: VoiceCall, agreed: bool) -> SpokenReply:
     return _answer(call, reply, "", {})
 
 
+def _hear(call: VoiceCall, number: int, path: Path, recording: bytes) -> str:
+    path.touch(mode=0o600)
+    path.write_bytes(recording)
+    try:
+        return speech.hear(path)
+    except speech.SpeechProblem as problem:
+        logger.warning("Call %s: turn %s was not heard. %s", call.pk, number, problem)
+        raise
+
+
 def turn(call: VoiceCall, number: int, recording: bytes) -> SpokenReply:
     """Raises SpeechProblem before anything changes, so the page can send the turn again."""
     speech.check_recording(recording)
     call.refresh_from_db()
-    folder = calls.recording_folder(call)
     if not call.consent_at:
         raise calls.CallProblem("There is no consent for this call.")
-    if call.ended_at or number <= call.state["turn"] or not folder.exists():
+    if number <= call.state["turn"] or call.outcome == "consent_withdrawn":
         return _answer(call, calls.take_turn(call, number, ""), "", {})
     if number != call.state["turn"] + 1:
+        if call.ended_at:
+            return _answer(call, calls.take_turn(call, number, ""), "", {})
         # Refused before anything is saved or heard. take_turn checks again under the lock.
         raise calls.CallProblem("This turn does not follow the last one.")
-    path = folder / f"turn-{number:03}-a.wav"
-    path.write_bytes(recording)
-    path.chmod(0o600)
+    # After the stop button this is still heard, because it may be a wish to delete everything.
     started = time.monotonic()
-    heard = speech.hear(path)
+    with tempfile.TemporaryDirectory() as folder:  # A file of its own for each request.
+        heard = _hear(call, number, Path(folder) / "statement.wav", recording)
     listened = time.monotonic()
     reply = calls.take_turn(call, number, heard)
     seconds = {
         "listen": round(listened - started, 2),
         "understand": round(time.monotonic() - listened, 2),
     }
+    if reply.keep and not reply.repeated and calls.recording_folder(call).exists():
+        _keep(recording, calls.recording_folder(call) / f"turn-{number:03}-a.wav")
     return _answer(call, reply, heard, seconds)
 
 
-def stop(call: VoiceCall) -> SpokenReply:
+def stop(call: VoiceCall, delete: bool = False) -> SpokenReply:
     already = call.ended_at is not None
-    reply = calls.stop_call(call)
-    if already:
+    reply = calls.withdraw(call) if delete else calls.stop_call(call)
+    if already and not delete:
         return SpokenReply(reply, "", None, {})
-    return _answer(call, reply, "", {})
+    return _answer(call, reply, "", {}, part="c")  # After "b", the answer to the last statement.

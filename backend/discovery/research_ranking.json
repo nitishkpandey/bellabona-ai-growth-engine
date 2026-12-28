@@ -14,17 +14,25 @@
     "facilities": 1.0,
     "human resources": 0.8,
     "recruiting only": 0.2,
-    "executive": 0.2
+    "executive": 0.2,
+    "finance": 0.2,
+    "procurement": 0.2
   },
   "contact_scope_share": {"site": 1.0, "company": 1.0, "group": 0.5},
   "documented_canteen_points": -15,
   "signals_for_full_points": 2,
   "contact_roles": [
+    ["finance", "\\bcfo\\b|finanz|\\bfinance\\b|chief financial|kaufmännische.? leit"],
     ["office management", "office.?manag|büroleit|standortleit|workplace|feel.?good"],
     ["facilities", "facility|gebäudemanag|betriebsgastro|mitarbeiterverpfleg"],
     ["executive", "geschäftsführ|vorstand|managing director|\\bceo\\b"],
     ["recruiting only", "recruit|talent acquisition|ausbildung"],
-    ["human resources", "personal|human ress?ources|\\bhr\\b|people"]
+    ["human resources", "personal|human ress?ources|\\bhr\\b|people"],
+    ["procurement", "einkauf|einkäufer|beschaffung|procurement|purchas"]
   ],
+  "not_the_persona": {
+    "executive": "assist|referent|sekret|stellvertret",
+    "office management": "standortleit"
+  },
   "ready_contact_kinds": ["office management", "facilities", "human resources"]
 }

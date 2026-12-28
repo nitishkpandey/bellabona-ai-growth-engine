@@ -203,14 +203,29 @@ def test_trailing_space_in_the_source_is_harmless(campaign, extract):  # noqa: F
     assert Site.objects.get().address == "Teststraße 1"
 
 
-def test_sample_taken_over_by_another_campaign_is_an_error(campaign, extract, run_command):  # noqa: F811
+def test_a_sample_is_not_taken_over_by_another_campaign(
+    campaign, extract, run_command, settings, tmp_path  # noqa: F811
+):  # fmt: skip
+    """Until Milestone 2G the second campaign took the places, and this was an error."""
+    settings.VAR_DIR = tmp_path
     path = extract((10, 0.01, office("Alpha GmbH")))
-    choose_sample(discover(campaign, path), size=20, seed=1)
+    first = discover(campaign, path)
+    choose_sample(first, size=20, seed=1)
     other = type(campaign).objects.get(pk=campaign.pk)
     other.pk, other.version = None, "other"
     other._state.adding = True
     other.save()
     discover(other, path)
+    run_command("audit_sample", campaign=campaign.version)
+    assert [c.audit["website"] for c in Candidate.objects.filter(run=first)] == ["none listed"]
+    assert [c.audit for c in Candidate.objects.exclude(run=first)] == [{}]
+
+
+def test_an_incomplete_sample_is_an_error(campaign, extract, run_command):  # noqa: F811
+    path = extract((10, 0.01, office("Alpha GmbH")), (11, 0.02, office("Beta GmbH", number="2")))
+    run = discover(campaign, path)
+    choose_sample(run, size=20, seed=1)
+    run.candidates.get(candidate_id="osm-n11").delete()
     with pytest.raises(CommandError, match="discover again"):
         run_command("audit_sample", campaign=campaign.version)
 

@@ -1,7 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.core.management import BaseCommand, CommandError
 
-from crm.models import CampaignRun, DataClass
+from crm.management.commands._shared import find_run
 from outreach.services import create_email_draft
 
 
@@ -9,13 +9,16 @@ class Command(BaseCommand):
     help = "Draft one email for review from the latest research run. Nothing is sent."
 
     def add_arguments(self, parser):
-        parser.add_argument("--site", help="Site ID. Default: the top-ranked site.")
+        parser.add_argument(
+            "--site",
+            help="Site ID. Default: first in the saved research order, else top-ranked.",
+        )
+        parser.add_argument("--campaign", help="Campaign version. Optional if there is only one.")
 
-    def handle(self, *args, site, **options):
-        run = CampaignRun.objects.filter(data_class=DataClass.RESEARCH).first()
-        if not run:
-            raise CommandError("No research run yet. Use run_scoring first.")
-        results = run.results.order_by("rank")
+    def handle(self, *args, site, campaign, **options):
+        results = find_run(None, campaign).results.order_by("rank")
+        if results.filter(research_rank__isnull=False).exists():
+            results = results.filter(research_rank__isnull=False).order_by("research_rank__rank")
         result = (results.filter(site_ref=site) if site else results).first()
         if not result:
             raise CommandError(f"No result for {site or 'any site'} in the latest run.")

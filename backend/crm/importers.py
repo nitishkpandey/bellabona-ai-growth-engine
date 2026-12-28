@@ -9,8 +9,11 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.text import slugify
 
+from discovery.names import hide_page, with_last_names
+
+from .contacts import add_contact, plain_role
 from .coverage import same_place
-from .models import Campaign, Company, Contact, DataClass, Evidence, Site
+from .models import Campaign, Company, DataClass, Evidence, Site
 
 
 class ImportProblem(Exception):
@@ -31,6 +34,8 @@ def _campaign_values(data: dict) -> dict:
         raise ImportProblem(f"Unknown campaign settings: {', '.join(sorted(unknown))}")
     if missing := required - set(data):
         raise ImportProblem(f"Missing campaign settings: {', '.join(sorted(missing))}")
+    if not isinstance(data["weights"], dict) or not isinstance(data["offer"], dict):
+        raise ImportProblem("Weights and offer must contain named values.")
     if set(data["weights"]) != set(Campaign.WEIGHTS) or set(data["offer"]) != set(Campaign.OFFER):
         raise ImportProblem("Weights or offer have missing or unknown entries.")
     return {
@@ -45,6 +50,8 @@ def _campaign_values(data: dict) -> dict:
 @transaction.atomic
 def import_campaign(path: Path, update: bool = False) -> str:
     data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ImportProblem("The campaign file must contain named settings.")
     values = _campaign_values(data)
     campaign = Campaign.objects.filter(version=values["version"]).first()
     if campaign and campaign.as_settings() == data:
@@ -159,10 +166,11 @@ def _import_site(
     band_scope = "group" if "group" in row["local_staff_band"].lower() else "city"
     meal_scope = "site" if row["canteen"] == "reported_at_site" else "unspecified"
     exec_url = row["executive_and_address_source"]
+    people = with_last_names([row["public_executive"]])
     for field, value, scope, url in (
         ("city_staff_band", row["local_staff_band"], band_scope, row["local_source"]),
         ("listed_address", row["listed_address"], "group", exec_url),
-        ("public_executive", row["role"], "group", exec_url),
+        ("public_executive", plain_role(row["role"]), "group", exec_url),
         ("meal_note", row["evidence_scope"], meal_scope, row["meal_source"]),
     ):
         if not value:
@@ -172,16 +180,11 @@ def _import_site(
             field=field,
             value=value,
             scope=scope,
-            source_url=url,
+            source_url=hide_page(url, people, company.name),  # Evidence is copied into runs.
             defaults={"confidence": Evidence.Confidence.REPORTED, "checked_on": checked},
         )
     if row["public_executive"]:
-        Contact.objects.get_or_create(
-            company=company,
-            name=row["public_executive"],
-            role=row["role"],
-            defaults={"source_url": exec_url, "checked_on": checked},
-        )
+        add_contact(company, row["public_executive"], row["role"], exec_url, checked)
     return ("created" if created else "existing"), changes, kept
 
 
@@ -234,7 +237,10 @@ def _read_development_rows(path: Path) -> dict[str, list[dict]]:
     """Validate the rows and group copies of the same site. Missing facts become None."""
     # Only "rows" is read. The expected answers in the file are for the tests.
     grouped: dict[str, list[dict]] = {}
-    for raw in json.loads(path.read_text(encoding="utf-8"))["rows"]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("rows"), list):
+        raise ImportProblem("The file needs a list called rows.")
+    for raw in data["rows"]:
         site_id = raw["site_id"]
         staff, agency = raw.get("site_staff"), raw.get("agency_listing_for_client")
         if raw.get("synthetic") is not True:

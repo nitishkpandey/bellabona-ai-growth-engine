@@ -3,6 +3,7 @@
 The wording comes from a copy file. No AI model is used, and nothing here can send.
 """
 
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -10,11 +11,13 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from crm.coverage import same_place
 from crm.exports import rows_to_csv, yes_no
 from crm.models import CampaignRun, ScoreResult
 from crm.scoring import EXCLUDE, REVIEW
 from crm.signals import signal_age_limits
 from discovery.matching import same_company
+from discovery.models import ResearchRank
 
 from .models import Draft
 from .services import (
@@ -39,6 +42,7 @@ class Sequence:
 
     result: ScoreResult
     drafts: list[Draft]
+    estimate: ResearchRank | None = None  # Set if the estimated order chose this employer.
 
 
 @dataclass
@@ -46,12 +50,18 @@ class Batch:
     """What a run produced, including everything that was left out."""
 
     wanted: int
+    persona: str = ""
     sequences: list[Sequence] = field(default_factory=list)
     new_drafts: int = 0
     unverified: int = 0
     excluded: int = 0
     duplicates: int = 0
     problems: list[str] = field(default_factory=list)
+    estimated: bool = False  # Chosen by the research order instead of the official score.
+    incomplete: int = 0
+    other_contact: Counter = field(default_factory=Counter)  # By the kind of contact known.
+    unresearched: int = 0
+    tied: int = 0  # Not chosen, although as good as the last one chosen.
 
     @property
     def shortfall(self) -> int:
@@ -89,7 +99,9 @@ def choose_opening_fact(result: ScoreResult, openers: dict[str, str]) -> dict:
 
 
 @transaction.atomic
-def create_sequence(result: ScoreResult) -> list[tuple[Draft, bool]]:
+def create_sequence(
+    result: ScoreResult, estimate: ResearchRank | None = None
+) -> list[tuple[Draft, bool]]:
     """All messages for one employer, or none. Existing drafts are never overwritten."""
     copy, settings = load_copy(COPY), result.run.settings
     check_result(result, copy, copy["personas"])
@@ -110,37 +122,93 @@ def create_sequence(result: ScoreResult) -> list[tuple[Draft, bool]]:
             # Every message names the company at this address; only the first uses the signal.
             facts=[fact] if step == 1 and fact != address else [address],
             timing=message["timing"],
+            selection=_selection(estimate) if estimate else None,
         )
         for channel, step, message in choose_steps(copy, settings)
     ]
 
 
+def _selection(estimate: ResearchRank) -> dict:
+    points = f"{estimate.points:g} points"
+    return {
+        "field": "selection",
+        "value": f"Estimated research rank {estimate.rank} when drafted, {points}, not verified",
+        "source": f"run {estimate.run_id}",
+    }
+
+
+def _ranked_run(run: CampaignRun) -> CampaignRun | None:
+    """The newest run for the same campaign and city that has a research order."""
+    runs = CampaignRun.objects.filter(campaign=run.campaign_id, research_ranks__isnull=False)
+    city = run.settings["city"]
+    return next((r for r in runs.distinct() if same_place(r.settings["city"], city)), None)
+
+
+def _merit(result: ScoreResult, estimate: ResearchRank | None) -> tuple:
+    """Everything the order rests on, except the identifier that separates equals."""
+    if estimate:
+        return estimate.group, estimate.points, len(estimate.missing.split("; "))
+    return result.eligibility, result.score, result.low_priority
+
+
+@transaction.atomic
 def create_sequences(run: CampaignRun, limit: int, include_unverified: bool = False) -> Batch:
-    """Go down the ranking until enough distinct employers have a full sequence."""
+    """Go down the ranking until enough distinct employers have a full sequence.
+
+    Unverified employers all have about the same official score. A preview therefore follows the
+    estimated research order saved with the run. Without one, equals are never picked by name.
+    """
     copy = load_copy(COPY)
     check_run(run, copy, copy["personas"])
     choose_steps(copy, run.settings)
     signal_age_limits(run.settings)  # Refuse unusable settings before the first draft.
-    batch, chosen = Batch(wanted=limit), []
-    for result in run.results.order_by("rank").select_related("run", "site__company"):
+    results = run.results.order_by("rank").select_related("run", "site__company")
+    estimates = {}
+    if include_unverified:
+        estimates = {e.result_id: e for e in ResearchRank.objects.filter(run=run)}
+        if not estimates and (ranked := _ranked_run(run)):
+            raise ValidationError(
+                f"This run has no research order, but run {ranked.pk} has one. Name that run with "
+                "--run, or save the order again: rank_research --save."
+            )
+    if estimates:
+        results = sorted(results, key=lambda r: estimates[r.pk].rank if r.pk in estimates else 0)
+    batch, chosen, last = Batch(limit, run.settings["persona"], estimated=bool(estimates)), [], None
+    for result in results:
+        estimate = estimates.get(result.pk)
         if len(batch.sequences) == limit:
-            break
-        if result.eligibility == EXCLUDE:
+            if _merit(result, estimate) != last:
+                break
+            fits = not estimate or estimate.persona_contact
+            batch.tied += fits and not any(is_same_employer(result, other) for other in chosen)
+        elif result.eligibility == EXCLUDE:
             batch.excluded += 1
+        elif estimates and not estimate:
+            batch.unresearched += 1
+        elif estimate and estimate.group != "ready":
+            batch.incomplete += 1
+        elif estimate and not estimate.persona_contact:
+            batch.other_contact[estimate.contact_kind] += 1
         elif result.eligibility == REVIEW and not include_unverified:
             batch.unverified += 1
         elif any(is_same_employer(result, other) for other in chosen):
             batch.duplicates += 1
         else:
             try:
-                saved = create_sequence(result)
+                saved = create_sequence(result, estimate)
             except ValidationError as error:
                 reason = "; ".join(error.messages).removeprefix(f"{result.site_ref}: ")
                 batch.problems.append(f"{result.site_ref}: {reason}")
                 continue
             chosen.append(result)
-            batch.sequences.append(Sequence(result, [draft for draft, _ in saved]))
+            last = _merit(result, estimate)
+            batch.sequences.append(Sequence(result, [draft for draft, _ in saved], estimate))
             batch.new_drafts += sum(created for _, created in saved)
+    if include_unverified and not estimates and batch.tied:
+        raise ValidationError(
+            f"{batch.tied + 1} or more employers share the last place, and only their name would "
+            "decide. Save a research order first: rank_research --save."
+        )
     return batch
 
 
@@ -148,7 +216,7 @@ def _describe(fact: dict) -> str:
     return f"{fact['field']}: {fact['value']} ({fact_status(fact)})"
 
 
-def _row(draft: Draft, result: ScoreResult) -> dict:
+def _row(draft: Draft, result: ScoreResult, estimate: ResearchRank | None) -> dict:
     """Text, sources and review come from the draft, everything about the lead from the run."""
     buyer = next(f["status"] for f in result.factors if f["factor"] == "buyer")
     return {
@@ -156,6 +224,9 @@ def _row(draft: Draft, result: ScoreResult) -> dict:
         "site_id": result.site_ref,
         "rank": result.rank,
         "score": result.score,
+        "selected_by": ResearchRank.LABEL if estimate else "official score",
+        "research_rank": estimate.rank if estimate else "",
+        "research_points": estimate.points if estimate else "",
         "eligibility": result.eligibility,
         "use": "qualified lead" if result.qualified else "internal preview",
         "persona": draft.persona,
@@ -178,4 +249,4 @@ def _row(draft: Draft, result: ScoreResult) -> dict:
 
 
 def sequences_to_csv(sequences: list[Sequence]) -> str:
-    return rows_to_csv([_row(draft, s.result) for s in sequences for draft in s.drafts])
+    return rows_to_csv([_row(draft, s.result, s.estimate) for s in sequences for draft in s.drafts])

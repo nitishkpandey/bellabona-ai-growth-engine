@@ -11,12 +11,13 @@ from pathlib import Path
 
 from django.core.exceptions import ValidationError
 
+from crm.coverage import names_of, same_place
 from inbound.models import identifier
 
 SETTINGS = Path(__file__).parent / "settings"
 FORMATS = ("static", "carousel", "video")
 EXPERIMENT_TEXT = ("parent_creative_id", "changed_variable", "reason", "hypothesis")
-CHANGEABLE = ("hook", "cta")
+CHANGEABLE = ("hook", "cta", "campaign")  # campaign: only the new price or button.
 STORY_TEXT = ("story", "persona", "angle", "hook", "layout", "theme")
 # Fields of each layout: how many texts it needs. None stands for one single text.
 SCENES = {
@@ -205,7 +206,7 @@ def check_copy(creative: Creative, campaign: dict, known_companies: set[str]) ->
     if campaign["locale"] != "de-DE" or campaign["offer"]["currency"] != "EUR":
         reasons.append("the wording only fits German ads with prices in euros")
     reasons += [f"unknown fact {name}" for name in creative.facts if name not in facts["facts"]]
-    delivered = campaign["city"] in facts["delivery_confirmed_in"]
+    delivered = any(same_place(campaign["city"], city) for city in facts["delivery_confirmed_in"])
     needed = [name for name in creative.facts if facts["facts"].get(name, {}).get("delivery")]
     if needed and not delivered:
         reasons.append(f"delivery in {campaign['city']} is not confirmed: fact {needed[0]}")
@@ -221,13 +222,21 @@ def check_copy(creative: Creative, campaign: dict, known_companies: set[str]) ->
             reasons.append(f"unknown placeholder {', '.join(sorted(left))}")
         if any(re.search(rf"\b{re.escape(n)}\b", text, re.I) for n in known_companies):
             reasons.append(f"customer or company that is not confirmed: {text}")
-        here = campaign["city"].lower() in text.lower() and re.search(
-            r"liefer|küche|koch", text, re.I
-        )
+        named = any(name.lower() in text.lower() for name in names_of(campaign["city"]))
+        here = named and re.search(r"liefer|küche|koch", text, re.I)
         promised = re.search(r"\b(wir |ge)?liefer(n|t|ung(en)?)\b", text, re.I)
         if not delivered and (here or promised):
             reasons.append(f"delivery in {campaign['city']} is not confirmed: {text}")
     return list(dict.fromkeys(reasons))
+
+
+def texts_without_source(creative: Creative) -> list[str]:
+    """Everything the ad shows that is neither a sourced fact nor an approved button or price.
+
+    No rule can tell whether these texts are true, so a person gets them one by one.
+    """
+    texts, ours = _free_texts(creative), load_settings("brand")["personas"].get(creative.persona)
+    return list(dict.fromkeys([texts[1], *texts[3:], *([ours] if ours else [])]))
 
 
 def check_spelling(creative: Creative) -> list[str]:

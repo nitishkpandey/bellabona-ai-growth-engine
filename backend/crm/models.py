@@ -175,6 +175,10 @@ class Company(ValidatedModel):
         null=True, blank=True, help_text="Whole group worldwide. Never used as site headcount."
     )
 
+    # Django adds these from Site.company and Contact.company. Declared for type checkers only.
+    sites: "models.Manager[Site]"
+    contacts: "models.Manager[Contact]"
+
     class Meta:
         verbose_name_plural = "companies"
         ordering = ["name"]
@@ -228,6 +232,10 @@ class Site(ValidatedModel):
     delivery_confirmed = models.BooleanField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    # Django adds these from Evidence.site and company. Declared for type checkers only.
+    evidence: "models.Manager[Evidence]"
+    company_id: int
+
     class Meta:
         ordering = ["site_id"]
         constraints = [
@@ -272,6 +280,16 @@ class Contact(ValidatedModel):
         return f"Contact {self.pk}"
 
 
+class ErasedContact(models.Model):
+    """A fingerprint of a deleted or corrected contact name, so that no import brings it back."""
+
+    key = models.CharField(max_length=64, unique=True)
+    erased_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Erased contact {self.pk}"
+
+
 class Evidence(ValidatedModel):
     class Field(models.TextChoices):
         SITE_STAFF = "site_staff", "Staff at this site"
@@ -285,6 +303,7 @@ class Evidence(ValidatedModel):
         CITY_STAFF_BAND = "city_staff_band", "Published staff band"
         ADDRESS = "listed_address", "Published address"
         EXECUTIVE = "public_executive", "Public executive (role)"
+        CONTACT = "public_contact", "Published contact (role)"
         MEAL_NOTE = "meal_note", "Lunch or canteen note"
 
     class Scope(models.TextChoices):
@@ -297,6 +316,10 @@ class Evidence(ValidatedModel):
         VERIFIED = "verified", "Verified by a person"
         REPORTED = "reported", "Reported by the source, not verified"
 
+    class Origin(models.TextChoices):
+        IMPORTED = "imported", "Imported or entered by a person"
+        READ = "read", "Read automatically from the page"
+
     YES_NO = (
         "canteen",
         "lunch_dissatisfaction",
@@ -307,6 +330,7 @@ class Evidence(ValidatedModel):
     )
 
     site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="evidence")
+    site_id: int  # Django adds this from site. Declared for type checkers only.
     field = models.CharField(max_length=40, choices=Field)
     value = models.CharField(max_length=500)
     scope = models.CharField(max_length=20, choices=Scope)
@@ -314,7 +338,14 @@ class Evidence(ValidatedModel):
     source_url = web_url(blank=True)
     excerpt = models.TextField(blank=True, help_text="Exact words from the source.")
     event_date = models.DateField(null=True, blank=True)
+    date_as_published = models.CharField(
+        max_length=200, blank=True, help_text="If the source gives no exact day, such as 2026-08."
+    )
     checked_on = models.DateField()
+    # Reading a page again may only replace what the reader itself found there.
+    origin = models.CharField(
+        max_length=20, choices=Origin, default=Origin.IMPORTED, editable=False
+    )
 
     class Meta:
         verbose_name_plural = "evidence"
@@ -374,8 +405,9 @@ class CampaignRun(ImmutableModel):
     coverage_warning = models.TextField(blank=True)
     notes = models.JSONField(default=list)
     created_at = models.DateTimeField(auto_now_add=True)
-    # Django adds this from ScoreResult.run. Declared for type checkers only.
+    # Django adds these from ScoreResult.run and campaign. Declared for type checkers only.
     results: "models.Manager[ScoreResult]"
+    campaign_id: int
 
     class Meta:
         ordering = ["-created_at"]
@@ -389,6 +421,7 @@ class ScoreResult(ImmutableModel):
     run = models.ForeignKey(CampaignRun, on_delete=models.PROTECT, related_name="results")
     run_id: uuid.UUID  # Django adds this from run. Declared for type checkers only.
     site = models.ForeignKey(Site, on_delete=models.PROTECT, related_name="results")
+    site_id: int
     rank = models.PositiveIntegerField()
     site_ref = models.CharField(max_length=120)
     company_name = models.CharField(max_length=200)

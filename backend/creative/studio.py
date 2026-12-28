@@ -36,6 +36,7 @@ from .rules import (
     load_settings,
     prepare,
     read_batch,
+    texts_without_source,
 )
 
 LAYOUTS = {**FIRST, **OFFICE, **AROUND}
@@ -47,7 +48,7 @@ INDEX_FIELDS = {"batch", "campaign", "note", "human_review", "creatives"}
 MEDIA = re.compile(r"static\.png|slide-[1-9]\d*\.png|video\.mp4")
 CSV_FIELDS = [
     *("creative_id", "story", "persona", "angle", "hook", "format", "platform", "cta", "files"),
-    *("automatic_check", "human_review", "tracking_parameter"),
+    *("automatic_check", "human_review", "texts_to_check", "tracking_parameter"),
 ]
 NOTE = "Entwürfe für eine Fallstudie. Nicht veröffentlicht und nicht von Bella&Bona freigegeben."
 HUMAN_REVIEW = [
@@ -321,9 +322,10 @@ def _make(
         "platform": creative.platform,
         "cta": creative.cta,
         "approved": not reasons,
-        "status": "automatic checks passed, human review open" if not reasons else "rejected",
+        "status": "needs review, human review open" if not reasons else "rejected",
         "automatic_check": "passed" if not reasons else "failed",
         "human_review": "open",
+        "texts_to_check": texts_without_source(creative),
         "reasons": reasons,
         "files": names,
         "digests": {name: file_digest(work / name) for name in names},
@@ -431,6 +433,7 @@ def _write_index(
         table = csv.DictWriter(file, CSV_FIELDS, extrasaction="ignore")
         table.writeheader()
         for entry in entries:
-            table.writerow({**entry, "files": " ".join(entry["files"])})
+            texts = " | ".join(entry["texts_to_check"])
+            table.writerow({**entry, "files": " ".join(entry["files"]), "texts_to_check": texts})
     page = render_to_string("creative/index.html", {**data, "report": report, "sheets": sheets})
     (root / "index.html").write_text(page, encoding="utf-8")

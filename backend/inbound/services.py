@@ -1,8 +1,12 @@
 import logging
+import threading
+import time
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import datetime, timedelta
 
-from django.db import transaction
+from django.conf import settings
+from django.db import DatabaseError, connection, transaction
+from django.db.models import QuerySet
 from django.utils import timezone
 
 from .models import FollowUpTask, Lead
@@ -45,12 +49,44 @@ def save_submission(
     return lead
 
 
-def remove_expired(keep_days: int) -> int:
+def keep_days() -> int:
+    """The hosted page promises its own number of days. The private CRM has another setting."""
+    return settings.HOSTING["keep_days"] if settings.HOSTING else settings.LEAD_KEEP_DAYS
+
+
+def expiry(days: int) -> datetime:
+    """Requests from before this moment are past their time."""
+    return timezone.now() - timedelta(days=days)
+
+
+def current_leads() -> QuerySet[Lead]:
+    """Requests that may still be used, even if the last cleanup failed."""
+    return Lead.objects.filter(created_at__gte=expiry(keep_days()))
+
+
+def remove_expired(days: int) -> int:
     """Delete leads, with their tasks, that are older than the promised number of days."""
-    expired = Lead.objects.filter(created_at__lt=timezone.now() - timedelta(days=keep_days))
+    expired = Lead.objects.filter(created_at__lt=expiry(days))
     if not expired.exists():  # The usual case. Saves a write lock.
         return 0
     removed = expired.count()
     expired.delete()
     logger.info("Removed %s expired leads", removed)
     return removed
+
+
+def clean_up_every(seconds: float) -> threading.Thread:
+    """Keep the deadline while the page runs, even if nobody visits or checks it."""
+
+    def work():
+        while True:
+            try:
+                remove_expired(keep_days())
+            except DatabaseError:  # The next round tries again. The health page shows it too.
+                logger.exception("Expired leads could not be removed")
+            connection.close()
+            time.sleep(seconds)
+
+    thread = threading.Thread(target=work, name="cleanup", daemon=True)
+    thread.start()
+    return thread

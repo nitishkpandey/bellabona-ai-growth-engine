@@ -37,7 +37,7 @@ Sources: [Render pricing](https://render.com/pricing), [free tier](https://rende
 
 ## Settings
 
-All are required. Without them the site does not start and names what is missing. See `env.example`.
+All but `FORM_CAMPAIGN` are required. Without them the site does not start and names what is missing. See `env.example`.
 
 | Variable | Meaning |
 |---|---|
@@ -47,6 +47,7 @@ All are required. Without them the site does not start and names what is missing
 | `BACKEND_VISITOR_HEADER` | Header in which the provider sends the visitor's address |
 | `PUBLIC_OPERATOR`, `PUBLIC_CONTACT`, `PUBLIC_PROVIDER` | Shown in the privacy notice |
 | `PUBLIC_KEEP_DAYS` | Requests are deleted after this many days |
+| `FORM_CAMPAIGN` | Optional. The campaign version whose city and button the page shows, if the database has several. Otherwise the page names no city and the log says why |
 
 The provider must terminate HTTPS and set the original protocol header. For Render's public Cloudflare route, use `BACKEND_VISITOR_HEADER=CF-Connecting-IP`. [Render explains the public and private routes](https://render.com/articles/host-pocketbase-on-render). Cloudflare supplies the visitor address and can reject a client-supplied value before Django sees it. Private-network requests bypass this protection. Use a dedicated demo environment with no untrusted private callers. If the route changes, verify the proxy again before sharing the URL. The per-visitor counter is in memory and resets at restart. A missing header can group visitors behind one proxy.
 

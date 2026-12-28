@@ -3,26 +3,34 @@
 import csv
 import datetime as dt
 import io
+import json
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from crm.contacts import add_contact
 from crm.exports import safe_cell
-from crm.models import CampaignRun, Company, Contact, DataClass, Evidence, Site
+from crm.models import CampaignRun, Company, DataClass, Evidence, Site
 from crm.services import build_facts
 from crm.signals import signal_age_limits
 
 from . import extract
 from .matching import contains_address, mentions, similar_name
 from .models import Candidate, DiscoveryRun
-from .web import Page, Skipped
+from .names import hide_names, hide_page, with_last_names
+from .shortlist import contact_kind
+from .web import Forbidden, Page, Skipped, base_domain
 
 # The legal pages come first, because they may forbid reading the rest.
 ORDER = ("imprint", "terms", "location", "about", "career", "news")
+CRITERIA = json.loads((Path(__file__).parent / "research_ranking.json").read_text("utf-8"))
 FIELDS = ("address", "industry", "site_staff", "canteen", "decision_maker")
+REMOVED = "A person removed the manager, so the name was not saved again"
+DIFFERS = "The legal notice names another manager than the saved contact. Check which is right"
 NAME_WITHHELD = "Name is stored only as a contact, so it can be erased."
 
 
@@ -31,13 +39,16 @@ class Visit:
     outcome: str = "read"
     pages: dict[str, Page] = field(default_factory=dict)
     skipped: dict[str, str] = field(default_factory=dict)
+    banned: list[str] = field(default_factory=list)  # Pages of a site that forbids this reading.
+    refused: list[str] = field(default_factory=list)  # Single pages that forbid it.
     deep: bool = False  # Whether more than the standard pages were asked for.
 
 
 def _go_deeper(visit: Visit, fetcher, city: str, limit: int) -> None:
     """Follow the most promising further links, for example the city's own career page."""
     seen = {page.url for page in visit.pages.values()}
-    queue, done = [], set()
+    queue: list[tuple[int, str, str]] = []
+    done: set[str] = set()
     for number in range(1, limit + 1):
         for key, page in visit.pages.items():
             if key not in done and key not in ("imprint", "terms"):
@@ -52,7 +63,13 @@ def _go_deeper(visit: Visit, fetcher, city: str, limit: int) -> None:
             visit.pages[f"{kind}-{number}"] = page = fetcher.get(url)
             seen.add(page.url)
         except Skipped as reason:
-            visit.skipped[f"{kind}-{number}"] = str(reason)
+            _skip(visit, f"{kind}-{number}", url, reason)
+
+
+def _skip(visit: Visit, key: str, url: str, reason: Skipped) -> None:
+    visit.skipped[key] = str(reason)
+    if isinstance(reason, Forbidden):  # Only this page: the rest of the website may be read.
+        visit.refused += {url, reason.url} - {""}
 
 
 def _kind(key: str) -> str:
@@ -63,8 +80,13 @@ def _visit(website: str, fetcher, city: str = "", extra_pages: int = 0) -> Visit
     if not website:
         return Visit("none listed")
     visit = Visit()
+    website = website if "://" in website else f"https://{website}/"
     try:
-        home = fetcher.get(website if "://" in website else f"https://{website}/")
+        home = fetcher.get(website)
+    except Forbidden as reason:  # Earlier findings go too, as if the terms forbade it.
+        banned = [website, *({reason.url} - {"", website})]
+        fetcher.forget(banned)
+        return Visit(str(reason), banned=banned)
     except Skipped as reason:
         return Visit(str(reason))
     visit.pages["home"] = home
@@ -74,32 +96,103 @@ def _visit(website: str, fetcher, city: str = "", extra_pages: int = 0) -> Visit
             try:
                 visit.pages[kind] = fetcher.get(found[kind])
             except Skipped as reason:
-                visit.skipped[kind] = str(reason)
+                _skip(visit, kind, found[kind], reason)
         page = visit.pages.get(kind)
         if page and extract.forbids_automation(extract.page_text(page.text)):
-            fetcher.forget([page.url for page in visit.pages.values()])
-            return Visit("Terms forbid automated use, nothing was kept")
+            return _forbidden(visit, fetcher)
     if extra_pages:
         visit.deep = True
         _go_deeper(visit, fetcher, city, extra_pages)
         if any(extract.forbids_automation(extract.page_text(p.text)) for p in visit.pages.values()):
-            fetcher.forget([page.url for page in visit.pages.values()])
-            return Visit("Terms forbid automated use, nothing was kept")
+            return _forbidden(visit, fetcher)
     return visit
 
 
-def _save_findings(site: Site, visit: Visit, earlier: dict, limits: dict[str, int]) -> dict:
+def _forbidden(visit: Visit, fetcher) -> Visit:
+    pages = [page.url for page in visit.pages.values()]
+    fetcher.forget(pages)
+    return Visit("Terms forbid automated use, nothing was kept", banned=pages)
+
+
+def _remove_findings(site: Site, pages: list[str], whole_website: bool = True) -> str:
+    """Delete what the reader once found there. Return what a person must decide."""
+    domains = {base_domain(url) for url in pages}
+
+    def there(row) -> bool:
+        if not whole_website:
+            return row.source_url in pages
+        try:
+            return base_domain(row.source_url) in domains
+        except ValueError:
+            return False
+
+    rows = [e for e in site.evidence.all() if there(e)]
+    kept = [e for e in rows if e.origin != Evidence.Origin.READ or e.confidence != "reported"]
+    site.evidence.filter(pk__in={e.pk for e in rows} - {e.pk for e in kept}).delete()
+    left = len(kept) + sum(there(contact) for contact in site.company.contacts.all())
+    if not left:
+        return ""
+    source = "website" if whole_website else "page"
+    return f"The {source} forbids automated use. Check {left} records that name it as their source"
+
+
+def _named_people(site: Site, visit: Visit) -> list[str]:
+    """Whoever this company's contacts or the pages just read name."""
+    names = set(site.company.contacts.values_list("name", flat=True))
+    for page in visit.pages.values():
+        text = extract.page_text(page.text)
+        manager = extract.executive(text)
+        names |= {found[0] for found in [*extract.staff_contacts(text), manager] if found}
+    return with_last_names(names)
+
+
+def _roles_on_file(site: Site) -> list[str]:
+    """Roles of local contacts. A manager from the legal notice is no source for contacts."""
+    legal = site.evidence.filter(field="public_executive").values_list("source_url", flat=True)
+    return list(site.company.contacts.exclude(source_url__in=legal).values_list("role", flat=True))
+
+
+def _wanted_contacts(
+    text: str, persona: str, saved: set[str], company: str
+) -> list[tuple[str, str]]:
+    """The first office or HR contact, and one for the campaign's persona. Nobody else is kept.
+
+    One of each kind is enough. Someone a person erased is refused when the contact is saved.
+    """
+    wanted = contact_kind(persona, CRITERIA)
+    found = [
+        (name, extract.bare_role(role)) for name, role in extract.staff_contacts(text, company)
+    ]
+    match = next((c for c in found if contact_kind(c[1], CRITERIA) == wanted), None)
+    chosen = [match] if match and wanted not in saved else []
+    if not saved and not chosen and (first := extract.staff_contact(text, company)):
+        chosen.append((first[0], extract.bare_role(first[1])))  # Not the number behind the role.
+    return chosen
+
+
+def _save_findings(
+    site: Site,
+    visit: Visit,
+    earlier: dict,
+    limits: dict[str, int],
+    people: list[str],
+    persona: str,
+) -> dict:
     """Store evidence. Return what this visit found and what a person should check."""
     state, review = dict.fromkeys(FIELDS, "unknown"), []
     found: dict[tuple, dict] = {}
     numbers, canteens, kinds = {"site": set(), "city": set()}, set(), set()
     named = bool(earlier.get("manager_saved"))
-    buyer, notes = earlier.get("buyer_role", ""), set()
+    buyer, notes = extract.bare_role(earlier.get("buyer_role", "")), set()
+    saved_kinds = {contact_kind(role, CRITERIA) for role in [buyer, *_roles_on_file(site)] if role}
+    company = site.company.name
     not_current: dict[str, None] = {}
 
     def add(name, value, scope, page, excerpt, event_date=None):
         """Collect repeated findings under one record, keeping every distinct excerpt."""
-        row = found.setdefault((name, value, scope, page.url), {"excerpts": [], "dates": set()})
+        url = hide_page(page.url, people, company)
+        excerpt = hide_names(excerpt, people)
+        row = found.setdefault((name, value, scope, url), {"excerpts": [], "dates": set()})
         row["read_on"] = dt.date.fromtimestamp(page.retrieved_at)
         row["dates"].add(event_date)
         if excerpt not in row["excerpts"]:
@@ -128,31 +221,42 @@ def _save_findings(site: Site, visit: Visit, earlier: dict, limits: dict[str, in
             for note in extract.meal_notes(text, site.city):
                 add("meal_note", note.value, note.scope, page, note.excerpt)
                 notes.add(note.value)
-            # Saved once. If a person later erases the contact, it does not come back.
-            if not buyer and (contact := extract.staff_contact(text)):
-                buyer = contact[1]
-                _save_contact(site, *contact, page.url, read_on)
+            for name, role in _wanted_contacts(text, persona, saved_kinds, company):
+                buyer = role
+                saved_kinds.add(contact_kind(role, CRITERIA))
+                add_contact(site.company, name, role, page.url, read_on)
         if kind == "imprint":
             person = extract.executive(text)
             if not contains_address(text, site.address) and not mentions(text, site.company.name):
                 review.append("The legal notice names another company or address")
             elif named and not site.company.contacts.filter(source_url=page.url).exists():
-                review.append("A person removed the manager, so the name was not saved again")
+                review.append(REMOVED)
             elif person:
                 name, role = person
-                named = True
                 add("public_executive", role, "group", page, NAME_WITHHELD)
-                _save_contact(site, name, role, page.url, read_on)
-                state["decision_maker"] = "found"
+                known, named = named, True
+                if known:  # The name on file may be a correction, so another one is a question.
+                    state["decision_maker"] = "found"
+                    if not site.company.contacts.filter(name=name).exists():
+                        review.append(DIFFERS)
+                elif add_contact(site.company, name, role, page.url, read_on):
+                    state["decision_maker"] = "found"
+                else:
+                    review.append(REMOVED)
         for signal in extract.judged_signals(text, site.city, kind, read_on, limits):
             if signal.reason:
-                not_current[f"{signal.reason}: {signal.excerpt[:300]} ({page.url})"] = None
+                quote, url = (
+                    hide_names(signal.excerpt, people),
+                    hide_page(page.url, people, company),
+                )
+                not_current[f"{signal.reason}: {quote[:300]} ({url})"] = None
                 continue
             add("signal", signal.type, signal.scope, page, signal.excerpt, signal.event_date)
             if signal.scope == "city":
                 kinds.add(signal.type)
 
-    _store(site, visit, found)
+    pages = {page.url for page in visit.pages.values()}
+    _store(site, pages | {hide_page(url, people, company) for url in pages}, found)
     # A site figure and a city-wide figure may differ. Two different site figures may not.
     # Only a site figure answers how many people work at the site.
     staff = {
@@ -173,19 +277,12 @@ def _save_findings(site: Site, visit: Visit, earlier: dict, limits: dict[str, in
     }
 
 
-def _save_contact(site: Site, name: str, role: str, url: str, read_on: dt.date) -> None:
-    Contact.objects.get_or_create(
-        company=site.company,
-        name=name,
-        role=role,
-        defaults={"source_url": url, "checked_on": read_on},
-    )
+def _store(site: Site, urls: set[str], found: dict[tuple, dict]) -> None:
+    """Make what the reader found match the pages just read.
 
-
-def _store(site: Site, visit: Visit, found: dict[tuple, dict]) -> None:
-    """Make the unverified evidence match the pages just read. Verified rows are never touched."""
-    urls = {page.url for page in visit.pages.values()}
-    old_rows = site.evidence.filter(source_url__in=urls, confidence="reported")
+    Verified rows, and rows that a person imported or entered, are never touched.
+    """
+    old_rows = site.evidence.filter(source_url__in=urls, confidence="reported", origin="read")
     for old in old_rows.exclude(value=site.address):  # The imported address is not a finding.
         if (old.field, old.value, old.scope, old.source_url) not in found:
             old.delete()
@@ -204,9 +301,9 @@ def _store(site: Site, visit: Visit, found: dict[tuple, dict]) -> None:
             value=value,
             scope=scope,
             source_url=url,
-            defaults={"confidence": "reported", "checked_on": row["read_on"]},
+            defaults={"confidence": "reported", "checked_on": row["read_on"], "origin": "read"},
         )
-        if created or current.confidence == "reported":
+        if created or (current.confidence == "reported" and current.origin == "read"):
             current.excerpt = extract.redact(" / ".join(row["excerpts"]))[:600]
             current.checked_on = row["read_on"]
             # Several different dates cannot share one field. The excerpt still shows them.
@@ -215,28 +312,43 @@ def _store(site: Site, visit: Visit, found: dict[tuple, dict]) -> None:
 
 
 @transaction.atomic
-def _record(item: Candidate, visit: Visit, limits: dict[str, int]) -> None:
+def _record(item: Candidate, visit: Visit, limits: dict[str, int], persona: str) -> None:
     site = Site.objects.select_related("company").get(
         data_class=DataClass.RESEARCH, site_id=item.candidate_id
     )
+    # Another campaign may have read this place before. A person it erased stays erased.
+    audits = Candidate.objects.filter(candidate_id=item.candidate_id).values_list(
+        "audit", flat=True
+    )
+    earlier = {
+        "manager_saved": any(a.get("manager_saved") for a in audits),
+        "buyer_role": next((a["buyer_role"] for a in audits if a.get("buyer_role")), ""),
+    }
+    people = _named_people(site, visit)
     try:
         with transaction.atomic():
-            found = _save_findings(site, visit, item.audit, limits)
+            found = _save_findings(site, visit, earlier, limits, people, persona)
+            if visit.banned:
+                found["review"] = _remove_findings(site, visit.banned)
+            elif left := _remove_findings(site, visit.refused, whole_website=False):
+                found["review"] = "; ".join(filter(None, [found["review"], left]))
     except ValidationError as error:
         visit = Visit(f"Findings could not be saved: {'; '.join(error.messages)[:200]}")
         found = {
             "fields": dict.fromkeys(FIELDS, "unknown"),
             "review": "Read this website by hand",
             "signals": [],
-            "manager_saved": bool(item.audit.get("manager_saved")),
-            "buyer_role": item.audit.get("buyer_role", ""),
+            **earlier,
         }
     if site.company.industry:
         found["fields"]["industry"] = "found"
     others = Company.objects.filter(data_class=DataClass.RESEARCH).exclude(pk=site.company_id)
     item.audit = {
         "website": visit.outcome,
-        "pages": {kind: page.url for kind, page in visit.pages.items()},
+        "pages": {
+            kind: hide_page(page.url, people, site.company.name)
+            for kind, page in visit.pages.items()
+        },
         "skipped": visit.skipped,
         **found,
         "possible_same_company": [c.name for c in others if similar_name(c.name, item.name)],
@@ -248,15 +360,24 @@ def sampled(run: DiscoveryRun) -> list[Candidate]:
     return list(run.candidates.filter(candidate_id__in=run.sample.get("ids", [])))
 
 
-def audit_sample(run: DiscoveryRun, fetcher, *, extra_pages: int = 0) -> None:
-    """Read up to three websites at a time. The fetcher itself paces each domain."""
-    items = sampled(run)
+def audit_sample(
+    run: DiscoveryRun, fetcher, *, extra_pages: int = 0, only: list[str] | None = None
+) -> None:
+    """Read up to three websites at a time. The fetcher itself paces each domain.
+
+    Each company is saved as soon as it is read, so an interrupted run keeps what it has.
+    """
+    items = [i for i in sampled(run) if only is None or i.candidate_id in only]
     workers = run.campaign.later_settings["source_limits"]["domains"]
+    limits, persona = signal_age_limits(run.campaign.as_settings()), run.campaign.persona
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        visits = list(pool.map(lambda i: _visit(i.website, fetcher, i.city, extra_pages), items))
-    limits = signal_age_limits(run.campaign.as_settings())
-    for item, visit in zip(items, visits, strict=True):
-        _record(item, visit, limits)
+        visits = pool.map(lambda i: _visit(i.website, fetcher, i.city, extra_pages), items)
+        try:
+            for item, visit in zip(items, visits, strict=True):
+                _record(item, visit, limits, persona)
+        except BaseException:
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
 
 
 # --- results -------------------------------------------------------------------------------

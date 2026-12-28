@@ -13,7 +13,7 @@ from crm.models import DataClass, Evidence
 from crm.services import run_campaign
 from discovery.audit import audit_sample, review_csv, sampled, summary
 from discovery.extract import precision
-from discovery.management.commands.audit_sample import _write_private
+from discovery.management.commands.audit_sample import _write_private, read_limits
 from discovery.osm import SourceProblem, region_slug
 from discovery.targets import TargetProblem, import_targets, read_targets
 from discovery.web import Fetcher
@@ -64,6 +64,7 @@ class Command(BaseCommand):
 
     def handle(self, targets, *args, campaign, extract, folder, extra_pages, **options):
         campaign = find_campaign(campaign)
+        limits = read_limits(campaign)
         if not re.fullmatch(r"[a-z0-9_-]+", folder) or folder in ("pilot", "sources", "cache"):
             raise CommandError("Choose another folder name, in lower case and not in use.")
         folder = settings.VAR_DIR / folder
@@ -75,7 +76,6 @@ class Command(BaseCommand):
         except (TargetProblem, SourceProblem) as error:
             raise CommandError(str(error)) from error
         folder.mkdir(exist_ok=True, mode=0o700)
-        limits = campaign.later_settings["source_limits"]
         audit_sample(run, Fetcher(limits, folder / "cache"), extra_pages=extra_pages)
         scored = run_campaign(campaign, DataClass.RESEARCH)
         evidence = _evidence(run)

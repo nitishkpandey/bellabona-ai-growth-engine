@@ -8,6 +8,9 @@ from crm.models import ValidatedModel
 identifier = RegexValidator(r"\A[A-Za-z0-9_-]+\Z", "Use letters, digits, hyphens or underscores.")
 
 
+MAX_ID = 64
+
+
 class Lead(ValidatedModel):
     submission_key = models.CharField(max_length=64, unique=True, validators=[identifier])
     name = models.CharField(max_length=120)
@@ -17,7 +20,7 @@ class Lead(ValidatedModel):
         validators=[MinValueValidator(1), MaxValueValidator(1_000_000)],
         help_text="As entered by the visitor. Not verified.",
     )
-    creative_id = models.CharField(max_length=64, blank=True, validators=[identifier])
+    creative_id = models.CharField(max_length=MAX_ID, blank=True, validators=[identifier])
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta(ValidatedModel.Meta):

@@ -134,10 +134,18 @@ def test_acceptance_a09_participation_above_100(calculate, cases):
         ("1.000", "1000"),
         ("1.234.567,89", "1234567.89"),
         (" 5 ", "5"),
+        ("0.50", "0.5"),
     ],
 )
 def test_german_and_english_numbers(typed, meant):
     assert forms.GermanNumberField(decimal_places=2).clean(typed) == Decimal(meant)
+
+
+@pytest.mark.parametrize("typed", ["0.500", "0,500", "0.500,50", "00.500", "-0.500"])
+def test_half_a_euro_is_never_five_hundred(calculate, typed):
+    page = calculate(canteen_per_meal=typed)
+    assert "canteen_per_meal" in page.context["calculator"].errors
+    assert "result" not in page.context
 
 
 def test_a_thousand_employees_are_not_saved_as_one(client):
@@ -222,6 +230,22 @@ def test_city_and_button_come_from_the_campaign(client, campaign):
     assert campaign.offer_cta in shown
     campaign.delete()
     assert "Was kostet Mittagessen für euer Büro?" in text(client.get("/"))
+
+
+def test_a_second_campaign_does_not_take_the_city_away(client, campaign, settings, caplog):
+    version, first = campaign.version, campaign.city
+    campaign.pk, campaign.version, campaign.city = None, "other-city", "Fürth"
+    campaign.save(force_insert=True)
+    neutral = "Was kostet Mittagessen für euer Büro?"
+    assert neutral in text(client.get("/"))  # Nothing says which of the two is meant.
+    assert "FORM_CAMPAIGN" in caplog.text
+    for wanted, city in (("other-city", "Fürth"), (version, first)):
+        settings.FORM_CAMPAIGN = wanted
+        assert f"für euer Büro in {city}?" in text(client.get("/"))
+    settings.FORM_CAMPAIGN = "unknown"
+    caplog.clear()
+    assert neutral in text(client.get("/"))
+    assert "FORM_CAMPAIGN" in caplog.text
 
 
 def cards(response):

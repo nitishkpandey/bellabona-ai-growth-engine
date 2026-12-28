@@ -9,7 +9,7 @@ from django.shortcuts import get_object_or_404, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
-from . import voice_audio
+from . import calls, voice_audio
 from .calls import CallProblem
 from .models import VoiceCall
 from .speech import MAX_BYTES, SpeechProblem
@@ -42,9 +42,10 @@ def _reply(result: voice_audio.SpokenReply) -> JsonResponse:
 @never_cache
 @require_GET
 def page(request: HttpRequest, pk: int) -> HttpResponse:
+    calls.withdraw_unanswered()
     call = _call(request, pk)
-    fresh = not call.consent_at and not call.ended_at
-    return render(request, "outreach/voice_call.html", {"call": call, "fresh": fresh})
+    # After a reload the consent still stands, so an open call can go on or be ended.
+    return render(request, "outreach/voice_call.html", {"call": call})
 
 
 @never_cache
@@ -83,4 +84,5 @@ def turn(request: HttpRequest, pk: int, number: int) -> JsonResponse:
 @never_cache
 @require_POST
 def stop(request: HttpRequest, pk: int) -> JsonResponse:
-    return _reply(voice_audio.stop(_call(request, pk)))
+    delete = request.POST.get("delete") == "yes"
+    return _reply(voice_audio.stop(_call(request, pk), delete))

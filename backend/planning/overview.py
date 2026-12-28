@@ -1,0 +1,105 @@
+"""Where each campaign and engine stands. Counts and company names only, never people."""
+
+import json
+from collections import Counter
+
+from django.db.models import Count, QuerySet
+from django.urls import reverse
+
+from creative.models import CreativeVersion
+from crm.coverage import same_place
+from crm.models import Campaign, CampaignRun, DataClass, ScoreResult
+from discovery.models import ResearchRank
+from inbound.models import FollowUpTask
+from inbound.services import current_leads
+from outreach.models import Draft, SimulatedBooking, VoiceCall
+
+from .economics import Model, PlanProblem
+from .report import ASSUMPTIONS, market_for
+
+TOP = 10
+CAMPAIGN_TABLES = ("crm.view_campaign", "crm.view_scoreresult", "discovery.view_researchrank")
+
+
+def overview(user) -> dict:
+    """Only what this person may also open in the tables below."""
+    campaigns = Campaign.objects.all() if user.has_perms(CAMPAIGN_TABLES) else []
+    return {
+        "campaigns": [_campaign(campaign) for campaign in campaigns],
+        "cards": [card for card in (_outreach(user), _creative(user), _inbound(user)) if card],
+    }
+
+
+def _campaign(campaign: Campaign) -> dict:
+    runs = CampaignRun.objects.filter(
+        campaign=campaign, data_class=DataClass.RESEARCH, settings__persona=campaign.persona
+    )
+    ours = [run.pk for run in runs if same_place(run.settings["city"], campaign.city)]
+    run = runs.filter(pk__in=ours).first()
+    # A later plain scoring run has no research order. Then the last order still helps.
+    ordered = runs.filter(pk__in=ours, research_ranks__isnull=False).first()
+    ranks: QuerySet[ResearchRank] = ResearchRank.objects.filter(run=ordered)
+    groups = Counter(ranks.values_list("group", flat=True))
+    return {
+        "campaign": campaign,
+        "run": run,
+        "companies": _companies(run.results.all()) if run else 0,
+        "qualified": _companies(run.results.filter(qualified=True)) if run else 0,
+        "ready": groups["ready"],
+        "top": ranks.filter(group="ready").select_related("result")[:TOP],
+        "forecast": _forecast(campaign.city),
+    }
+
+
+def _companies(results: QuerySet[ScoreResult]) -> int:
+    """A company with several offices is one lead, as in the launch plan."""
+    return results.values("site__company").distinct().count()
+
+
+def _forecast(city: str) -> dict | None:
+    """The base case, or None without research in this city: another city's is never shown."""
+    assumptions = json.loads(ASSUMPTIONS.read_text(encoding="utf-8"))
+    if not any(same_place(market["city"], city) for market in assumptions["markets"]):
+        return None
+    try:
+        model = Model(assumptions, market_for(city, assumptions))
+        base = model.forecast("base")
+    except (KeyError, PlanProblem):  # build_launch_plan explains what is wrong with the settings.
+        return None
+    return {"companies": base.companies, "target": model.target, "spend": base.costs.total()}
+
+
+def _card(title: str, page: str, facts: list[tuple[str, int]]) -> dict:
+    return {"title": title, "url": reverse(f"admin:{page}_changelist"), "facts": facts}
+
+
+def _outreach(user) -> dict | None:
+    if not user.has_perm("outreach.view_draft"):
+        return None
+    counts = dict(Draft.objects.order_by().values_list("status").annotate(Count("pk")))
+    facts = [(str(status.label), counts.get(status.value, 0)) for status in Draft.Status]
+    if user.has_perm("outreach.view_voicecall"):
+        facts.append(("Simulated calls", VoiceCall.objects.count()))
+    if user.has_perm("outreach.view_simulatedbooking"):
+        facts.append(("Simulated bookings", SimulatedBooking.objects.count()))
+    return _card("Outreach drafts", "outreach_draft", facts)
+
+
+def _creative(user) -> dict | None:
+    if not user.has_perm("creative.view_creativeversion"):
+        return None
+    ads = CreativeVersion.objects
+    released = ads.filter(release__isnull=False).count()
+    facts = [("Needs review", ads.count() - released), ("Released by a person", released)]
+    return _card("Ads", "creative_creativeversion", facts)
+
+
+def _inbound(user) -> dict | None:
+    if not user.has_perm("inbound.view_lead"):
+        return None
+    leads = current_leads()
+    facts = [("Test requests", leads.count())]
+    if user.has_perm("inbound.view_followuptask"):
+        waiting = FollowUpTask.objects.filter(lead__in=leads, status=FollowUpTask.Status.OPEN)
+        facts.append(("Open follow-ups", waiting.count()))
+    return _card("Lunch calculator", "inbound_lead", facts)

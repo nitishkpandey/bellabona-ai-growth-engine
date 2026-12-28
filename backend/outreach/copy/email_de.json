@@ -7,7 +7,11 @@
   "body": "Guten Tag,\n\nals Firmenadresse von {company} ist {address} in {city} veröffentlicht.\n\nBella&Bona liefert frisch zubereitetes Mittagessen in Unternehmen. Die Mitarbeitenden wählen ihr Gericht selbst aus.\n\n{question}\n\nViele Grüße",
   "questions": {
     "Office Manager": "Wie ist das Mittagessen an diesem Standort heute organisiert, und wie viel Aufwand entsteht dabei für Sie?",
-    "CFO": "Wie ist das Mittagessen an diesem Standort heute organisiert, und wie gut lassen sich die Kosten dafür planen?"
+    "CFO": "Wie ist das Mittagessen an diesem Standort heute organisiert, und wie gut lassen sich die Kosten dafür planen?",
+    "HR": "Wie ist das Mittagessen an diesem Standort heute organisiert, und welche Rückmeldungen bekommen Sie dazu aus dem Team?",
+    "Facility Manager": "Wie ist das Mittagessen an diesem Standort heute organisiert, und wer nimmt Lieferungen im Gebäude an?",
+    "Managing Director": "Wie ist das Mittagessen an diesem Standort heute geregelt, und wer entscheidet bei Ihnen darüber?",
+    "Procurement": "Wie ist das Mittagessen an diesem Standort heute eingekauft, und über wie viele Anbieter läuft es?"
   },
   "product_source": "Case study brief, Product section"
 }

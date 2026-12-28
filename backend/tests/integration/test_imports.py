@@ -35,8 +35,10 @@ def test_campaign_round_trips_every_setting(campaign, config):
     assert campaign.as_settings() == config
 
 
-def test_campaign_reimport_keeps_admin_edits_unless_told(campaign, run_command):
+def test_campaign_reimport_keeps_admin_edits_unless_told(db, run_command):
     path = str(settings.FOUNDATION_DIR / "campaign.json")
+    run_command("import_campaign", path)
+    campaign = Campaign.objects.get()
     assert "unchanged" in run_command("import_campaign", path)
     campaign.min_employees_at_site = 200
     campaign.save()

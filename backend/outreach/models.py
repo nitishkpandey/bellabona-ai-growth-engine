@@ -157,6 +157,10 @@ class VoiceCall(ValidatedModel):
     def __str__(self):
         return f"Simulated call {self.pk}"
 
+    @property
+    def may_have_recording(self) -> bool:
+        return bool(self.consent_at) and self.outcome != self.Outcome.CONSENT_WITHDRAWN
+
     def clean(self):
         if self.site_id and self.site.data_class != DataClass.SYNTHETIC:
             raise ValidationError("Simulated calls are only for invented companies.")

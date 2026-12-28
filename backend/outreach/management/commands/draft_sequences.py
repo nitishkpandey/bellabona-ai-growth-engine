@@ -1,24 +1,26 @@
 import re
-from pathlib import Path
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.management import BaseCommand, CommandError
 
-from crm.models import CampaignRun, DataClass
+from crm.management.commands._shared import find_run, refuse_working_database
 from discovery.management.commands.audit_sample import _write_private
+from discovery.models import ResearchRank
 from outreach.sequences import Batch, create_sequences, sequences_to_csv
 
 
-def _find_run(run_id: str | None) -> CampaignRun:
-    try:
-        runs = CampaignRun.objects.filter(pk=run_id) if run_id else CampaignRun.objects.all()
-        run = runs.first() if run_id else runs.filter(data_class=DataClass.RESEARCH).first()
-    except ValidationError as error:
-        raise CommandError(f"{run_id} is not a run ID.") from error
-    if not run:
-        raise CommandError("No research run found. Use run_scoring first.")
-    return run
+def _estimate_notes(batch: Batch) -> list[str]:
+    if not batch.estimated:
+        return []
+    kinds = ", ".join(f"{kind} {n}" for kind, n in sorted(batch.other_contact.items()))
+    persona = f"no known contact for {batch.persona}"
+    return [
+        f"Order: {ResearchRank.LABEL}",
+        f"Left out, research incomplete: {batch.incomplete}",
+        f"Left out, not in the research order: {batch.unresearched}",
+        f"Left out, {persona}: {batch.other_contact.total()}" + (f" ({kinds})" if kinds else ""),
+    ]
 
 
 def _report(batch: Batch) -> list[str]:
@@ -30,9 +32,15 @@ def _report(batch: Batch) -> list[str]:
         f"Left out, still unverified: {batch.unverified}",
         f"Left out, excluded: {batch.excluded}",
         f"Left out, same employer: {batch.duplicates}",
+        *_estimate_notes(batch),
         *(f"Left out, {problem}" for problem in batch.problems),
         "Written from fixed templates. No AI model was used. Nothing was sent.",
     ]
+    if batch.tied:
+        lines.append(
+            f"{batch.tied} more companies have the same estimate as the last one chosen. "
+            "Equals are ordered by identifier, not by merit."
+        )
     if any(s.result.eligibility != "eligible" for s in batch.sequences):
         lines.insert(0, "PREVIEW: these employers are unverified. This is not a top ten.")
     return lines
@@ -43,6 +51,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--run", help="Run ID. Default: the latest research run.")
+        parser.add_argument("--campaign", help="Campaign version. Optional if there is only one.")
         parser.add_argument("--limit", type=int, default=10, help="Number of employers.")
         parser.add_argument("--folder", required=True, help="New folder below var/.")
         parser.add_argument(
@@ -51,16 +60,15 @@ class Command(BaseCommand):
             help="Internal preview with unverified companies. Needs a separate database.",
         )
 
-    def handle(self, *args, run, limit, folder, include_unverified, **options):
+    def handle(self, *args, run, campaign, limit, folder, include_unverified, **options):
         if limit < 1:
             raise CommandError("The limit must be at least 1.")
         if not re.fullmatch(r"[a-z0-9_-]+", folder) or (settings.VAR_DIR / folder).exists():
             raise CommandError("Name a new folder: lower case letters, digits, - and _.")
-        database = Path(settings.DATABASES["default"]["NAME"]).resolve()
-        if include_unverified and database == (settings.VAR_DIR / "crm.sqlite3").resolve():
-            raise CommandError("Set BACKEND_DB to a separate database for a preview.")
+        if include_unverified:
+            refuse_working_database()
         try:
-            batch = create_sequences(_find_run(run), limit, include_unverified)
+            batch = create_sequences(find_run(run, campaign), limit, include_unverified)
         except ValidationError as error:
             raise CommandError("; ".join(error.messages)) from error
         folder = settings.VAR_DIR / folder

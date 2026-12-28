@@ -4,7 +4,9 @@ import datetime as dt
 
 import pytest
 
+from crm.coverage import same_place
 from discovery.extract import (
+    bare_role,
     canteen,
     deep_links,
     is_minimum,
@@ -12,6 +14,8 @@ from discovery.extract import (
     signals,
     staff_claims,
     staff_contact,
+    staff_contacts,
+    staff_ranges,
 )
 
 CITY = "Nürnberg"
@@ -109,3 +113,38 @@ def test_deep_links_prefer_the_city_and_stay_on_the_domain():
         ("career", home + "/karriere/benefits"),
         ("news", home + "/presse"),
     ]
+
+
+@pytest.mark.parametrize(
+    ("left", "right", "same"),
+    [
+        ("Munich", "München", True),
+        ("Frankfurt", "Frankfurt am Main", True),
+        ("Frankfurt (Oder)", "Frankfurt am Main", False),
+        ("Fürth", "Nürnberg", False),
+    ],
+)
+def test_a_city_has_one_identity_under_all_its_names(left, right, same):
+    assert same_place(left, right) is same
+
+
+@pytest.mark.parametrize("city", ["Frankfurt am Main", "Frankfurt"])
+def test_the_long_and_the_short_name_are_read_alike(city):
+    text = "Am Standort Frankfurt arbeiten 80 Beschäftigte."
+    assert [(c.value, c.scope) for c in staff_claims(text, city)] == [(80, "site")]
+
+
+def test_a_year_before_a_headcount_is_not_a_range():
+    text = "2025 – 120 Mitarbeitende in Nürnberg"
+    assert staff_ranges(text, "Nürnberg") == staff_claims(text, "Nürnberg") == []
+    share = "Wir haben 900 Mitarbeitende, davon 300 – 120 in Nürnberg."
+    assert staff_ranges(share, "Nürnberg") == []
+
+
+@pytest.mark.parametrize(
+    "role",
+    ["Geschäftsführerin", "Finanzleiter", "CFO", "Leiter Einkauf", "Strategische Einkäuferin"],
+)
+def test_roles_of_every_persona_can_be_found(role):
+    assert staff_contacts(f"Erika Beispiel\n{role}") == [("Erika Beispiel", role)]
+    assert bare_role(role) == role

@@ -124,6 +124,15 @@ def test_the_index_links_every_ad_and_can_be_moved(pilot, tmp_path):
         ("Das beste Mittagessen der Stadt", "unsupported claim"),
         ("Gesundes Essen fürs Team", "health"),
         ("Wir liefern in Nürnberg.", "not confirmed"),
+        ("Siemens isst schon mit.", "customer"),
+        ("Schon 500 Büros essen mit.", "customer"),
+        ("Halb Nürnberg setzt auf uns.", "customer"),
+        ("Klimaneutral gekocht.", "environmental"),
+        ("Alles bio und regional.", "environmental"),
+        ("In 30 Minuten auf dem Tisch.", "service"),
+        ("Jederzeit kündbar.", "service"),
+        ("Macht Teams produktiver.", "effect"),
+        ("Hunderte Gerichte zur Wahl.", "unsupported number"),
         ("Mittagessen {rabattcode}", "placeholder"),
         ("Mittagessen 🍲", "characters"),
         (" ".join(["Mittagspausenverpflegung"] * 9), "does not fit"),
@@ -613,3 +622,23 @@ def test_identical_files_stop_the_batch(tmp_path):
     ad = {"approved": True, "format": "static", "files": [], "digests": {"a": "1"}}
     found = checks.check_index(tmp_path, [{**ad, "creative_id": "A"}, {**ad, "creative_id": "B"}])
     assert found == ["B looks exactly like A"]
+
+
+def test_every_text_without_a_source_is_listed_for_a_person(make, batch):
+    """The rules know kinds of mistakes, not the truth. The rest is named, text by text."""
+    story = only(batch)
+    batch["stories"] = [story]
+    story["hook"] = "Mittags kocht der Mond."
+    result = make(batch)
+    [ad] = result.entries
+    assert ad["human_review"] == "open"
+    assert ad["texts_to_check"][0] == "Mittags kocht der Mond."
+    assert {*story["scene"]["notes"], story["scene"]["question"]} <= set(ad["texts_to_check"])
+    # Our own line for the persona is a claim as well, and it has no source.
+    assert rules.load_settings("brand")["personas"][story["persona"]] in ad["texts_to_check"]
+    facts = rules.load_settings("facts")["facts"]
+    assert not {fact["text"] for fact in facts.values()} & set(ad["texts_to_check"])
+    assert CAMPAIGN["offer"]["cta"] not in ad["texts_to_check"]
+    page = (result.folder / "index.html").read_text(encoding="utf-8")
+    assert "Ohne Quelle, bitte prüfen" in page and page.count("Mittags kocht der Mond.") >= 2
+    assert "Mittags kocht der Mond." in (result.folder / "index.csv").read_text(encoding="utf-8")

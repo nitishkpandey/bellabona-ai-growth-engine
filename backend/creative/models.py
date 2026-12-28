@@ -1,5 +1,6 @@
 """Finished ads and their results. Neither can change, so results never move to other content."""
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import F, Q
@@ -54,6 +55,22 @@ class CreativeVersion(FixedRecord):
 
     def __str__(self):
         return f"{self.creative_id} ({self.variant_id})"
+
+    @property
+    def is_released(self) -> bool:
+        return CreativeRelease.objects.filter(version=self).exists()
+
+
+class CreativeRelease(FixedRecord):
+    """A person read every text of this ad and vouches for it. No program creates this record."""
+
+    version = models.OneToOneField(
+        CreativeVersion, on_delete=models.PROTECT, related_name="release"
+    )
+    released_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+
+    def __str__(self):
+        return f"Release of {self.version.creative_id}"
 
 
 class PerformanceResult(FixedRecord):

@@ -1,0 +1,72 @@
+"""Only a person releases an ad. The program never calls one approved."""
+
+import pytest
+from django.contrib.auth.models import Permission, User
+from django.core.exceptions import ValidationError
+from django.urls import reverse
+
+from creative import rules
+from creative.experiments.results import visible_content
+from creative.models import CreativeRelease, CreativeVersion
+
+pytestmark = pytest.mark.django_db
+BRIEF = rules.SETTINGS.parent / "briefs" / "launch.json"
+PAGE = "admin:creative_creativeversion_changelist"
+
+
+@pytest.fixture
+def ad(config):
+    creative = rules.read_batch(BRIEF, config["offer"]["cta"])[1][0]
+    content = visible_content(creative, config)
+    version = CreativeVersion(
+        creative_id=creative.creative_id,
+        variant_id="v1",
+        **{k: content[k] for k in ("story", "persona", "format", "platform")},
+        content=content,
+        files={"a.png": "1"},
+    )
+    version.save()
+    return version
+
+
+def release(client, ad):
+    data = {"action": "release", "_selected_action": [ad.pk]}
+    return client.post(reverse(PAGE), data, follow=True)
+
+
+def test_a_person_releases_an_ad_once_and_for_good(admin_client, admin_user, ad):
+    assert "Needs review" in admin_client.get(reverse(PAGE)).content.decode()
+    page = reverse("admin:creative_creativeversion_change", args=[ad.pk])
+    assert ad.content["hook"] in admin_client.get(page).content.decode()
+    for _ in range(2):
+        release(admin_client, ad)
+    done = CreativeRelease.objects.get()
+    assert (done.version, done.released_by) == (ad, admin_user)
+    assert "Released by" in admin_client.get(reverse(PAGE)).content.decode()
+    with pytest.raises(ValidationError):
+        done.delete()
+
+
+def test_looking_is_not_a_right_to_release(client, ad):
+    viewer = User.objects.create_user("viewer", is_staff=True)
+    viewer.user_permissions.add(Permission.objects.get(codename="view_creativeversion"))
+    client.force_login(viewer)
+    release(client, ad)
+    assert not CreativeRelease.objects.exists()
+
+
+def test_every_persona_of_the_first_email_also_has_an_ad_text():
+    """The six personas come from the outreach texts, so none can be forgotten here."""
+    from outreach.services import COPY, load_copy
+
+    assert set(load_copy(COPY)["questions"]) <= set(rules.load_settings("brand")["personas"])
+
+
+@pytest.mark.parametrize("text", ["Top bewertet: 4,9 von 5", "Note 4 von 5 im Büro"])
+def test_invented_ratings_are_refused(text, config):
+    creative = rules.read_batch(BRIEF, config["offer"]["cta"])[1][0]
+    from dataclasses import replace
+
+    assert rules.check_copy(replace(creative, hook=text), config, set())
+    # Whatever a rule may miss still reaches the person who releases the ad.
+    assert text in rules.texts_without_source(replace(creative, hook=text))

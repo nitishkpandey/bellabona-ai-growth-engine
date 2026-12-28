@@ -23,6 +23,13 @@ CURRENT = datetime(2027, 3, 3, 10, tzinfo=ZoneInfo("Europe/Berlin"))  # Wednesda
         "Nehmen Sie uns von Ihrer Liste.",
         "Lassen Sie mich bitte in Ruhe.",
         "Ja, ja, aber wir haben keinen Bedarf.",
+        "Kein Interesse, aber danke für den Anruf.",
+        "Kein Interesse an Ihrem Angebot, aber schönen Tag noch.",
+        "Kein Interesse an Lieferung, aber auch die Kantine wäre nicht gut.",
+        "Kein Interesse an einer Kantine, aber rufen Sie uns nicht mehr an.",
+        "Wir möchten nicht, dass Sie uns anrufen, wir haben kein Interesse.",
+        "Wir möchten nicht, dass Sie uns anrufen.",
+        "Kein Interesse an Ihrem Angebot, aber machen Sie es gut.",
     ],
 )
 def test_clear_refusals(text):
@@ -38,6 +45,9 @@ def test_clear_refusals(text):
         "Es ist nicht so, dass wir kein Interesse haben.",
         "Das überlege ich mir in Ruhe.",
         "Nein danke, lieber am Donnerstag.",
+        "Ich will nicht, dass Sie denken, wir hätten kein Interesse.",
+        "Kein Interesse an einer Kantine, aber Lieferung wäre gut.",
+        "Wir haben keinen Bedarf an Catering, aber Einzelgerichte finde ich interessant.",
         "",
     ],
 )
@@ -55,6 +65,10 @@ def test_objections_and_other_statements_are_no_refusal(text):
         "Einverstanden.",
         "In Ordnung, abgemacht.",
         "Ja, gerne.",
+        "Ja, okay.",
+        "Ja, ok, passt.",
+        "Ja, das klingt gut, danke.",
+        "Ja, hört sich gut an.",
     ],
 )
 def test_a_clear_yes(text):
@@ -77,6 +91,11 @@ def test_a_clear_yes(text):
         "Ja, ich überlege es mir noch.",
         "Nein, ja, ich weiß nicht.",
         "Ja, das müsste ich erst prüfen.",
+        "Klingt gut, aber nicht am Mittwoch.",
+        "Klingt nicht gut.",
+        "Klingt gut.",
+        "Die Suppe klingt gut.",
+        "Ich esse gerne Pizza.",
     ],
 )
 def test_an_unsure_answer_is_not_a_yes(text):
@@ -95,6 +114,11 @@ def test_an_unsure_answer_is_not_a_yes(text):
         ("Eine Person mehr als 40", {40}),
         ("Um 12 Uhr sind alle da", set()),
         ("Das weiß ich nicht", set()),
+        ("An drei Tagen im Büro", set()),
+        ("80 Leute an drei Tagen", {80}),
+        ("Zwei bis drei Tage pro Woche sind wir 45", {45}),
+        ("Seit 12 Jahren sind wir hier, etwa fünfzig", {50}),
+        ("60 Tagesgäste", {60}),
     ],
 )
 def test_people_mentioned(text, numbers):
@@ -180,3 +204,50 @@ def test_invalid_conflicting_or_ambiguous_dates_are_unclear(text):
 @pytest.mark.parametrize("text", ["Ja, 2028 passt es", "Ja, 3/3/2028", "Ja, 2028-03-03", "Ja, 11"])
 def test_numbers_that_were_not_understood_are_reported(text):
     assert german.read_time(text, CURRENT, TODAY).leftover
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Ich möchte nicht aufgezeichnet werden.",
+        "Ich will nicht aufgenommen werden!",
+        "Das soll nicht mitgeschnitten werden.",
+        "Bitte zeichnen Sie das nicht auf.",
+        "Nehmen Sie das bitte nicht auf!",
+        "Stoppen Sie die Aufnahme.",
+        "Ich möchte nicht, dass Sie das aufzeichnen.",
+        "Schalten Sie die Aufnahme bitte ab.",
+        "Machen Sie die Aufnahme aus.",
+        "Bitte die Aufzeichnung abschalten.",
+        "Ich widerrufe meine Zustimmung.",
+        "Ich widerrufe meine Zustimmung zur Aufzeichnung.",
+        "Ich ziehe meine Einwilligung zurück.",
+        "Kein Interesse, ich widerrufe meine Einwilligung.",
+        "Kein Problem, aber löschen Sie die Aufnahme.",
+    ],
+)
+def test_a_withdrawn_consent_is_heard_in_every_form(text):
+    assert german.withdraws_recording(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Mit der Aufnahme habe ich kein Problem.",
+        "Gegen die Aufnahme habe ich nichts dagegen.",
+        "Die Aufnahme stört mich nicht.",
+        "Von mir aus ist die Aufnahme okay.",
+        "Kann ich den Vertrag später widerrufen?",
+        "Das nehmen wir nicht auf die leichte Schulter.",
+        "Wir nehmen keine Bestellungen an.",
+        "Nehmen Sie das auf?",
+        "Wir haben keine Kantine.",
+    ],
+)
+def test_other_statements_do_not_withdraw_consent(text):
+    assert not german.withdraws_recording(text)
+
+
+def test_days_of_presence_are_not_people():
+    assert german.people_mentioned("An drei von fünf Tagen sind wir im Büro.") == set()
+    assert german.people_mentioned("An drei von fünf Tagen sind 40 Leute da.") == {40}

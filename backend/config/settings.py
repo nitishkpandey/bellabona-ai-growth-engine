@@ -32,7 +32,7 @@ DEBUG = os.environ.get("BACKEND_DEBUG", "1") == "1"
 ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    "config.admin.OverviewConfig",  # django.contrib.admin with the overview as start page.
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     "inbound",
     "discovery",
     "creative",
+    "planning",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -103,8 +104,12 @@ VOICE = {
     "model_load_timeout_s": 90,  # Only for prepare_voice, before a call starts.
     "speech_timeout_s": 30,
 }
-# The request form. public_settings.py replaces both.
+# The request form. public_settings.py replaces the address and the hosting.
 VISITOR_ADDRESS = "REMOTE_ADDR"  # Where a request carries the visitor's address.
+# Whose city and button the page shows. Only needed if the database has several campaigns.
+FORM_CAMPAIGN = os.environ.get("FORM_CAMPAIGN", "").strip()
+# How long the private CRM keeps the requests it collected. The hosted page has its own setting.
+LEAD_KEEP_DAYS = int(os.environ.get("LEAD_KEEP_DAYS", "14"))
 HOSTING = None  # Who runs the public page, and how long it keeps requests.
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

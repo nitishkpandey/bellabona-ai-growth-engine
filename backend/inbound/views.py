@@ -16,7 +16,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from crm.models import Campaign
 
 from .forms import SETTINGS, CalculatorForm, RequestForm
-from .models import Lead, identifier
+from .models import MAX_ID, Lead, identifier
 from .services import KeyReused, TooManyRequests, remove_expired, save_submission
 from .visitors import count_request
 
@@ -42,8 +42,10 @@ def in_german(view):
 
 def _creative_from_link(request) -> str:
     """Ignore a malformed value, so a broken ad link never blocks the visitor."""
-    value = request.GET.get("creative_id", "")[:64]
+    value = request.GET.get("creative_id", "")
     try:
+        if len(value) > MAX_ID:  # Cut short, it could be another ad's identifier.
+            return ""
         identifier(value)
     except ValidationError:
         return ""
@@ -68,10 +70,14 @@ def _calculation(request) -> dict:
 
 def _campaign_words() -> dict:
     """City and call to action of the campaign. The page also works without one."""
-    campaigns = list(Campaign.objects.all()[:2])
-    if len(campaigns) != 1:
-        return {}
-    return {"city": campaigns[0].city, "cta": campaigns[0].offer_cta}
+    wanted = settings.FORM_CAMPAIGN
+    chosen = Campaign.objects.filter(version=wanted) if wanted else Campaign.objects.all()
+    campaigns = list(chosen[:2])
+    if len(campaigns) == 1:
+        return {"city": campaigns[0].city, "cta": campaigns[0].offer_cta}
+    if wanted or campaigns:  # Guessing could promise the wrong city.
+        logger.warning("The page names no city: set FORM_CAMPAIGN to an existing campaign version")
+    return {}
 
 
 @never_cache
@@ -132,16 +138,18 @@ def report(request):
 def health(request):
     """For the hosting provider, which calls this every few seconds.
 
-    It proves that the database answers. It also removes requests past their time, so the
-    deadline holds without a scheduler, even when nobody visits the page.
+    It proves that the database answers, and shows whether requests past their time could be
+    removed. The page also removes them every hour by itself, see public_wsgi.py.
     """
+    state = "ok"
     if settings.HOSTING:
         try:
             remove_expired(settings.HOSTING["keep_days"])
-        except DatabaseError:  # Restarting the page would not help. The next check tries again.
+        except DatabaseError:  # Status 200, because restarting the page would not help.
             logger.exception("Expired leads could not be removed")
+            state = "ok, but cleanup failed"
     Lead.objects.exists()
-    return HttpResponse("ok", content_type="text/plain")
+    return HttpResponse(state, content_type="text/plain")
 
 
 @require_GET

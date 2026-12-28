@@ -1,9 +1,10 @@
 "use strict";
-// The microphone is requested in exactly one place: after the consent button was pressed.
+// The microphone is requested in exactly one place, and only for a call with consent.
 const base = document.body.dataset.base;
 const byId = (id) => document.getElementById(id);
 const LOUD = 0.015, SILENCE_MS = 900, MAX_MS = 25000, NOTHING_MS = 9000;
-let audio, stream, capture = null, turn = 0, over = false;
+let audio, stream, capture = null, over = false;
+let turn = Number(document.body.dataset.turn || 0);
 
 function show(text, live = false) {
   byId("status").textContent = text;
@@ -83,7 +84,7 @@ function listen() {
 function hangUp() {
   over = true;
   if (stream) stream.getTracks().forEach((track) => track.stop());
-  byId("controls").hidden = true;
+  if (byId("controls")) byId("controls").hidden = true;
   show("Gespräch beendet. Das Mikrofon ist aus.");
 }
 
@@ -93,7 +94,8 @@ async function answer(data) {
     `Hören ${s.listen} s, Verstehen ${s.understand} s, Sprechen ${s.speak} s`;
   log("assistant", data.text, note);
   if (data.ended) hangUp(); else show("KI spricht. Es wird nicht aufgenommen.");
-  await play(data.sound);
+  // The text is on the page, so a sound that cannot be played ends nothing.
+  await play(data.sound).catch(() => {});
 }
 
 async function talk() {
@@ -102,57 +104,110 @@ async function talk() {
     const recording = await listen();
     if (over) return;
     show("Einen Moment …");
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        const data = await send(`turn/${turn + 1}/`, recording);
-        turn = data.turn;
-        log("prospect", data.heard || "(nichts verstanden)");
-        await answer(data);
-        break;
-      } catch (error) {
-        // The same turn number is safe to send again: the server answers it only once.
-        if (attempt === 2) { show(error.message); hangUp(); show(error.message); return; }
-      }
+    // Only the sending is repeated, with the same number: the server answers it only once.
+    const path = `turn/${turn + 1}/`;
+    let data;
+    try {
+      data = await send(path, recording).catch(() => send(path, recording));
+    } catch (error) {
+      hangUp();
+      byId("controls").hidden = false;
+      show(error.message + " Das Gespräch ist noch offen. Bitte beenden oder die Seite neu laden.");
+      return;
     }
+    turn = data.turn;
+    log("prospect", data.heard || "(nichts verstanden)");
+    await answer(data);
   }
 }
 
-if (byId("begin")) {
-  byId("begin").onclick = async () => {
+if (byId("controls")) {
+  if (byId("begin")) byId("begin").onclick = async () => {
     byId("begin").disabled = true;
     audio = new AudioContext();
     try {
       const data = await send("disclosure/");
       log("assistant", data.text);
       byId("consent").hidden = false;
-      await play(data.sound);
+      await play(data.sound).catch(() => {});
     } catch (error) { show(error.message); byId("begin").disabled = false; }
   };
-  byId("disagree").onclick = async () => {
+  if (byId("disagree")) byId("disagree").onclick = async () => {
     byId("consent").hidden = true;
-    const data = await send("consent/", new URLSearchParams({ agreed: "no" }));
-    await answer(data);
+    try {
+      await answer(await send("consent/", new URLSearchParams({ agreed: "no" })));
+    } catch (error) {
+      byId("consent").hidden = false;
+      show("Ihr Nein wurde nicht gespeichert. Es wird nichts aufgenommen. Bitte noch einmal wählen.");
+    }
   };
-  byId("agree").onclick = async () => {
+  if (byId("agree")) byId("agree").onclick = async () => {
     byId("consent").hidden = true;
     try {
       const data = await send("consent/", new URLSearchParams({ agreed: "yes" }));
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
-      });
-      byId("controls").hidden = false;
+      if (!(await openMicrophone())) return;
       await answer(data);
       await talk();
     } catch (error) {
-      await send("stop/").catch(() => {});
       hangUp();
-      show("Abgebrochen: " + error.message);
+      await end("Abgebrochen: " + error.message);
+    }
+  };
+  if (byId("resume")) byId("resume").onclick = async () => {
+    byId("resume").disabled = true;
+    audio = new AudioContext();
+    try {
+      if (!(await openMicrophone())) return;
+      await talk();
+    } catch (error) {
+      hangUp();
+      byId("controls").hidden = false;
+      byId("resume").disabled = false;
+      over = false;
+      show("Das Mikrofon ist nicht verfügbar: " + error.message);
     }
   };
   byId("done").onclick = () => capture && capture();
   byId("stop").onclick = async () => {
     hangUp();
+    if (byId("resume")) byId("resume").disabled = true;
     if (capture) capture();
-    log("assistant", (await send("stop/")).text);
+    await end("Gespräch beendet. Das Mikrofon ist aus.");
   };
+}
+
+if (byId("delete")) byId("delete").onclick = async () => {  // Also there after the call.
+  hangUp();
+  if (byId("resume")) byId("resume").disabled = true;
+  if (capture) capture();
+  await end("Gespräch beendet und Aufnahme gelöscht. Das Mikrofon ist aus.", true);
+};
+
+async function end(message, remove = false) {
+  // Tell the server. If that fails, say so and keep the button, or the call would stay open.
+  try {
+    log("assistant", (await send("stop/", new URLSearchParams({ delete: remove ? "yes" : "no" }))).text);
+    show(message);
+    byId("deletion").hidden = remove;  // After a normal end the recording can still be deleted.
+  } catch (error) {
+    if (byId("controls")) byId("controls").hidden = false;
+    byId("deletion").hidden = false;
+    if (remove) return show("Das Mikrofon ist aus, aber die Aufnahme wurde nicht gelöscht. Bitte erneut löschen.");
+    show("Das Mikrofon ist aus, aber das Ende wurde nicht gespeichert. Bitte erneut beenden.");
+  }
+}
+
+async function openMicrophone() {
+  // Only after consent: from the consent button, or when a call with consent goes on.
+  byId("deletion").hidden = false;
+  const opened = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
+  });
+  if (over) {  // Stopped while the browser was still asking for permission.
+    opened.getTracks().forEach((track) => track.stop());
+    return false;
+  }
+  stream = opened;
+  byId("controls").hidden = false;
+  return true;
 }

@@ -7,23 +7,36 @@
 <link rel="stylesheet" href="{% static 'outreach/voice_call.css' %}">
 <script src="{% static 'outreach/voice_call.js' %}" defer></script>
 </head>
-<body data-base="{% url 'admin:outreach_voicecall_talk' call.pk %}" data-token="{{ csrf_token }}">
+<body data-base="{% url 'admin:outreach_voicecall_talk' call.pk %}" data-token="{{ csrf_token }}" data-turn="{{ call.state.turn|default:0 }}">
 <p class="test"><strong>Simulation.</strong> Erfundene Firma: {{ call.site.company.name }}. Kein echter Anruf, kein echter Termin. Alles bleibt auf diesem Rechner. Bitte keine echten Namen oder Daten nennen.</p>
 <p><a href="{% url 'admin:outreach_voicecall_change' call.pk %}">CRM-Eintrag zu diesem Gespräch</a></p>
-{% if fresh %}
+{% if not call.ended_at %}
 <p id="status" role="status">Das Mikrofon ist aus.</p>
+{% if call.consent_at %}
+<p>Dieses Gespräch läuft noch. {% if call.state.paused %}Die Aufnahme ist angehalten, bis Sie klar zustimmen.{% else %}Die Zustimmung zur Aufzeichnung gilt weiter.{% endif %} Zuletzt sagte die KI: {{ call.state.last_reply }}</p>
+<p><button id="resume">Gespräch fortsetzen, Mikrofon einschalten</button></p>
+{% else %}
 <p><button id="begin">Gespräch beginnen</button></p>
 <p id="consent" hidden>
   <button id="agree">Ja, ich stimme der Aufzeichnung zu</button>
   <button id="disagree">Nein, nicht aufzeichnen</button>
 </p>
-<p id="controls" hidden>
+{% endif %}
+<p id="controls"{% if not call.consent_at %} hidden{% endif %}>
   <button id="done" disabled>Fertig gesprochen</button>
   <button id="stop">Gespräch beenden</button>
+</p>
+<p id="deletion"{% if not call.consent_at %} hidden{% endif %}>
+  <button id="delete">Beenden und Aufnahme löschen</button>
 </p>
 <ol id="log" aria-live="polite"></ol>
 {% else %}
 <p>Dieses Gespräch wurde schon geführt: {{ call.get_outcome_display }}. Für ein neues Gespräch <code>create_voice_call</code> ausführen.</p>
+{% if call.may_have_recording %}
+<p id="status" role="status">Das Mikrofon ist aus.</p>
+<p id="deletion"><button id="delete">Aufnahme löschen</button></p>
+<ol id="log" aria-live="polite"></ol>
+{% endif %}
 {% endif %}
 </body>
 </html>

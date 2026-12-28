@@ -1,0 +1,302 @@
+"""One command from an empty city to a ranked list, drafts and a list of gaps. No real website."""
+
+import csv
+import io
+import json
+
+import pytest
+from django.core.management import CommandError
+
+from crm.models import CampaignRun, Evidence, Site
+from discovery.models import DiscoveryRun
+from outreach.management.commands import run_city
+from outreach.models import Draft
+from tests.integration.test_audit import FakeWeb
+from tests.integration.test_discovery import extract, office  # noqa: F401
+
+HOME = "https://alpha.example/"
+PAGES = {
+    HOME: '<a href="/karriere">Karriere</a><a href="/standort">Standort</a>',
+    HOME + "karriere": "<p>Erika Beispiel, Office Managerin</p>",
+    HOME + "standort": "<p>Alpha GmbH, Teststraße 1, 90402 Nürnberg</p>"
+    "<p>An unserem Standort Teststraße 1 in Nürnberg arbeiten 120 Beschäftigte.</p>",
+}
+
+
+@pytest.fixture
+def city(settings, tmp_path, campaign, extract, run_command, monkeypatch):  # noqa: F811
+    settings.VAR_DIR = tmp_path
+    web = FakeWeb(PAGES)
+    monkeypatch.setattr(run_city, "Fetcher", lambda limits, folder: web)
+    path = extract(
+        (10, 0.01, office("Alpha GmbH", kind="it", website="alpha.example")),
+        (11, 0.02, office("Beta GmbH", number="2")),
+        (12, 0.03, office("Gamma GmbH", number="3", website="https://gamma.example/")),
+    )
+
+    def run(folder="city", **options):
+        text = run_command("run_city", file=str(path), folder=folder, **options)
+        return text, tmp_path / folder
+
+    run.web = web
+    return run
+
+
+def table(path):
+    return list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8-sig"))))
+
+
+def test_one_command_ranks_drafts_and_names_the_gaps(city):
+    text, folder = city()
+    ranking = table(folder / "research_ranking.csv")
+    assert [r["company"] for r in ranking] == ["Alpha GmbH", "Beta GmbH", "Gamma GmbH"]
+    assert [r["group"] for r in ranking] == ["ready", "incomplete", "incomplete"]
+    assert (ranking[0]["staff"], ranking[0]["kind"]) == ("120", "office management")
+    drafts = table(folder / "sequences.csv")
+    assert {r["company"] for r in drafts} == {"Alpha GmbH"} and len(drafts) == 6
+    assert {(r["use"], r["outbound_allowed"], r["status"]) for r in drafts} == {
+        ("internal preview", "no", "pending")
+    }
+    report = json.loads((folder / "summary.json").read_text())
+    assert report["city"] == "Nürnberg"
+    assert report["drafts"] == {"wanted": 10, "employers": 1, "shortfall": 9, "messages": 6}
+    assert report["gaps"]["site headcount"] == 2 and report["gaps"]["industry"] == 2
+    assert report["websites"] == {"read": 1, "none listed": 1, "HTTP 404": 1}
+    assert "Shortfall: 9" in text and "site headcount: 2" in text
+    assert "Beispiel" not in text + json.dumps(report)
+    assert all(p.stat().st_mode & 0o077 == 0 for p in [folder, *folder.iterdir()])
+
+
+def test_everything_stays_an_unverified_estimate(city):
+    text, _ = city()
+    run = CampaignRun.objects.get()
+    assert {r.qualified for r in run.results.all()} == {False}
+    assert set(Evidence.objects.values_list("confidence", flat=True)) == {"reported"}
+    assert "estimated research order, not verified" in text
+    # The reader's own findings stay replaceable, they did not become a person's import.
+    assert Evidence.objects.filter(field="site_staff").get().origin == "read"
+
+
+def test_a_second_run_adds_nothing_and_follows_changed_pages(city):
+    city()
+    before = Site.objects.count(), Evidence.objects.count(), Draft.objects.count()
+    city("again")
+    assert (Site.objects.count(), Evidence.objects.count(), Draft.objects.count()) == before
+    city.web.pages = {**PAGES, HOME + "standort": "<p>Alpha GmbH, Teststraße 1</p>"}
+    _, folder = city("changed")
+    assert table(folder / "research_ranking.csv")[0]["group"] == "incomplete"
+    assert json.loads((folder / "summary.json").read_text())["drafts"]["employers"] == 0
+
+
+def test_the_facts_can_be_ranked_again_by_hand(city, run_command, tmp_path):
+    _, folder = city()
+    run_command("rank_research", str(folder / "facts.csv"), folder="by-hand")
+    first, second = folder / "research_ranking.csv", tmp_path / "by-hand/research_ranking.csv"
+    assert first.read_text() == second.read_text()
+
+
+def test_problems_are_found_before_anything_is_read(city, campaign, settings, tmp_path):
+    (tmp_path / "used").mkdir()
+    for folder in ("used", "../x", "UPPER"):
+        with pytest.raises(CommandError, match="folder"):
+            city(folder)
+    campaign.city = "Fürth"
+    campaign.save()
+    with pytest.raises(CommandError, match="No data source covers"):
+        city("other")
+    campaign.city = campaign.source_city
+    limits = campaign.later_settings.pop("source_limits")
+    campaign.save()
+    with pytest.raises(CommandError, match="source_limits"):
+        city("other")
+    campaign.later_settings["source_limits"] = limits
+    known = campaign.later_settings.get("outreach", {})
+    campaign.later_settings["outreach"] = {**known, "signal_max_age_days": "30"}
+    campaign.save()
+    with pytest.raises(CommandError, match="signal_max_age_days"):
+        city("other")
+    campaign.later_settings["outreach"] = known
+    campaign.locale, locale = "en-GB", campaign.locale
+    campaign.save()
+    with pytest.raises(CommandError, match="en-GB"):
+        city("other")
+    campaign.locale, campaign.persona = locale, "Astronaut"
+    campaign.save()
+    with pytest.raises(CommandError, match="Astronaut"):
+        city("other")
+    settings.DATABASES["default"]["NAME"], name = (
+        str(tmp_path / "crm.sqlite3"),
+        settings.DATABASES["default"]["NAME"],
+    )
+    try:
+        with pytest.raises(CommandError, match="BACKEND_DB"):
+            city("other")
+    finally:
+        settings.DATABASES["default"]["NAME"] = name
+    assert (city.web.calls, DiscoveryRun.objects.count()) == ([], 0)
+
+
+def test_a_city_without_usable_companies_says_so(city, run_command, extract):  # noqa: F811
+    path = extract((10, 0.01, office("Shop", office="travel_agent")), name="empty")
+    text = run_command("run_city", file=str(path), folder="none")
+    assert "Shortfall: 10" in text
+    assert Draft.objects.count() == 0
+
+
+@pytest.mark.parametrize("damaged", ["map", "record", "record_list"])
+def test_a_damaged_extract_is_named_and_leaves_nothing(city, run_command, extract, damaged):  # noqa: F811
+    path = extract((10, 0.01, office("Alpha GmbH")), name="broken")
+    record = path.with_name(path.name + ".source.json")
+    if damaged == "map":
+        path.write_text("<osm version='0.6'><node id='1'", encoding="utf-8")
+    else:
+        record.write_text("{" if damaged == "record" else "[1]", encoding="utf-8")
+    with pytest.raises(CommandError, match="broken"):
+        run_command("run_city", file=str(path), folder="city")
+    assert DiscoveryRun.objects.count() == 0
+
+
+@pytest.fixture
+def many(run_command, extract, tmp_path, monkeypatch, settings, campaign):  # noqa: F811
+    """A city with one good company among many without a website, and one in the next town."""
+    settings.VAR_DIR = tmp_path
+    rows = [
+        (100 + n, n / 1000, office(f"Leer {n} GmbH", number=str(n), kind="it"))
+        for n in range(1, 30)
+    ]
+    rows.append((10, 0.05, office("Alpha GmbH", kind="it", website="alpha.example")))
+    rows.append((9, 0.06, office("Delta GmbH", city="Fürth", kind="it", website="delta.example")))
+    pages = dict(PAGES)
+    for url, page in PAGES.items():
+        text = page.replace("Alpha", "Delta").replace("Nürnberg", "Fürth")
+        pages[url.replace("alpha", "delta")] = text.replace("Erika", "Emma")
+    web = FakeWeb(pages)
+    monkeypatch.setattr(run_city, "Fetcher", lambda limits, folder: web)
+
+    def run(**options):
+        options = {"file": str(extract(*rows)), "folder": "many", **options}
+        text = run_command("run_city", **options)
+        return text, json.loads((tmp_path / options["folder"] / "summary.json").read_text())
+
+    run.web = web
+    return run
+
+
+def test_companies_with_a_website_come_first_and_the_radius_counts(many):
+    _, report = many(sample=2)
+    assert report["websites"] == {"read": 2}
+    assert report["drafts"]["employers"] == 2  # One in the city, one in the next town.
+
+
+def test_reading_stops_once_enough_companies_are_ready(many, monkeypatch):
+    monkeypatch.setattr(run_city, "STEP", 1)
+    _, report = many(sample=30, limit=1)
+    assert (report["companies_researched"], report["drafts"]["shortfall"]) == (1, 0)
+    _, report = many(sample=4, limit=10, folder="more")
+    assert report["companies_researched"] == 4
+
+
+def test_an_excluded_company_does_not_stop_the_reading_early(many, monkeypatch):
+    many(sample=1)
+    first = Site.objects.get(evidence__field="site_staff")
+    Site.objects.filter(pk=first.pk).update(agency_listing=True)  # A person said so.
+    monkeypatch.setattr(run_city, "STEP", 1)
+    _, report = many(sample=4, limit=1, folder="more")
+    assert (report["drafts"]["employers"], report["drafts"]["shortfall"]) == (1, 0)
+
+
+def test_a_city_whose_websites_all_fail_is_a_failure(many, tmp_path):
+    many.web.pages = {}
+    with pytest.raises(CommandError, match="None of the 2 websites could be read"):
+        many(sample=2)
+    assert (tmp_path / "many/summary.json").exists()
+
+
+def test_what_was_read_before_an_interruption_is_kept(many, monkeypatch):
+    from discovery import audit
+
+    record, seen = audit._record, []
+
+    def once(item, *rest):
+        if seen:
+            raise KeyboardInterrupt
+        seen.append(item)
+        record(item, *rest)
+
+    monkeypatch.setattr(audit, "_record", once)
+    with pytest.raises(KeyboardInterrupt):
+        many(sample=2)
+    assert Evidence.objects.filter(field="site_staff").count() == 1
+
+
+def test_one_unusable_value_does_not_stop_the_city(many):
+    many(sample=2)
+    site = Site.objects.get(site_id="osm-n10")
+    Evidence.objects.create(
+        site=site, field="city_staff_band", value="2025-120", scope="city", confidence="reported",
+        source_url=HOME, checked_on="2026-12-28",
+    )  # fmt: skip
+    text, report = many(sample=2, folder="again")
+    assert report["drafts"]["employers"] == 2
+    assert "osm-n10, site_staff" in text
+
+
+def test_another_persona_finds_its_contact_in_the_same_database(many, campaign):
+    home = "https://alpha.example/"
+    many.web.pages[home + "karriere"] += "<p>Max Muster, Finanzleiter</p>"
+    many(sample=2)
+    contacts = Site.objects.get(site_id="osm-n10").company.contacts
+    assert set(contacts.values_list("role", flat=True)) == {"Office Managerin"}
+    campaign.persona = "CFO"
+    campaign.save()
+    _, report = many(sample=2, folder="cfo")
+    assert "Finanzleiter" in contacts.values_list("role", flat=True)
+    assert report["drafts"]["employers"] == 1
+    contacts.get(role="Finanzleiter").delete()
+    many(sample=2, folder="erased")
+    assert "Finanzleiter" not in contacts.values_list("role", flat=True)
+
+
+def test_a_hand_picked_list_replaces_the_search(many, tmp_path):
+    path = tmp_path / "list.csv"
+    path.write_text(
+        "company,industry,website,address,city,address_source\n"
+        f"Alpha GmbH,technology,{HOME},Teststraße 1,Nürnberg,{HOME}standort\n"
+    )
+    _, report = many(companies=str(path))
+    assert (report["companies_researched"], report["drafts"]["employers"]) == (1, 1)
+
+
+def test_a_hand_picked_company_that_is_left_out_is_named_with_the_reason(many, tmp_path):
+    path = tmp_path / "list.csv"
+    path.write_text(
+        "company,industry,website,address,city,address_source\n"
+        f"Alpha GmbH,technology,{HOME},Teststraße 1,Nürnberg,{HOME}standort\n"
+        f"Omega GmbH,technology,{HOME},Nirgendwo 1,Fürth,{HOME}standort\n"
+    )
+    text, _ = many(companies=str(path))
+    assert "Not read: Omega GmbH: In another town, and its distance is unknown" in text
+
+
+def test_the_single_email_follows_the_research_order(many, run_command):
+    many(sample=2)
+    best = CampaignRun.objects.get().research_ranks.get(rank=1).result.company_name
+    assert best in run_command("draft_email")
+
+
+def test_a_later_ban_in_robots_txt_removes_what_was_read(many):
+    from discovery.web import Forbidden
+
+    many(sample=2)
+    assert Evidence.objects.filter(origin="read", site__site_id="osm-n10").exists()
+    get = many.web.get
+
+    def banned(url):
+        if "alpha" in url:
+            raise Forbidden("Disallowed by robots.txt")
+        return get(url)
+
+    many.web.get = banned
+    many(sample=2, folder="banned")
+    left = Evidence.objects.filter(site__site_id="osm-n10")
+    assert set(left.values_list("field", flat=True)) == {"listed_address"}

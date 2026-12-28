@@ -1,0 +1,129 @@
+{% load plan_format %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ city }} | {{ days }}-Day Growth Plan</title>
+<style>
+@font-face { font-family: Figtree; src: url(data:font/ttf;base64,{{ font }}) format("truetype"); font-weight: 300 900; }
+@page { size: A4; margin: 0; }
+:root { --green: #043020; --green-2: #0A5B3D; --lime: #E5FFA6; --cream: #F9FFE9; --ink: #141414; --muted: #4F5B54; --line: #CBD3CD; --error: #A40000; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: #F2F3F3; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { width: 210mm; height: 297mm; margin: 0 auto; padding: 5.5mm 8mm 5mm; background: #fff; color: var(--ink); font: 7.3pt/1.21 Figtree, system-ui, sans-serif; display: flex; flex-direction: column; justify-content: space-between; }
+footer td:first-child { white-space: nowrap; padding-right: 3mm; }
+header { background: var(--green); color: #fff; border-radius: 6px; padding: 2.6mm 4mm; display: flex; justify-content: space-between; align-items: center; }
+h1 { font-size: 15pt; font-weight: 600; line-height: 1.1; letter-spacing: -.02em; }
+header p { color: var(--lime); }
+.key { display: flex; gap: 6mm; }
+.key div { text-align: right; }
+.key b { display: block; font-size: 14pt; line-height: 1.1; font-weight: 600; color: var(--lime); }
+h2 { font-size: 9.2pt; font-weight: 650; color: var(--green); line-height: 1.2; margin-bottom: .7mm; }
+h3 { font-size: 7.6pt; font-weight: 650; color: var(--green); }
+.gate { border-left: 3px solid var(--error); padding: .6mm 2.4mm; }
+.two { display: grid; grid-template-columns: 1.08fr 1fr; gap: 5mm; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 600; color: var(--muted); }
+th, td { padding: .42mm 1.2mm .42mm 0; border-bottom: .5px solid var(--line); vertical-align: top; }
+td.n, th.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; padding-right: 0; padding-left: 2mm; }
+tr.sum td { font-weight: 650; border-bottom: 0; }
+.note { color: var(--muted); margin-top: .5mm; }
+.soft { color: var(--muted); }
+.over { color: var(--error); font-weight: 650; }
+.columns { display: grid; gap: 3mm; }
+.four { grid-template-columns: repeat(4, 1fr); }
+.three { grid-template-columns: repeat(3, 1fr); }
+.columns > div { border-top: 2px solid var(--green-2); padding-top: .7mm; }
+.pick { background: var(--lime); }
+.columns p + p { margin-top: .3mm; }
+footer { background: var(--cream); border-radius: 6px; padding: 1.6mm 3mm; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>{{ city }} | {{ days }}-Day Growth Plan</h1><p>Forecast, not results. Euros without VAT. Qualified so far: {% if so_far is None %}unknown{% else %}{{ so_far }}{% endif %}</p></div>
+  <div class="key">
+    <div><b>{{ target }}</b>target</div>
+    <div><b>{{ base.companies }}</b>forecast qualified</div>
+    <div><b>{{ shown.total|euro }}</b>budget</div>
+    <div><b>{{ base.cost_per_lead|euro }}</b>per qualified lead</div>
+  </div>
+</header>
+
+<p class="gate"><b>{% if shortfall %}The plan falls {{ shortfall }} short of {{ target }}.{% else %}The plan reaches its target on paper.{% endif %} Before launch:</b> {{ market.gate }} Qualified means all three: at least {{ campaign.min_employees_at_site }} staff at the site and a real lunch need, a named decision-maker, and a stated wish to talk.</p>
+
+<section class="two">
+  <div>
+    <h2>1. Budget for {{ days }} days</h2>
+    <table>
+      <tr><td>Tools: hosting, power, computer share</td><td class="n">{{ shown.tools|euro }}</td></tr>
+      {% for name, cost in shown.ads %}<tr><td>Ads: {{ name }}</td><td class="n">{{ cost|euro }}</td></tr>{% endfor %}
+      <tr><td>Other: people, letters, legal, reserve. Largest: {% for line in largest %}{{ line.label|lower }} {{ line.total|euro }}{% if not forloop.last %}, {% endif %}{% endfor %}</td><td class="n">{{ shown.other|euro }}</td></tr>
+      <tr class="sum"><td>Total: {{ shown.cash|euro }} cash, {{ shown.labour|euro }} own work, {{ shown.in_kind|euro }} own computer</td><td class="n">{{ shown.total|euro }}</td></tr>
+    </table>
+  </div>
+  <div>
+    <h2>Monthly running cost of the four engines</h2>
+    <table>
+      {% for name, cost in engines %}<tr><td>{{ name }}</td><td class="n">{{ cost|euro:2 }}</td></tr>{% endfor %}
+      <tr class="sum"><td>All four, shared costs counted once</td><td class="n">{{ engines_total|euro:2 }}</td></tr>
+    </table>
+    <p class="note">{{ batch|euro }} of it is one batch of {{ market.ready|count }} companies a month. Without ads, sales talks and one-time costs. Mostly work at {{ hour|euro }}/hour; local AI has no fees.</p>
+  </div>
+</section>
+
+<section>
+  <h2>2. Funnel: what the budget buys and what {{ target }} would need</h2>
+  <table>
+    <tr><th>Channel</th><th>Planned volume and assumed rates</th><th class="n">Qualified</th><th class="n">Ads per lead</th><th class="n">Needed for {{ target }}</th><th class="n">Available</th></tr>
+    {% for row in funnel %}<tr><td><b>{{ row.label }}</b></td><td>{% for step in row.steps %}{% if step.share %}, {{ step.share }} → {% endif %}{{ step.volume }} {{ step.name }}{% endfor %}<br><span class="soft">{{ row.reason }}</span></td><td class="n">{{ row.companies }}</td><td class="n">{% if row.ad_cost %}{{ row.ad_cost|euro }}{% else %}none{% endif %}</td><td class="n">{{ row.needed }} {{ row.steps.0.name }}</td><td class="n{% if row.beyond %} over{% endif %}">{{ row.limit }}</td></tr>
+    {% endfor %}
+  </table>
+  <p class="note">Sum less overlap between channels: {{ expected }}, rounded down to {{ base.companies }}. Companies found: {{ market.discovered|count }}; researched: {{ market.researched|count }}; research-ready: {{ market.ready|count }}. {{ market.ready_note }} {% if base.discover_by_post_alone %}Letters alone would need {{ base.discover_by_post_alone|count }} companies found. {% endif %}{% for channel in unfunded %}{{ channel.label }} is not funded: about {{ channel.ad_cost_per_lead|euro }} in ads per qualified lead. {% endfor %}Rates, prices and limits are estimates, not results.</p>
+</section>
+
+<section class="two">
+  <div>
+    <h2>Three scenarios: money and channel limits</h2>
+    <table>
+      <tr><th></th><th class="n">Spend</th><th class="n">Qualified</th><th class="n">Per lead</th><th class="n">Missing</th><th class="n">Most within limits</th><th class="n">Ads for {{ target }}</th></tr>
+      {% for name, item in scenarios.items %}<tr{% if name == "base" %} class="pick"{% endif %}><td>{{ name|title }}</td><td class="n">{{ item.forecast.costs.total|euro }}</td><td class="n">{{ item.forecast.companies }}</td><td class="n">{{ item.forecast.cost_per_lead|euro }}</td><td class="n">{{ item.shortfall_at_budget }}</td><td class="n">{{ item.most_within_limits }}</td><td class="n{% if not item.enough_capacity %} over{% endif %}">{% if item.enough_capacity %}{{ item.ad_budget_needed|euro }}{% else %}not possible{% endif %}</td></tr>{% endfor %}
+    </table>
+    <p class="note">Planned ads: {{ ad_budget|euro }} on {{ ad_days }} days. "Most": every funded ad channel at its limit.</p>
+    {% if doubled %}<p><b>3. If the cost per lead doubles to {{ doubled.cost_per_lead|euro }}:</b> the same budget brings {{ doubled.companies_at_same_spend }}. Keeping {{ base.companies }} costs {{ doubled.extra_for_forecast|euro }} more, buying {{ target }} at that price {{ doubled.extra_for_target|euro }} more. Do not add money. {{ doubling }}</p>{% else %}<p><b>3. Cost per lead is undefined</b> without a qualified company. {{ doubling }}</p>{% endif %}
+  </div>
+  <div>
+    {% if route.ad_budget is None %}<h2>No route to {{ target }} in {{ days }} days</h2>
+    <p>Even the optimistic case reaches only {{ route.most }} with every funded ad channel at its limit.</p>
+    {% elif not route.more_ads %}<h2>Budget needed for {{ target }}</h2>
+    <p>The {{ route.scenario }} case needs {{ route.ad_budget|euro }} of ads, within the planned {{ ad_budget|euro }}.</p>
+    {% else %}<h2>Conditional route to {{ target }}, not a forecast</h2>
+    <p>{{ route.ad_budget|euro }} of ads instead of {{ ad_budget|euro }}; {{ route.spend|euro }} in total, {{ route.cash|euro }} of it cash. It works only if the whole {{ route.scenario }} case comes true{% if route.channel %}: {{ route.channel }} clicks at {{ route.price }} or less, {{ route.rates.0 }} compare, {{ route.rates.1 }} enquire, {{ route.rates.2 }} qualify; {{ route.introduced }} of customers introduce a peer, {{ route.introduced_qualified }} of those qualify. {% if route.values %}{{ route.values }} values must hold together; one alone at its base level can miss {{ target }}.{% endif %}</p>
+    <p><b>Day {{ route.gate_day }}:</b> raise ads only after {{ route.gate_enquiries }} enquiries from about {{ route.gate_clicks }} {{ route.channel }} clicks and {{ route.gate_introductions }} introductions from the first 10 requests. Otherwise stay at {{ ad_budget|euro }}.{% if route.last_day and route.last_day > days %} At the assumed search demand this ends near day {{ route.last_day }}, not {{ days }}.{% endif %}</p>{% else %}.</p>{% endif %}
+    {% endif %}
+    {% if shortfall %}<p><b>Recommended:</b> commit the base plan only. {% if days_for_target %}At its pace {{ target }} takes about {{ days_for_target }} days if fresh companies keep coming. {% endif %}{{ recovery }}{% if introductions %} <b>By introductions:</b> {{ introductions.requests|count }} requests, not {{ introductions.planned }}, reach {{ introductions.companies }} for {{ introductions.spend|euro }}, if enough customers can ask.{% endif %}</p>{% endif %}
+  </div>
+</section>
+
+<section>
+  <h2>4. Four steps, each with a decision</h2>
+  <div class="columns four">
+    {% for week in weeks %}<div><h3>{% if days == 30 %}Week {{ forloop.counter }}: {% endif %}{{ week.title }}</h3><p class="note">Days {{ week.days }}, {{ week.spend|euro }}{% if week.ads %} ({{ week.ads|euro }} ads){% endif %}</p><p>{{ week.do }}</p><p><b>Result:</b> {{ week.deliver }}</p><p><b>Decision:</b> {{ week.decide }}</p></div>{% endfor %}
+  </div>
+</section>
+
+<section>
+  <h2>5. First three experiments</h2>
+  <div class="columns three">
+    {% for item in experiments %}<div><h3>{{ item.title }}</h3><p>{{ item.hypothesis }}</p><p><b>{{ item.control }}</b> against <b>{{ item.treatment }}</b>. {{ item.changes }}.</p><p><b>Measure:</b> {{ item.metric }}. {{ item.guardrail }}.</p><p><b>Sample:</b> {{ item.sample }}. {{ item.period }}.</p><p><b>Scale if:</b> {{ item.success }}. <b>Stop:</b> {{ item.stop }}</p></div>{% endfor %}
+  </div>
+</section>
+
+<footer>
+  <h2>6. GDPR and §7 UWG: legal limits and control status</h2>
+  <table>
+    {% for rule in compliance %}<tr><td><b>{{ rule.rule }}</b></td><td>{{ rule.law }}</td><td>{% if rule.control == "missing" %}<b class="over">Open:</b> {% else %}<b>Built:</b> {% endif %}{{ rule.handling }}</td></tr>{% endfor %}
+  </table>
+  <p class="note">Approval by a person does not make a message lawful. A lawyer must confirm this first. <b>Main risks:</b> {{ risks|join:"; " }}.</p>
+</footer>
+</body>
+</html>

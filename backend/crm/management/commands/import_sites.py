@@ -1,3 +1,4 @@
+import csv
 from pathlib import Path
 
 from django.conf import settings
@@ -20,5 +21,5 @@ class Command(BaseCommand):
     def handle(self, *args, path, update, search_city, **options):
         try:
             self.stdout.write(import_sites(Path(path), search_city, update))
-        except (ImportProblem, OSError, ValueError) as error:
+        except (ImportProblem, OSError, ValueError, csv.Error) as error:
             raise CommandError(str(error)) from error

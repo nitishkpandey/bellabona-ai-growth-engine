@@ -57,6 +57,7 @@ def save_draft(
     content: dict,
     facts: list[dict],
     timing: str = "",
+    selection: dict | None = None,
 ) -> tuple[Draft, bool]:
     """Return the draft and whether it is new. An existing draft is never overwritten."""
     persona = result.run.settings["persona"]
@@ -73,6 +74,11 @@ def save_draft(
         *(f["event_date"] for f in facts if f["field"] == Evidence.Field.SIGNAL),
     ]
     key = hashlib.sha256(json.dumps(identity, ensure_ascii=False).encode()).hexdigest()
+    earlier = Draft.objects.filter(input_key=key).select_related("result__run").first()
+    if earlier and earlier.result.run.campaign_id != result.run.campaign_id:
+        # Text, edits and approval belong to the campaign they were made for.
+        identity.append(result.run.campaign_id)
+        key = hashlib.sha256(json.dumps(identity, ensure_ascii=False).encode()).hexdigest()
     product = {
         "field": "product_description",
         "value": "Fresh office lunch, chosen individually",
@@ -88,7 +94,7 @@ def save_draft(
             "step": step,
             "timing": timing,
             "template_version": copy["version"],
-            "provenance": [*facts, product],
+            "provenance": [*facts, product, *([selection] if selection else [])],
         },
     )
 

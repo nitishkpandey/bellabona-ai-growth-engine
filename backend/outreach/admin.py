@@ -177,7 +177,7 @@ class VoiceCallAdmin(admin.ModelAdmin):
 
     @admin.display(description="Simulation")
     def talk(self, obj):
-        if obj.ended_at or obj.consent_at:
+        if obj.ended_at and not obj.may_have_recording:
             return "-"
         url = reverse("admin:outreach_voicecall_talk", args=[obj.pk])
         return format_html('<a href="{}">Open the call page</a>', url)

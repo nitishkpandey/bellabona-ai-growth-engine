@@ -1,10 +1,11 @@
 import os
 
-from django.core.exceptions import ValidationError
 from django.core.management import BaseCommand, CommandError
 
 from crm.exports import run_to_csv
-from crm.models import CampaignRun, DataClass
+from crm.models import DataClass
+
+from ._shared import find_run
 
 
 class Command(BaseCommand):
@@ -12,23 +13,15 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--run", help="Run ID")
-        parser.add_argument("--output", help="File to write. Default: print to the screen.")
+        parser.add_argument("--campaign", help="Campaign version. Optional if there is only one.")
+        parser.add_argument("--output", help="File to write. Default: print without contact names.")
         parser.add_argument("--allow-test-data", action="store_true")
 
-    def handle(self, *args, run, output, allow_test_data, **options):
-        try:
-            found = (
-                CampaignRun.objects.filter(pk=run).first()
-                if run
-                else CampaignRun.objects.filter(data_class=DataClass.RESEARCH).first()
-            )
-        except ValidationError as error:
-            raise CommandError("That is not a valid run ID.") from error
-        if not found:
-            raise CommandError("No matching run. Use run_scoring first.")
+    def handle(self, *args, run, campaign, output, allow_test_data, **options):
+        found = find_run(run, campaign)
         if found.data_class != DataClass.RESEARCH and not allow_test_data:
             raise CommandError(f"This run holds {found.data_class} data. Add --allow-test-data.")
-        text = run_to_csv(found)
+        text = run_to_csv(found, with_names=bool(output))
         if output:
             # The file holds contact names, so only the owner may read it.
             descriptor = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)

@@ -31,6 +31,7 @@ dt { font-weight: 600; } dd { margin: 0; }
 <dt>Aufhänger</dt><dd>{{ ad.hook }}</dd>
 <dt>Format</dt><dd>{{ ad.format }}, {{ ad.platform }}</dd>
 <dt>Aufforderung</dt><dd>{{ ad.cta }}</dd>
+<dt>Ohne Quelle, bitte prüfen</dt><dd>{% for text in ad.texts_to_check %}{{ text }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>
 <dt>Tracking</dt><dd><code>{{ ad.tracking_parameter }}</code></dd>
 </dl>
 {% if ad.approved %}<div class="files">{% for file in ad.files %}<a href="{{ file|urlencode }}">{% if ad.format == "video" %}<video preload="metadata" src="{{ file|urlencode }}" controls muted playsinline></video>{% else %}<img src="{{ file|urlencode }}" alt="{{ ad.hook }}, Bild {{ forloop.counter }}">{% endif %}</a>{% endfor %}</div>{% endif %}

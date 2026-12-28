@@ -13,6 +13,7 @@ import socket
 import threading
 import time
 import unicodedata
+import uuid
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -48,6 +49,33 @@ def base_domain(url: str) -> str:
     return ".".join(_host(url).split(".")[-2:])
 
 
+def source_limits(settings: dict) -> dict:
+    """The campaign's limits for reading websites. Without all of them nothing is read."""
+    limits = settings.get("source_limits")
+    numbers = ("domains", "timeout_s", "max_retries", "cache_hours_if_allowed")
+
+    def number(value) -> bool:
+        return type(value) in (int, float) and value >= 0
+
+    pause = limits.get("delay_s") if isinstance(limits, dict) else None
+    if (
+        not isinstance(limits, dict)
+        or not isinstance(pause, list)
+        or len(pause) != 2
+        or not all(number(v) for v in [*pause, *(limits.get(name) for name in numbers)])
+        or pause[0] > pause[1]
+        or type(limits["domains"]) is not int
+        or type(limits["max_retries"]) is not int
+        or limits["domains"] < 1
+        or limits["timeout_s"] <= 0
+    ):
+        raise LimitProblem(
+            "The campaign's source_limits need domains, delay_s with two values, timeout_s, "
+            "max_retries and cache_hours_if_allowed."
+        )
+    return limits
+
+
 def clean_url(url: str) -> str:
     """Return the address in the encoded form used for requests, the cache and evidence."""
     try:
@@ -80,8 +108,20 @@ def _join(url: str, target: str) -> str:
         raise Skipped("Not a valid web address") from error
 
 
+class LimitProblem(ValueError):
+    """The campaign does not say how slowly websites may be read."""
+
+
 class Skipped(Exception):
     """The page was not read. The message is the reason shown in the review sheet."""
+
+
+class Forbidden(Skipped):
+    """An address that does not want automated reading, so nothing from it may be kept."""
+
+    def __init__(self, reason: str, url: str = ""):
+        super().__init__(reason)
+        self.url = url  # After a redirect this is another one than was asked for.
 
 
 class TransientError(Exception):
@@ -145,7 +185,7 @@ def _send(url: str, timeout: float, address: str) -> Reply:
 
 
 def _resolve(host: str) -> list[str]:
-    addresses = {info[4][0] for info in socket.getaddrinfo(host, None)}
+    addresses = {str(info[4][0]) for info in socket.getaddrinfo(host, None)}
     return sorted(addresses, key=lambda a: (":" in a, a))  # IPv4 first.
 
 
@@ -193,14 +233,35 @@ class Fetcher:
         return addresses[0]
 
     def forget(self, urls: list[str]) -> None:
-        """Remove pages that must not be kept."""
-        for url in urls:
-            self._cache_file(url).unlink(missing_ok=True)
+        """Remove every page of these websites, also those kept by an earlier run."""
+        banned = {base_domain(url) for url in urls}
+        for path in self.cache_dir.glob("*.json"):
+            saved = self._load(path)
+            if saved and base_domain(saved["url"]) in banned:
+                path.unlink(missing_ok=True)
 
     def purge_expired(self) -> None:
+        for path in self.cache_dir.glob("*.part"):
+            if self._clock() - path.stat().st_mtime > MAX_WAIT:  # Left by an interrupted run.
+                path.unlink(missing_ok=True)
         for path in self.cache_dir.glob("*.json"):
-            if self._expired(json.loads(path.read_text(encoding="utf-8"))):
-                path.unlink()
+            saved = self._load(path)
+            if saved and self._expired(saved):
+                path.unlink(missing_ok=True)
+
+    def _load(self, path: Path) -> dict | None:
+        """A saved page. A damaged file is removed, so the page is simply read again."""
+        try:
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            Page(**saved)
+            base_domain(saved["url"])
+            float(saved["retrieved_at"])
+        except FileNotFoundError:
+            return None
+        except (ValueError, TypeError, KeyError):
+            path.unlink(missing_ok=True)
+            return None
+        return saved
 
     def _expired(self, saved: dict) -> bool:
         age = self._clock() - saved["retrieved_at"]
@@ -213,14 +274,14 @@ class Fetcher:
         if cached := self._read_cache(url):
             return cached
         if not self._rules(url).allows(url):
-            raise Skipped("Disallowed by robots.txt")
+            raise Forbidden("Disallowed by robots.txt", url)
         reply = self._request(url)
         if reply.status in REDIRECTS and reply.headers.get("location"):
             return _join(url, reply.headers["location"])
         if reply.status != 200:
             raise Skipped(f"HTTP {reply.status}")
         if reply.headers.get("tdm-reservation", "").strip() == "1":
-            raise Skipped("Text and data mining is reserved")
+            raise Forbidden("Text and data mining is reserved", url)
         kind = reply.headers.get("content-type", "")
         if "html" not in kind:
             raise Skipped("Not an HTML page")
@@ -325,16 +386,18 @@ class Fetcher:
 
     def _read_cache(self, url: str) -> Page | None:
         path = self._cache_file(url)
-        if not path.exists():
+        saved = self._load(path)
+        if saved is None:
             return None
-        saved = json.loads(path.read_text(encoding="utf-8"))
         if self._expired(saved):
-            path.unlink()
+            path.unlink(missing_ok=True)
             return None
         return Page(**saved, from_cache=True)
 
     def _write_cache(self, page: Page) -> None:
         saved = {"url": page.url, "status": page.status, "text": page.text}
         path = self._cache_file(page.url)
-        path.write_text(json.dumps({**saved, "retrieved_at": page.retrieved_at}), encoding="utf-8")
-        path.chmod(0o600)
+        part = path.with_suffix(f".{uuid.uuid4().hex}.part")
+        part.write_text(json.dumps({**saved, "retrieved_at": page.retrieved_at}), encoding="utf-8")
+        part.chmod(0o600)
+        part.replace(path)  # In one step, so an interruption leaves no half page behind.

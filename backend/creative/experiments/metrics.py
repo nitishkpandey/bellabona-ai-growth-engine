@@ -46,6 +46,7 @@ class Performance:
     qualified_leads: int | None = None
     parent: str = ""
     changed: str = ""
+    origin: str = ""  # The first ad, if this one only shows it with a new price or button.
 
 
 def load_settings(path: Path = Path(__file__).parent / "settings.json") -> dict:
@@ -124,6 +125,8 @@ def _compare(ad: Performance, group: list[Performance], settings: dict) -> dict 
     """Against its own parent if that is in the group, otherwise against the other ads."""
     parents = [other for other in group if other.creative_id == ad.parent]
     others = parents or [other for other in group if other is not ad and other.parent == ""]
+    # The same idea at an old and a new price is not a pair of different ideas.
+    others = [o for o in others if (o.origin or o.creative_id) != (ad.origin or ad.creative_id)]
     others = [other for other in others if not lacking(other, settings)]
     if not others:
         return None

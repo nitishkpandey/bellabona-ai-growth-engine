@@ -1,5 +1,7 @@
 """Choose which ads to develop further and change exactly one thing in each.
 
+An ad with an old price or button is brought up to date first and tested again after that.
+
 The local model may only suggest hooks. Fixed rules decide which ads continue, what is changed,
 which suggestion is allowed and when an ID is new.
 """
@@ -9,12 +11,13 @@ import json
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from creative.models import CreativeVersion
+from creative.models import CreativeVersion, PerformanceResult
 from creative.rules import Creative, check_copy, check_spelling
 from creative.rules import load_settings as load_creative_settings
 from outreach.understanding import ModelProblem, ask_model
 
 from .metrics import SHARES, divide, needed_sample
+from .results import visible_content
 
 HERE = Path(__file__).parent
 SCHEMA = {
@@ -179,6 +182,27 @@ def _new_value(
     return None
 
 
+def _renew(parent: CreativeVersion, campaign: dict) -> Creative | None:
+    """The same ad with today's price, button and approved wording, or None if nothing differs."""
+    ad, brand = _as_creative(parent), load_creative_settings("brand")
+    if ad.persona not in brand["ctas"].get(ad.cta, []):
+        ad = replace(ad, cta=campaign["offer"]["cta"])
+    return None if visible_content(ad, campaign) == parent.content else ad
+
+
+def _changed_words(old: dict, new: dict) -> tuple[str, str]:
+    """The finished texts that differ, before and after."""
+    names = [name for name, value in new["words"].items() if old["words"].get(name) != value]
+    before, after = (
+        [v for n in names for v in (w[n] if isinstance(w[n], list) else [w[n]])]
+        for w in ({**dict.fromkeys(names, ""), **old["words"]}, new["words"])
+    )
+    pairs = [(b, a) for b, a in zip(before, after, strict=False) if b != a]
+    return "; ".join(dict.fromkeys(b for b, _ in pairs)), "; ".join(
+        dict.fromkeys(a for _, a in pairs)
+    )
+
+
 def variant_name(parent_id: str, variable: str, value: str) -> str:
     """The same change always gets the same ID, another change another one."""
     text = json.dumps([parent_id, variable, value], ensure_ascii=False)
@@ -204,6 +228,38 @@ def plan_next_batch(
         if per_story.get(perf.story, 0) == limits["per_story"]:
             continue
         parent = CreativeVersion.objects.get(creative_id=perf.creative_id)
+        if ad := _renew(parent, campaign):
+            # A new price next to a new hook would be two changes, so this comes first and alone.
+            content = visible_content(ad, campaign)
+            key = variant_name(perf.creative_id, "campaign", json.dumps(content, sort_keys=True))
+            if reasons := check_copy(ad, campaign, companies):
+                notes.append(f"{perf.creative_id}: cannot be renewed, {'; '.join(reasons)}")
+                continue
+            if PerformanceResult.objects.filter(version__creative_id=key).exists():
+                notes.append(f"{perf.creative_id}: use the results of its renewal {key}.")
+                continue
+            experiment = {
+                "parent_creative_id": perf.creative_id,
+                "changed_variable": "campaign",
+                "reason": "The price, button or approved wording changed since this ad was made.",
+                "hypothesis": "None. The ad is brought up to date, later tests start from it.",
+                "metrics": {},
+                "source": source,
+                "simulated": simulated,
+            }
+            before, after = _changed_words(parent.content, content)
+            stories.append(_story(ad, key, experiment))
+            variants.append(
+                {
+                    "creative_id": key,
+                    "origin": "renewed, because the price, button or approved wording changed",
+                    "old_value": before,
+                    "new_value": after,
+                    **experiment,
+                }
+            )
+            per_story[perf.story] = per_story.get(perf.story, 0) + 1
+            continue
         for variable in choose_variables(row, settings):
             found = _new_value(
                 parent,
@@ -225,20 +281,7 @@ def plan_next_batch(
         if hook_source:
             experiment["hook_source"] = hook_source
         ad = replace(_as_creative(parent), **{variable: value})
-        stories.append(
-            {
-                **{k: getattr(ad, k) for k in ("story", "persona", "angle", "hook", "cta")},
-                **{k: getattr(ad, k) for k in ("layout", "theme", "facts", "scene")},
-                "creatives": [
-                    {
-                        "creative_id": key,
-                        "format": ad.format,
-                        "platform": ad.platform,
-                        "experiment": experiment,
-                    }
-                ],
-            }
-        )
+        stories.append(_story(ad, key, experiment))
         variants.append(
             {
                 "creative_id": key,
@@ -252,6 +295,22 @@ def plan_next_batch(
     if len(variants) < limits["variants"]:
         notes.append(f"Only {len(variants)} of {limits['variants']} variants were possible.")
     return Plan({"batch": f"next after {source}", "stories": stories}, variants, notes)
+
+
+def _story(ad: Creative, key: str, experiment: dict) -> dict:
+    """One ad in the form of a brief."""
+    return {
+        **{k: getattr(ad, k) for k in ("story", "persona", "angle", "hook", "cta")},
+        **{k: getattr(ad, k) for k in ("layout", "theme", "facts", "scene")},
+        "creatives": [
+            {
+                "creative_id": key,
+                "format": ad.format,
+                "platform": ad.platform,
+                "experiment": experiment,
+            }
+        ],
+    }
 
 
 def _describe(row: dict, variable: str, source: str, simulated: bool, settings: dict) -> dict:

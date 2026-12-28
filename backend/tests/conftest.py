@@ -22,7 +22,8 @@ def offline(monkeypatch):
 
 @pytest.fixture
 def config():
-    return copy.deepcopy(load("campaign.json"))
+    """The shipped campaign for an office manager, as the test companies' contacts are."""
+    return {**copy.deepcopy(load("campaign.json")), "persona": "Office Manager"}
 
 
 @pytest.fixture
@@ -45,10 +46,12 @@ def run_command():
 
 
 @pytest.fixture
-def campaign(db, run_command):
+def campaign(db, run_command, config, tmp_path_factory):
     from crm.models import Campaign
 
-    run_command("import_campaign", str(settings.FOUNDATION_DIR / "campaign.json"))
+    path = tmp_path_factory.mktemp("campaign") / "campaign.json"
+    path.write_text(json.dumps(config), encoding="utf-8")
+    run_command("import_campaign", str(path))
     return Campaign.objects.get()
 
 

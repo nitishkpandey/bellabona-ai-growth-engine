@@ -41,7 +41,7 @@ def read_sources(path: Path) -> list[dict]:
     try:
         with path.open(encoding="utf-8-sig", newline="") as handle:
             return list(csv.DictReader(handle))
-    except (OSError, UnicodeError) as error:
+    except (OSError, UnicodeError, csv.Error) as error:
         raise SourceListProblem(f"Cannot read {path.name}: {type(error).__name__}") from error
 
 
@@ -65,6 +65,14 @@ def _checked(rows: list[dict], folder: Path) -> dict[str, Candidate]:
         if problem:
             raise SourceListProblem(f"Row {number}: {problem}")
     return known
+
+
+def _domain(url: str) -> str:
+    """Empty for an address that is not usable. Such a row was skipped with the reason."""
+    try:
+        return base_domain(url)
+    except ValueError:
+        return ""
 
 
 def _texts(row: dict, fetcher, folder: Path) -> tuple[list[str], dt.date, dt.date | None]:
@@ -140,9 +148,7 @@ def check_sources(
 
     with ThreadPoolExecutor(max_workers=3) as pool:  # The fetcher paces each domain.
         results = list(pool.map(read, rows))
-    banned = {
-        base_domain(r["url"]) for r, got in zip(rows, results, strict=True) if got == FORBIDDEN
-    }
+    banned = {_domain(r["url"]) for r, got in zip(rows, results, strict=True) if got == FORBIDDEN}
     staffing = {
         r["employer_id"]
         for r, got in zip(rows, results, strict=True)
@@ -160,7 +166,7 @@ def check_sources(
             "found_by": row.get("found_by", ""),
             "method": "local text of a PDF" if row.get("text_file") else "automatic",
         }
-        if base_domain(row["url"]) in banned:
+        if _domain(row["url"]) in banned:
             fetcher.forget([row["url"]])
             result = FORBIDDEN
         if isinstance(result, str):

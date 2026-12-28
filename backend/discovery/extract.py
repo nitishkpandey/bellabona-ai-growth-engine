@@ -9,14 +9,18 @@ import datetime as dt
 import json
 import re
 import unicodedata
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
 
+from crm.coverage import CITY_NAMES, names_of, same_place
 from crm.signals import MOVE, VACANCY, signal_age_limits, why_not_fresh
 
 from .web import base_domain
+
+_TITLES_FILE = Path(__file__).parent / "job_titles.json"
 
 # --- pages ---------------------------------------------------------------------------------
 
@@ -196,16 +200,22 @@ class StaffRange:
         return f"up to {self.high}" if self.low is None else f"{self.low}-{self.high}"
 
 
-_NAMES = json.loads((Path(__file__).parent / "city_names.json").read_text(encoding="utf-8"))
+def _city(city: str, endings: str = "(?:er|s)?") -> str:
+    """Any name of the city as a word of its own, by default also with its usual endings."""
+    return rf"(?<![^\W\d_])(?:{'|'.join(map(_city_name, names_of(city)))}){endings}(?![^\W\d_])"
 
 
-def _city(city: str) -> str:
-    names = (city, *_NAMES["also_called"].get(city.casefold(), ()))
-    return "|".join(re.escape(name) for name in names)
+def _city_name(name: str) -> str:
+    pattern = re.escape(name)
+    if name.casefold() in CITY_NAMES["also_a_word"]:  # The capital letter tells them apart.
+        pattern = f"(?-i:{re.escape(name[0].upper())}){re.escape(name[1:])}"
+    if name.casefold() == "frankfurt":
+        pattern += r"(?!\s*(?:\(Oder\)|/\s*Oder|(?:an der )?Oder\b))"
+    return pattern
 
 
 def _other_cities(city: str) -> str:
-    others = [_city(name) for name in _NAMES["large_cities"] if name != city.casefold()]
+    others = [_city(name) for name in CITY_NAMES["large_cities"] if not same_place(name, city)]
     return rf"\b(?:{'|'.join(others)})"
 
 
@@ -262,8 +272,8 @@ def staff_ranges(text: str, city: str, today: dt.date | None = None) -> list[Sta
 def _local_share(words: str, scope: str, quote: str) -> list[StaffClaim | StaffRange]:
     """The part of a total that works here. Several numbers are too unclear to choose from."""
     if span := re.search(_RANGE, words, re.I):
-        low = next((_whole(n) for n in span.groups()[:3] if n), None)
-        return [StaffRange(low, _whole(span[4]), scope, quote)]
+        low, high = next((_whole(n) for n in span.groups()[:3] if n), None), _whole(span[4])
+        return [StaffRange(low, high, scope, quote)] if low is None or low <= high else []
     numbers = re.findall(rf"\b({_NUMBER})\b", words)
     return [StaffClaim(_whole(numbers[0]), scope, quote)] if len(numbers) == 1 else []
 
@@ -304,8 +314,9 @@ def _staff(text: str, city: str, today: dt.date | None) -> list[StaffClaim | Sta
             local = "site" if _has(_SITE_WORD, share[0]) else "city"
             shares = _local_share(share[0], local, sentence)
         for match in re.finditer(rf"{_RANGE} (?:[^\W\d]+ ){{0,2}}{noun}", rest, re.I):
-            low = next((_whole(n) for n in match.groups()[:3] if n), None)
-            claims.append(StaffRange(low, _whole(match[4]), scope, sentence))
+            low, high = next((_whole(n) for n in match.groups()[:3] if n), None), _whole(match[4])
+            if low is None or low <= high:  # "2025 – 120 Mitarbeitende" is a year and a number.
+                claims.append(StaffRange(low, high, scope, sentence))
             rest = rest.replace(match[0], " ")
         pattern = (
             rf"(?:({_NUMBER}) (?:bzw\.|oder|und) )?\b({_NUMBER})\+? (?:[^\W\d]+ ){{0,2}}{noun}"
@@ -436,17 +447,36 @@ _ROLES += r"|Personal(?:leit|referent|sachbearbeit|entwick)\w+|Recruiter(?:in)?|
 _ROLES += r"|(?:Office|Workplace|Facility) Manager(?:in)?|Chief Financial Officer)"
 _NOT_A_PERSON = r"unser|\bihre?\b|deine|manag|karriere|human|talent|people|personal|recruit|kontakt"
 _NOT_A_PERSON += r"|office|jobs?\b|bewerb|\bhr\b|ansprech|standort"
+_NOT_A_PERSON += r"|stellen|vakanz|offene|aktuelle|angebote"
 
 
-def staff_contact(text: str) -> tuple[str, str] | None:
-    """One published office or HR contact. Others are ignored, to keep personal data minimal."""
-    pattern = rf"^({_NAME})[ ,|–-]*\n?({_ROLES}\b[^\n]{{0,60}})$"
+_BUYERS = "(?:" + "|".join(json.loads(_TITLES_FILE.read_text(encoding="utf-8"))["buyers"]) + ")"
+
+
+# "Einkaufsleiter der Beispiel AG" on a page of references works for somebody else.
+_ELSEWHERE = r"\bbei\s+[A-ZÄÖÜ]|\b(?:AG|GmbH|SE|KG|OHG|UG|mbH|eG|Inc|Ltd)\b"
+
+
+def staff_contact(text: str, company: str = "") -> tuple[str, str] | None:
+    """The first published office or HR contact."""
+    return next(_contacts(text, _ROLES, company), None)
+
+
+def staff_contacts(text: str, company: str = "") -> list[tuple[str, str]]:
+    """Everybody published with a role that a campaign may write to. The caller picks one."""
+    return list(_contacts(text, rf"(?:{_ROLES}|{_BUYERS})", company))
+
+
+def _contacts(text: str, roles: str, company: str) -> Iterator[tuple[str, str]]:
+    pattern = rf"^({_NAME})[ ,|–-]*\n?({roles}\b[^\n]{{0,60}})$"
     for match in re.finditer(pattern, text, re.M):
         name, role = match[1], match[2].strip()
         if _has(_NOT_A_NAME, name) or _has(_NOT_A_PERSON, name) or _has(_VACANCY, role):
             continue
-        return name, role
-    return None
+        rest = role.replace(company, "") if company else role
+        if _has(r"assist", role) or re.search(_ELSEWHERE, rest):
+            continue
+        yield name, role
 
 
 def is_person(name: str) -> bool:
@@ -457,7 +487,7 @@ def is_person(name: str) -> bool:
 
 def bare_role(role: str) -> str:
     """Only the title, without a name, a number or an address printed behind it."""
-    match = re.search(_ROLES, role)
+    match = re.search(_ROLES, role) or re.search(_BUYERS, role)
     return match[0] if match else ""
 
 
@@ -617,7 +647,7 @@ def _vacancy_scope(title: str, near: str, workplace: str, city: str) -> str:
             workplace,
             flags=re.I,
         )
-        local = _has(rf"\b(?:{_city(city)})\b", place)
+        local = _has(_city(city, endings=""), place)  # A street is often named after another town.
         # A work arrangement alone does not contradict the city in the title.
         local = local or (here and workplace.strip().casefold() == "hybrid")
     else:

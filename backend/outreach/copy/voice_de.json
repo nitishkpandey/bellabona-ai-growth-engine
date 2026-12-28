@@ -13,7 +13,11 @@
   "disclosure": "Guten Tag. Hier spricht ein KI-Assistent, kein Mensch. Dies ist eine Simulation für eine Fallstudie zu Bella&Bona. Ich möchte das Gespräch auf diesem Rechner aufzeichnen und in Text umwandeln. Sind Sie damit einverstanden? Bitte wählen Sie eine der beiden Schaltflächen.",
   "personas": {
     "Office Manager": "Sind Sie bei Ihnen für die Organisation des Mittagessens zuständig?",
-    "CFO": "Entscheiden Sie bei Ihnen über das Budget für die Verpflegung im Büro?"
+    "CFO": "Entscheiden Sie bei Ihnen über das Budget für die Verpflegung im Büro?",
+    "HR": "Sind Sie bei Ihnen für Angebote an das Team wie das Mittagessen zuständig?",
+    "Facility Manager": "Sind Sie bei Ihnen für Lieferungen und Räume rund um das Mittagessen zuständig?",
+    "Managing Director": "Entscheiden Sie bei Ihnen über das Mittagessen im Büro?",
+    "Procurement": "Sind Sie bei Ihnen für den Einkauf der Verpflegung im Büro zuständig?"
   },
   "say": {
     "intro": "Vielen Dank. Bella&Bona liefert frisch zubereitetes Mittagessen in Unternehmen. Die Mitarbeitenden wählen ihr Gericht selbst aus. Ich habe drei kurze Fragen.",
@@ -32,6 +36,8 @@
     "other_slot": "Gern ein anderer Termin.",
     "slot_unavailable": "Zu diesem Zeitpunkt ist leider kein Termin möglich.",
     "ask_slot": "Mein Vorschlag ist {slot}. Passt Ihnen genau dieser Termin? Bitte antworten Sie mit Ja oder Nein.",
+    "ask_recording": "Ich habe die Aufnahme angehalten. Darf ich weiter aufzeichnen? Bitte antworten Sie mit Ja oder Nein. Ohne ein klares Ja beende ich das Gespräch und lösche die Aufnahme.",
+    "recording_goes_on": "Danke, dann zeichne ich weiter auf.",
     "ask_refusal": "Ich möchte Sie richtig verstehen: Sollen wir das Gespräch hier beenden?",
     "unclear": "Das habe ich leider nicht verstanden.",
     "unclear_date": "Das Datum war für mich nicht eindeutig. Wenn Sie einen anderen Termin möchten, nennen Sie bitte Tag, Monat und Uhrzeit.",

@@ -354,3 +354,107 @@ def test_preparation_fails_clearly(campaign, run_command, model):
     model.problem = "The model x is not installed."
     with pytest.raises(CommandError, match="not installed"):
         run_command("prepare_voice")
+
+
+def test_a_speech_failure_is_logged_without_the_statement(
+    admin_client, call, speech_tools, monkeypatch, caplog
+):
+    admin_client.post(url(call, "consent"), {"agreed": "yes"})
+    speech_tools["heard"] = None
+    assert send(admin_client, call, 1).status_code == 503
+    assert f"Call {call.pk}" in caplog.text and "did not answer" in caplog.text
+    caplog.clear()
+
+    def fail(**request):
+        raise speech.SpeechProblem("The speech tools stopped.")
+
+    monkeypatch.setattr(speech.worker, "ask", fail)
+    assert admin_client.post(url(call, "stop")).json()["sound"] is None
+    assert "The speech tools stopped." in caplog.text
+    assert "beendet" not in caplog.text
+
+
+def test_an_open_call_can_be_continued_or_ended_after_a_reload(admin_client, call):
+    admin_client.post(url(call, "consent"), {"agreed": "yes"})
+    send(admin_client, call, 1)
+    page = admin_client.get(url(call, "talk")).content.decode()
+    assert "schon geführt" not in page
+    assert 'id="resume"' in page and 'id="stop"' in page and 'data-turn="1"' in page
+    assert "Wie ist das Mittagessen" in page
+    assert "Ja, ich stimme" not in page  # The consent stands and is not asked for again.
+    listed = admin_client.get(reverse("admin:outreach_voicecall_changelist")).content.decode()
+    assert url(call, "talk") in listed
+
+
+def test_nothing_said_during_the_pause_is_kept(admin_client, call, speech_tools):
+    admin_client.post(url(call, "consent"), {"agreed": "yes"})
+    before = files(call)
+    speech_tools["heard"] = "Was passiert mit der Aufnahme?"
+    assert "Darf ich weiter" in send(admin_client, call, 1).json()["text"]
+    speech_tools["heard"] = "Ja, gerne."
+    send(admin_client, call, 2)
+    assert files(call) == before
+    speech_tools["heard"] = "Rund neunzig."
+    send(admin_client, call, 3)
+    assert {"turn-003-a.wav", "turn-003-b.wav"} < set(files(call))
+
+
+def test_stop_and_delete_removes_everything_at_any_time(admin_client, call):
+    admin_client.post(url(call, "consent"), {"agreed": "yes"})
+    send(admin_client, call, 1)
+    assert admin_client.post(url(call, "stop")).json()["ended"]
+    assert files(call) == ["call.wav", "transcript.jsonl"]
+    assert "lösche" in admin_client.post(url(call, "stop"), {"delete": "yes"}).json()["text"]
+    assert not calls.recording_folder(call).exists()
+    call.refresh_from_db()
+    assert call.outcome == "consent_withdrawn"
+
+
+def test_the_closing_words_do_not_replace_the_last_reply(admin_client, call, speech_tools):
+    admin_client.post(url(call, "consent"), {"agreed": "yes"})
+    send(admin_client, call, 1)
+    admin_client.post(url(call, "stop"))
+    joined = [Path(p).name for p in speech_tools["requests"][-1]["paths"]]
+    assert joined[-3:] == ["turn-001-a.wav", "turn-001-b.wav", "turn-001-c.wav"]
+
+
+@pytest.mark.parametrize("said", ["Bitte keine Aufnahme.", "Rund neunzig."])
+def test_stop_while_a_statement_is_being_heard(admin_client, call, monkeypatch, said):
+    """The statement is still understood, and only a withdrawal changes the ended call."""
+    admin_client.post(url(call, "consent"), {"agreed": "yes"})
+
+    def hear(path):
+        admin_client.post(url(call, "stop"))
+        assert path.exists()  # The stop has not taken the file away.
+        return said
+
+    monkeypatch.setattr(speech, "hear", hear)
+    assert send(admin_client, call, 1).json()["ended"]
+    call.refresh_from_db()
+    withdrawn = said.startswith("Bitte")
+    assert call.outcome == ("consent_withdrawn" if withdrawn else "stopped")
+    assert files(call) == ([] if withdrawn else ["call.wav", "transcript.jsonl"])
+
+
+def test_a_statement_that_arrives_after_the_stop_can_still_withdraw(
+    admin_client, call, speech_tools
+):
+    admin_client.post(url(call, "consent"), {"agreed": "yes"})
+    admin_client.post(url(call, "stop"))
+    speech_tools["heard"] = "Bitte löschen Sie die Aufnahme."
+    assert "lösche" in send(admin_client, call, 1).json()["text"]
+    assert not calls.recording_folder(call).exists()
+
+
+def test_a_deletion_while_the_reply_is_spoken_leaves_nothing(admin_client, call, monkeypatch):
+    admin_client.post(url(call, "consent"), {"agreed": "yes"})
+    say = speech.say
+
+    def slow(text, path):
+        monkeypatch.setattr(speech, "say", say)
+        calls.withdraw(call)
+        say(text, path)
+
+    monkeypatch.setattr(speech, "say", slow)
+    assert send(admin_client, call, 1).status_code == 200
+    assert not calls.recording_folder(call).exists()

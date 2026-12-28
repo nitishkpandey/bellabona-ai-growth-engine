@@ -45,11 +45,14 @@ def _location(item) -> tuple[float, float] | None:
 def read_places(path: Path) -> Iterator[RawPlace]:
     """Offices, factories and town centres. Multi-part relations have no location."""
     wanted = osmium.filter.KeyFilter("office", "man_made", "place")
-    for item in osmium.FileProcessor(str(path)).with_locations().with_filter(wanted):
-        tags = {tag.k: tag.v for tag in item.tags}
-        if "office" in tags or tags.get("man_made") == "works" or "place" in tags:
-            lat, lon = _location(item) or (None, None)
-            yield RawPlace(f"{item.type_str()}{item.id}", lat, lon, tags)
+    try:
+        for item in osmium.FileProcessor(str(path)).with_locations().with_filter(wanted):
+            tags = {tag.k: tag.v for tag in item.tags}
+            if "office" in tags or tags.get("man_made") == "works" or "place" in tags:
+                lat, lon = _location(item) or (None, None)
+                yield RawPlace(f"{item.type_str()}{item.id}", lat, lon, tags)
+    except RuntimeError as error:
+        raise SourceProblem(f"{path.name} cannot be read: {error}") from error
 
 
 def locate(path: Path, wanted: set[str]) -> dict[str, tuple[float, float]]:
@@ -74,7 +77,12 @@ def read_source(path: Path) -> dict:
     record = _record_path(path)
     if not path.exists() or not record.exists():
         raise SourceProblem(f"{path.name}: the extract or its source record is missing.")
-    source = json.loads(record.read_text(encoding="utf-8"))
+    try:
+        source = json.loads(record.read_text(encoding="utf-8"))
+    except ValueError as error:
+        raise SourceProblem(f"{record.name} is not readable JSON.") from error
+    if not isinstance(source, dict):
+        raise SourceProblem(f"{record.name} must hold one JSON object.")
     if missing := SOURCE_FIELDS - {name for name, value in source.items() if value}:
         raise SourceProblem(f"{record.name} lacks: {', '.join(sorted(missing))}")
     return source

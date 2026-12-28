@@ -7,12 +7,13 @@ from datetime import date
 
 import pytest
 from django.conf import settings as project
+from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError
 
 from creative.experiments import feedback, metrics, results
-from creative.models import CreativeVersion, PerformanceResult
-from creative.rules import read_batch
+from creative.models import CreativeRelease, CreativeVersion, PerformanceResult
+from creative.rules import price_words, read_batch
 from crm.models import Company, Contact
 from inbound.models import FollowUpTask, Lead
 
@@ -125,6 +126,14 @@ def test_unlike_ads_are_never_compared(field):
     assert judged(ad("a"), other)["a"]["comparison"] is None
 
 
+def test_a_renewed_ad_is_never_compared_with_the_one_showing_the_old_price():
+    old, new, again = ad("a"), ad("b", 400, origin="a"), ad("c", 300, origin="a")
+    rows = {r["ad"].creative_id: r for r in metrics.recommend([old, new, again], RULES)}
+    assert all(row["comparison"] is None for row in rows.values())
+    rows = {r["ad"].creative_id: r for r in metrics.recommend([old, new, ad("x")], RULES)}
+    assert rows["a"]["comparison"]["against"] == rows["b"]["comparison"]["against"] == ["x"]
+
+
 def test_a_variant_is_compared_with_its_parent_only():
     found = judged(ad("a"), ad("b", 400), ad("a2", parent="a", changed="hook"))
     assert found["a2"]["comparison"]["against"] == ["a"]
@@ -145,7 +154,7 @@ def test_a_variant_is_compared_with_its_parent_only():
         ({"variant_id": "other"}, "variant_id"),
         ({"platform": "linkedin"}, "made for"),
         ({"simulated": ""}, "yes or no"),
-        ({"simulated": "no"}, "future"),
+        ({"simulated": "no", "period_end": "9999-12-31"}, "future"),
         ({"period_end": "2027-01-01"}, "ends before"),
     ],
 )
@@ -189,12 +198,17 @@ def test_changed_content_cannot_keep_its_id(campaign, ads, tmp_path, run_command
     assert results.find_changed_ads(same, config) == []
 
 
-def test_simulated_and_real_results_stay_apart_and_make_no_leads(write):
+def test_simulated_and_real_results_stay_apart_and_make_no_leads(write, ads):
     results.import_results(write({}))
     real = {"creative_id": "NUE-02-STATIC", "simulated": "no"}
     past = {"period_start": "2026-12-01", "period_end": "2026-12-02"}
     with pytest.raises(results.ResultProblem, match="mix"):
         results.import_results(write({**real, **past}))
+    # An ad that no person released cannot have run.
+    with pytest.raises(results.ResultProblem, match="never released"):
+        results.import_results(write({**real, **past}), "real")
+    person = User.objects.create_user("reviewer")
+    CreativeRelease(version=ads["NUE-02-STATIC"], released_by=person).save()
     results.import_results(write({**real, **past}), "real")
     assert results.load_performance("sim")[1] is True
     assert results.load_performance("real")[1] is False
@@ -419,3 +433,86 @@ def test_no_model_checks_inherited_hook(ads, source, allowed):
     assert feedback._written_version(button) is allowed
     variant.content["hook"] = "Unbekannte Herkunft"
     assert not feedback._written_version(button)
+
+
+@pytest.mark.parametrize(
+    "change", [{"cta": "Angebot ansehen"}, {"max_cents": 1190}, {"cta": "Neu", "min_cents": 800}]
+)
+def test_a_new_price_or_button_renews_the_ad_before_testing_it(
+    campaign, write, run_command, tmp_path, ads, change
+):
+    run_command("import_performance", str(write(*with_best(GROUP[0]))), source="one")
+    for name, value in change.items():
+        setattr(campaign, f"offer_{name}", value)
+    campaign.save()
+    for _ in range(2):
+        text = run_command("plan_next_batch", source="one", no_model=True)
+    assert "renewed, because" in text
+    price = price_words(campaign.as_settings()["offer"])
+    renewed = CreativeVersion.objects.exclude(pk__in=[ad.pk for ad in ads.values()])
+    assert renewed.count() == 3
+    kept = "Benefit fürs Team durchrechnen"  # Approved for its persona, whatever the campaign.
+    for version in renewed:
+        old = version.parent.content
+        outdated = "min_cents" in change or "max_cents" in change or old["cta"] != kept
+        # The link to the old ad stays, but a changed price is no test of a hook.
+        assert (version.experiment["changed_variable"] == "campaign") is outdated
+        if outdated:
+            assert version.content["hook"] == old["hook"]
+            assert version.content["cta"] == (kept if old["cta"] == kept else campaign.offer_cta)
+        assert version.content["words"]["price_line"].startswith(price)
+    # Once the renewed ads have results, they are tested as usual.
+    first = next(v for v in renewed if v.experiment["changed_variable"] == "campaign")
+    row = {"creative_id": first.creative_id, "variant_id": first.variant_id,
+           "platform": first.platform}  # fmt: skip
+    run_command("import_performance", str(write(row)), source="two")
+    run_command("plan_next_batch", source="two", no_model=True)
+    assert CreativeVersion.objects.filter(parent=first).exists()
+    [renewed_ad], _ = results.load_performance("two")
+    assert (renewed_ad.parent, renewed_ad.origin) == ("", first.parent.creative_id)
+    assert "use the results of its renewal" in run_command(
+        "plan_next_batch", source="one", output="three", no_model=True
+    )
+
+
+@pytest.mark.parametrize("hook", [None, "Wer sammelt heute ein?"])
+def test_a_renewal_may_change_nothing_but_the_offer(rendered, campaign, run_command, hook):
+    run_command("register_creatives", "one")
+    campaign.offer_max_cents += 100
+    campaign.save()
+    brief = json.loads((rendered / "brief.json").read_text(encoding="utf-8"))
+    story = brief["stories"][0]
+    [item] = story["creatives"]
+    item["experiment"] = {
+        "parent_creative_id": item["creative_id"],
+        "changed_variable": "campaign",
+        "reason": "New price",
+        "hypothesis": "None",
+        "metrics": {},
+        "source": "one",
+        "simulated": True,
+    }
+    item["creative_id"] = "RENEWED"
+    story["hook"] = hook or story["hook"]
+    path = rendered.parents[1] / "two.json"
+    path.write_text(json.dumps({"batch": "two", "stories": [story]}), encoding="utf-8")
+    run_command("make_creatives", str(path), output="two")
+    if hook:
+        with pytest.raises(CommandError, match="more or less than one thing"):
+            run_command("register_creatives", "two")
+    else:
+        assert "1 ads registered" in run_command("register_creatives", "two")
+
+
+def test_a_renewal_says_what_really_changed(write, config, monkeypatch):
+    real = feedback.visible_content
+
+    def reworded(ad, campaign):
+        content = real(ad, campaign)
+        return {**content, "words": {**content["words"], "persona": "Neue Zeile."}}
+
+    monkeypatch.setattr(feedback, "visible_content", reworded)
+    made = plan(write, config, with_best(GROUP[0]), "one")
+    for item in made.variants:
+        assert item["new_value"] == "Neue Zeile." != item["old_value"]
+        assert "wording" in item["reason"]
