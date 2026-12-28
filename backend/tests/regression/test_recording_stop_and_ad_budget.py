@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from outreach import calls
+from engines.outreach_engine import voice
 from outreach.models import SimulatedBooking
 from planning.economics import Model
 from tests.integration.test_voice_calls import private_folder, talk  # noqa: F401
@@ -23,7 +23,7 @@ from tests.integration.test_voice_calls import private_folder, talk  # noqa: F40
 )
 def test_stop_recording_without_model(talk, phrase):  # noqa: F811
     talk.agree()
-    folder = calls.recording_folder(talk.call)
+    folder = voice.recording_folder(talk.call)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "test.wav").write_bytes(b"synthetic")
     talk.say(phrase, None)

@@ -3,7 +3,7 @@ from django.core.management import BaseCommand, CommandError
 from django.urls import reverse
 
 from crm.management.commands._shared import find_campaign
-from outreach.calls import create_call, withdraw_unanswered
+from engines.outreach_engine.voice import create_call, withdraw_unanswered
 
 
 class Command(BaseCommand):

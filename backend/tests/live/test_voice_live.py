@@ -16,7 +16,8 @@ from pathlib import Path
 import pytest
 from django.conf import settings as project
 
-from outreach import calls, speech, voice_audio
+from engines.outreach_engine import voice
+from outreach import speech, voice_audio
 from outreach.models import SimulatedBooking
 from outreach.understanding import ModelProblem, understand
 
@@ -131,11 +132,11 @@ class Phone:
 
 
 def test_a_spoken_call_with_both_objections_ends_in_one_simulated_booking(campaign, spoken):
-    phone = Phone(calls.create_call(campaign, "Musterwerk"), spoken)
+    phone = Phone(voice.create_call(campaign, "Musterwerk"), spoken)
     text, sound = voice_audio.disclosure(phone.call)
     assert "KI-Assistent" in text
     assert sound
-    assert not calls.recording_folder(phone.call).exists()
+    assert not voice.recording_folder(phone.call).exists()
     phone.start()
     try:
         phone.say("Bei uns sind es an den meisten Tagen ungefähr fünfundachtzig Leute.")
@@ -150,7 +151,7 @@ def test_a_spoken_call_with_both_objections_ends_in_one_simulated_booking(campai
         assert phone.call.outcome == "booked"
         assert phone.call.state["attendance"] == 95
         assert sorted(phone.call.state["objections"]) == ["canteen", "price"]
-        recording = calls.recording_folder(phone.call) / "call.wav"
+        recording = voice.recording_folder(phone.call) / "call.wav"
         with wave.open(str(recording)) as file:
             assert file.getnframes() / file.getframerate() > 60
         keep("synthetic_call.wav", recording.read_bytes())
@@ -167,7 +168,7 @@ def test_a_spoken_call_with_both_objections_ends_in_one_simulated_booking(campai
 
 
 def test_a_spoken_refusal_ends_at_once(campaign, spoken):
-    phone = Phone(calls.create_call(campaign, "Musterwerk"), spoken)
+    phone = Phone(voice.create_call(campaign, "Musterwerk"), spoken)
     phone.start()
     try:
         assert "melden uns nicht mehr" in phone.say(

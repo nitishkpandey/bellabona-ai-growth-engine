@@ -15,12 +15,13 @@ from django.db import transaction
 from django.utils import timezone
 
 from crm.models import Campaign, Company, DataClass, Site
-from engines.outreach_engine.personalisation import load_copy
+from outreach.models import VoiceCall
+from outreach.understanding import ModelProblem, Understanding, understand
 
 from . import german
-from .dialogue import Script, State, begin, needs_model, respond, stop
-from .models import SimulatedBooking, VoiceCall
-from .understanding import ModelProblem, Understanding, understand
+from .booking import cancel_booking, save_booking
+from .personalisation import load_copy
+from .qualification import Script, State, begin, needs_model, respond, stop
 
 COPY = Path(__file__).parent / "copy" / "voice_de.json"
 FROZEN = ("version", "persona", "locale", "offer", "ai", "min_employees_at_site")
@@ -102,7 +103,7 @@ def _summary(state: State, script: Script, minimum: int) -> str:
         f"Objections: {objections}. Open questions: {state.open_questions}.",
     ]
     if state.outcome == "booked" and state.slot:
-        words = script.slot_words(dt.datetime.fromisoformat(state.slot))
+        words = script.calendar.words(dt.datetime.fromisoformat(state.slot))
         lines.append(f"Confirmed, simulated only: {words}.")
     return "\n".join(lines)
 
@@ -120,11 +121,7 @@ def _save(call: VoiceCall, state: State, script: Script) -> None:
             call.state = {"stage": "ended", "turn": state.turn, "last_reply": state.last_reply}
     call.save()
     if state.outcome == "booked" and state.slot:
-        SimulatedBooking.objects.create(
-            call=call,
-            starts_at=dt.datetime.fromisoformat(state.slot),
-            time_zone=script.time_zone,
-        )
+        save_booking(call, dt.datetime.fromisoformat(state.slot), script.time_zone)
     if state.outcome:
         logger.info("Simulated call %s ended: %s", call.pk, state.outcome)
 
@@ -186,7 +183,7 @@ def withdraw(call: VoiceCall) -> Reply:
             script = read_script(call)
             outcome = "consent_withdrawn" if call.consent_at else "no_consent"
             state.last_reply = stop(state, script, outcome)
-            SimulatedBooking.objects.filter(call=call).delete()
+            cancel_booking(call)
             _save(call, state, script)
     delete_recording(call)
     return Reply(state.last_reply, state.turn, True, repeated)

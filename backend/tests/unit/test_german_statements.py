@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from outreach import german
+from engines.outreach_engine import german
 
 DATA = json.loads(
     (Path(__file__).parent.parent / "data/german_statements.json").read_text(encoding="utf-8")

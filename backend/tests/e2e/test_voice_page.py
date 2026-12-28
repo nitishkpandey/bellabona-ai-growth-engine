@@ -7,7 +7,7 @@ import re
 
 import pytest
 
-from outreach import calls
+from engines.outreach_engine import voice
 from tests.integration.test_voice_page import call, speech_tools, url  # noqa: F401
 
 pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True)]
@@ -82,7 +82,7 @@ def test_a_failed_no_is_shown_and_can_be_repeated(page, call):  # noqa: F811
     page.wait_for_selector("text=Es wird nichts aufgezeichnet.")
     call.refresh_from_db()
     assert call.outcome == "no_consent"
-    assert not calls.recording_folder(call).exists()
+    assert not voice.recording_folder(call).exists()
 
 
 def test_a_reloaded_call_goes_on_or_ends(page, call):  # noqa: F811
@@ -135,4 +135,4 @@ def test_the_delete_button_ends_the_call_and_removes_the_recording(page, call): 
     page.wait_for_selector("text=Aufnahme gelöscht")
     call.refresh_from_db()
     assert call.outcome == "consent_withdrawn"
-    assert not calls.recording_folder(call).exists()
+    assert not voice.recording_folder(call).exists()

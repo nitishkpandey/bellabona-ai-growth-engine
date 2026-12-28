@@ -5,7 +5,7 @@ from django.db.models.signals import post_delete
 
 def delete_files(sender, instance, **kwargs):
     """A deleted call takes its recording and transcript with it, once the deletion is final."""
-    from .calls import delete_recording
+    from engines.outreach_engine.voice import delete_recording
 
     transaction.on_commit(lambda: delete_recording(instance))
 

@@ -103,7 +103,7 @@ uv run --offline python manage.py runserver 127.0.0.1:8000
 | Decided by the language model | Decided by fixed rules |
 |---|---|
 | What a statement means: answer, objection, question, wish for another time | AI disclosure, consent, clear refusals, withdrawn consent |
-| Which facts were stated. A number counts only if it was really said | Every spoken sentence (`outreach/copy/voice_de.json`) and prices (campaign) |
+| Which facts were stated. A number counts only if it was really said | Every spoken sentence (`engines/outreach_engine/copy/voice_de.json`) and prices (campaign) |
 | A vague refusal, which leads to a question whether to stop | Confirmation, booking, outcome, next action and all CRM writes |
 
 The model does not write replies. This keeps it from inventing prices or promises, but unexpected questions only get a note that the question is open.
@@ -276,9 +276,10 @@ unset BACKEND_DB
 | `outreach/models.py` | Drafts, calls and bookings. An edit withdraws the approval |
 | `engines/outreach_engine/validation.py` | What must hold before a message is written, such as a current signal |
 | `engines/outreach_engine/sequences.py`, `copy/` | Message sequences and their export, their wording |
-| `outreach/dialogue.py`, `german.py` | Rules of the simulated call. No database, audio or model |
+| `engines/outreach_engine/qualification.py`, `german.py` | Questions, answers and rules of the simulated call |
+| `engines/outreach_engine/booking.py` | Invented calendar and the simulated booking |
 | `outreach/understanding.py` | One request to the local model and strict checks of its answer |
-| `outreach/calls.py` | Consent, turns, booking and CRM result of a call |
+| `engines/outreach_engine/voice.py` | Consent, turns, recording and CRM result of a call |
 | `outreach/voice_audio.py`, `speech.py`, `speech_worker.py` | Listening, speaking and private recordings |
 | `outreach/voice_views.py` | Staff page for the call |
 | `creative/rules.py`, `settings/`, `briefs/` | What a brief needs and what an ad may say |

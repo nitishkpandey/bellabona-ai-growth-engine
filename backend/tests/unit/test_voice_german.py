@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from outreach import german
+from engines.outreach_engine import german
 
 TODAY = date(2027, 3, 1)  # A Monday.
 CURRENT = datetime(2027, 3, 3, 10, tzinfo=ZoneInfo("Europe/Berlin"))  # Wednesday.

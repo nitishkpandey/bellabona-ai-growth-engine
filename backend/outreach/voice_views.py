@@ -11,9 +11,10 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
 from crm.models import Campaign
+from engines.outreach_engine import voice
+from engines.outreach_engine.voice import CallProblem
 
-from . import calls, voice_audio
-from .calls import CallProblem
+from . import voice_audio
 from .models import VoiceCall
 from .speech import MAX_BYTES, SpeechProblem, missing_tools
 from .understanding import has_model
@@ -51,9 +52,9 @@ def simulate(request: HttpRequest, campaign: int) -> HttpResponse:
     """A new invented company with one open call, as create_voice_call makes it."""
     if not may_talk(request.user):
         raise PermissionDenied
-    calls.withdraw_unanswered()
+    voice.withdraw_unanswered()
     try:
-        call = calls.create_call(get_object_or_404(Campaign, pk=campaign), "Musterwerk")
+        call = voice.create_call(get_object_or_404(Campaign, pk=campaign), "Musterwerk")
     except ValidationError as error:
         messages.error(request, "; ".join(error.messages))
         return redirect("admin:outreach_voicecall_changelist")
@@ -74,7 +75,7 @@ def status(request: HttpRequest, pk: int) -> JsonResponse:
 @never_cache
 @require_GET
 def page(request: HttpRequest, pk: int) -> HttpResponse:
-    calls.withdraw_unanswered()
+    voice.withdraw_unanswered()
     call = _call(request, pk)
     # After a reload the consent still stands, so an open call can go on or be ended.
     return render(request, "outreach/voice_call.html", {"call": call})

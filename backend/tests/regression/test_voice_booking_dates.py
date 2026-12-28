@@ -4,7 +4,8 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from outreach import calls, voice_audio
+from engines.outreach_engine import voice
+from outreach import voice_audio
 from outreach.models import SimulatedBooking
 from tests.integration.test_voice_calls import Typed
 from tests.integration.test_voice_page import recording
@@ -13,7 +14,7 @@ from tests.integration.test_voice_page import recording
 @pytest.fixture
 def prospect(campaign, monkeypatch, settings, tmp_path):
     settings.VAR_DIR = tmp_path
-    return Typed(calls.create_call(campaign, "Testbüro"), monkeypatch)
+    return Typed(voice.create_call(campaign, "Testbüro"), monkeypatch)
 
 
 def test_different_date_same_weekday(prospect):
@@ -49,11 +50,11 @@ def test_wrong_contact_at_slot(prospect):
 
 def test_unexpected_turn_is_never_transcribed_or_saved(prospect, monkeypatch):
     prospect.agree()
-    folder = calls.recording_folder(prospect.call)
+    folder = voice.recording_folder(prospect.call)
     folder.mkdir(parents=True)
     heard = []
     monkeypatch.setattr(voice_audio.speech, "hear", lambda path: heard.append(path) or "Ja")
-    with pytest.raises(calls.CallProblem):
+    with pytest.raises(voice.CallProblem):
         voice_audio.turn(prospect.call, 7, recording())
     assert (heard, list(folder.iterdir())) == ([], [])
 
@@ -67,7 +68,7 @@ def test_exact_slot_replay_is_safe(prospect):
 
 def test_withdrawal_clears_recording(prospect):
     prospect.reach_proposal()
-    folder = calls.recording_folder(prospect.call)
+    folder = voice.recording_folder(prospect.call)
     folder.mkdir(parents=True)
     (folder / "call.wav").write_bytes(recording())
     prospect.say("Bitte löschen Sie die Aufnahme.", None)

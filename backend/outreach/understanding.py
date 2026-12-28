@@ -1,7 +1,7 @@
 """Ask the local language model what a prospect meant. Its answer is only a suggestion.
 
 The model sorts one statement into known categories. It never writes a reply, and the rules in
-dialogue.py decide what follows. Anything unexpected in its answer is refused here.
+engines/outreach_engine decide what follows. Anything unexpected in its answer is refused here.
 """
 
 import json

@@ -8,7 +8,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from outreach import calls, german
+from engines.outreach_engine import german, voice
 from tests.integration.test_voice_calls import private_folder, talk  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -61,7 +61,7 @@ def test_a_plain_refusal_ends_the_call(text):
 
 
 def record(call):
-    folder = calls.recording_folder(call)
+    folder = voice.recording_folder(call)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "test.wav").write_bytes(b"synthetic")
     return folder
@@ -88,11 +88,11 @@ def test_an_unanswered_question_about_the_recording_deletes_it_later(talk):  # n
     talk.agree()
     folder = record(talk.call)
     talk.say("Was passiert mit der Aufnahme?", None)
-    calls.withdraw_unanswered()
+    voice.withdraw_unanswered()
     assert folder.exists()  # The person may still be answering.
     long_ago = timezone.now() - timedelta(hours=2)
     type(talk.call).objects.filter(pk=talk.call.pk).update(consent_at=long_ago)
-    calls.withdraw_unanswered()
+    voice.withdraw_unanswered()
     talk.call.refresh_from_db()
     assert (talk.call.outcome, folder.exists()) == ("consent_withdrawn", False)
 
@@ -100,7 +100,7 @@ def test_an_unanswered_question_about_the_recording_deletes_it_later(talk):  # n
 def test_a_finished_recording_can_be_deleted_later(talk, admin_client):  # noqa: F811
     talk.agree()
     folder = record(talk.call)
-    calls.stop_call(talk.call)
+    voice.stop_call(talk.call)
     entry = reverse("admin:outreach_voicecall_change", args=[talk.call.pk])
     address = reverse("admin:outreach_voicecall_talk", args=[talk.call.pk])
     assert address in admin_client.get(entry).content.decode()
@@ -119,6 +119,6 @@ def test_a_file_written_during_the_deletion_does_not_stop_it(talk, monkeypatch):
             raise OSError(errno.ENOTEMPTY, "Directory not empty")
         real(path)
 
-    monkeypatch.setattr(calls.shutil, "rmtree", busy)
-    calls.delete_recording(talk.call)
+    monkeypatch.setattr(voice.shutil, "rmtree", busy)
+    voice.delete_recording(talk.call)
     assert not folder.exists()

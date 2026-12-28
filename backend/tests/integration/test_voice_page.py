@@ -13,7 +13,8 @@ from django.contrib.auth.models import Permission
 from django.core.management import CommandError
 from django.urls import reverse
 
-from outreach import calls, speech, understanding
+from engines.outreach_engine import voice
+from outreach import speech, understanding
 from outreach.models import SimulatedBooking, VoiceCall
 from outreach.understanding import Understanding
 
@@ -43,13 +44,13 @@ def speech_tools(settings, tmp_path, monkeypatch):
 
     monkeypatch.setattr(speech.worker, "ask", ask)
     meaning = Understanding(frozenset({"answer"}), attendance=90)
-    monkeypatch.setattr(calls, "understand", lambda *args: meaning)
+    monkeypatch.setattr(voice, "understand", lambda *args: meaning)
     return tools
 
 
 @pytest.fixture
 def call(campaign):
-    return calls.create_call(campaign, "Musterwerk")
+    return voice.create_call(campaign, "Musterwerk")
 
 
 def url(call, name, **values):
@@ -63,7 +64,7 @@ def send(client, call, number, data=None):
 
 
 def files(call):
-    return sorted(p.name for p in calls.recording_folder(call).glob("*"))
+    return sorted(p.name for p in voice.recording_folder(call).glob("*"))
 
 
 def test_only_staff_with_permission_reach_the_call(client, call):
@@ -112,7 +113,7 @@ def test_a_call_over_the_page_keeps_one_private_recording(admin_client, call, sp
     speech_tools["heard"] = "Nein danke."
     assert send(admin_client, call, 2).json()["ended"]
     assert files(call) == ["call.wav", "transcript.jsonl"]
-    folder = calls.recording_folder(call)
+    folder = voice.recording_folder(call)
     assert folder.stat().st_mode & 0o777 == 0o700
     assert {p.stat().st_mode & 0o777 for p in folder.iterdir()} == {0o600}
     joined = speech_tools["requests"][-1]["paths"]
@@ -187,7 +188,7 @@ def test_withdrawn_consent_leaves_no_file(admin_client, call, speech_tools):
     send(admin_client, call, 1)
     speech_tools["heard"] = "Stopp, keine Aufnahme mehr."
     assert send(admin_client, call, 2).json()["ended"]
-    assert not calls.recording_folder(call).exists()
+    assert not voice.recording_folder(call).exists()
 
 
 def test_the_stop_button_and_the_crm_page(admin_client, call):
@@ -405,7 +406,7 @@ def test_stop_and_delete_removes_everything_at_any_time(admin_client, call):
     assert admin_client.post(url(call, "stop")).json()["ended"]
     assert files(call) == ["call.wav", "transcript.jsonl"]
     assert "lösche" in admin_client.post(url(call, "stop"), {"delete": "yes"}).json()["text"]
-    assert not calls.recording_folder(call).exists()
+    assert not voice.recording_folder(call).exists()
     call.refresh_from_db()
     assert call.outcome == "consent_withdrawn"
 
@@ -443,7 +444,7 @@ def test_a_statement_that_arrives_after_the_stop_can_still_withdraw(
     admin_client.post(url(call, "stop"))
     speech_tools["heard"] = "Bitte löschen Sie die Aufnahme."
     assert "lösche" in send(admin_client, call, 1).json()["text"]
-    assert not calls.recording_folder(call).exists()
+    assert not voice.recording_folder(call).exists()
 
 
 def test_a_deletion_while_the_reply_is_spoken_leaves_nothing(admin_client, call, monkeypatch):
@@ -452,9 +453,9 @@ def test_a_deletion_while_the_reply_is_spoken_leaves_nothing(admin_client, call,
 
     def slow(text, path):
         monkeypatch.setattr(speech, "say", say)
-        calls.withdraw(call)
+        voice.withdraw(call)
         say(text, path)
 
     monkeypatch.setattr(speech, "say", slow)
     assert send(admin_client, call, 1).status_code == 200
-    assert not calls.recording_folder(call).exists()
+    assert not voice.recording_folder(call).exists()

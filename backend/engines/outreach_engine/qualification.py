@@ -1,4 +1,4 @@
-"""The rules of the simulated call. No database, no audio and no model calls.
+"""What the simulated call asks and how it answers. No audio, no model calls, and nothing is saved.
 
 The model's reading of a statement helps to choose a reply. Refusal, consent, the confirmed
 appointment and the outcome follow fixed rules, so a wrong reading can never create a booking.
@@ -8,8 +8,10 @@ import datetime as dt
 from dataclasses import asdict, dataclass, field, replace
 from zoneinfo import ZoneInfo
 
+from outreach.understanding import Understanding
+
 from . import german
-from .understanding import Understanding
+from .booking import Calendar
 
 QUESTIONS = ("attendance", "lunch", "decides")
 MAX_TRIES = 3  # Then a question stays open and the call goes on.
@@ -67,13 +69,9 @@ class Script:
         low, high = (divmod(self.offer[f"{end}_cents"], 100) for end in ("min", "max"))
         return " bis ".join(f"{euros} Euro {cents:02}" for euros, cents in (low, high))
 
-    def slot_words(self, slot: dt.datetime) -> str:
-        slot = slot.astimezone(ZoneInfo(self.time_zone))
-        day = german.DAYS[slot.weekday()].capitalize()
-        month = german.MONTHS[slot.month - 1].capitalize()
-        clock = f"{slot.hour} Uhr" + (f" {slot.minute:02}" if slot.minute else "")
-        zone = "Sommerzeit" if slot.dst() else "Zeit"
-        return f"{day}, der {slot.day}. {month} {slot.year}, um {clock} mitteleuropäischer {zone}"
+    @property
+    def calendar(self) -> Calendar:
+        return Calendar(self.copy["slots"], self.time_zone)
 
     def say(self, name: str) -> str:
         return self.copy["say"][name].replace("{price}", self.price())
@@ -83,7 +81,7 @@ class Script:
         if state.paused:
             return self.say("ask_recording")
         if state.stage == "slot" and state.slot:
-            words = self.slot_words(dt.datetime.fromisoformat(state.slot))
+            words = self.calendar.words(dt.datetime.fromisoformat(state.slot))
             return self.say("ask_slot").replace("{slot}", words)
         if state.stage == "refusal":
             return self.say("ask_refusal")
@@ -91,36 +89,12 @@ class Script:
             return self.copy["personas"][self.persona]
         return self.say(f"ask_{state.pending}")
 
-    def is_bookable(self, slot: dt.datetime, now: dt.datetime) -> bool:
-        rules = self.copy["slots"]
-        opening, closing = dt.time(rules["opening_hour"]), dt.time(rules["closing_hour"])
-        return (
-            slot.weekday() < 5
-            and slot.strftime("%m-%d") not in rules["closed_days"]
-            and slot.date() > now.date()
-            and opening <= slot.time() < closing
-        )
-
-    def next_slot(self, now: dt.datetime, after: dt.datetime | None = None) -> dt.datetime:
-        """The next free time in the invented calendar, on a new day after a rejected one."""
-        first = now.date() + dt.timedelta(self.copy["slots"]["first_after_days"])
-        day = max(first, after.date() + dt.timedelta(1)) if after else first
-        hours = self.copy["slots"]["hours"]
-        hour = hours[1] if after and after.hour < hours[1] else hours[0]
-        for offset in range(30):
-            slot = dt.datetime.combine(
-                day + dt.timedelta(offset), dt.time(hour), ZoneInfo(self.time_zone)
-            )
-            if self.is_bookable(slot, now):
-                return slot
-        raise ValueError("The calendar settings leave no free day.")
-
 
 def _end(state: State, script: Script, outcome: str) -> str:
     state.stage, state.outcome = "ended", outcome
     words = ""
     if outcome == "booked" and state.slot:
-        words = script.slot_words(dt.datetime.fromisoformat(state.slot))
+        words = script.calendar.words(dt.datetime.fromisoformat(state.slot))
     else:
         state.slot = None
     return script.copy["end"][outcome].replace("{slot}", words)
@@ -206,7 +180,7 @@ def _answer_slot(
         meant = replace(meant, intents=meant.intents - {"asks_other"})
     vague = wish.unclear or wish.leftover or (named is None and german.leaves_time_open(text))
     agrees = german.confirms(text) and meant.intents <= HARMLESS and not vague
-    if agrees and named in (None, current) and script.is_bookable(current, now):
+    if agrees and named in (None, current) and script.calendar.is_bookable(current, now):
         return _end(state, script, "booked")
     parts = _acknowledge(state, script, meant)
     if corrected:
@@ -215,12 +189,12 @@ def _answer_slot(
         return " ".join([*parts, _missed(state, script, "unclear_date")])
     if named and named != current:
         wanted, reason = named, "other_slot"
-        if not script.is_bookable(named, now):
-            wanted, reason = script.next_slot(now, current), "slot_unavailable"
-    elif not script.is_bookable(current, now):
-        wanted, reason = script.next_slot(now, current), "slot_unavailable"
+        if not script.calendar.is_bookable(named, now):
+            wanted, reason = script.calendar.next_slot(now, current), "slot_unavailable"
+    elif not script.calendar.is_bookable(current, now):
+        wanted, reason = script.calendar.next_slot(now, current), "slot_unavailable"
     elif "decline_slot" in meant.intents or (german.is_no(text) and not parts):
-        wanted, reason = script.next_slot(now, current), "other_slot"
+        wanted, reason = script.calendar.next_slot(now, current), "other_slot"
     elif parts:
         state.unanswered["slot"] = state.unanswered.get("slot", 0) + 1
         if state.unanswered["slot"] >= MAX_REPEATS:
@@ -253,7 +227,7 @@ def _answer_question(
         state.unanswered[asked] = state.unanswered.get(asked, 0) + 1
     if not state.pending:
         parts.append(script.say("propose"))
-        _propose(state, script, script.next_slot(now))
+        _propose(state, script, script.calendar.next_slot(now))
     return " ".join([*parts, script.ask(state)])
 
 

@@ -12,7 +12,7 @@ from django.utils import timezone
 from crm.models import CampaignRun, Company, Contact, Evidence, Site
 from crm.safety import external_action
 from engines.lead_engine.verification import run_campaign
-from outreach import calls, german
+from engines.outreach_engine import german, voice
 from outreach.models import Draft, SimulatedBooking, VoiceCall
 from outreach.understanding import ModelProblem, Understanding
 
@@ -33,7 +33,7 @@ class Typed:
 
     def __init__(self, call, monkeypatch):
         self.call, self.turn, self.meaning, self.asked = call, 0, None, 0
-        monkeypatch.setattr(calls, "understand", self._understand)
+        monkeypatch.setattr(voice, "understand", self._understand)
 
     def _understand(self, question, statement, ai):
         self.asked += 1
@@ -42,13 +42,13 @@ class Typed:
         return self.meaning
 
     def agree(self):
-        return calls.answer_consent(self.call, True).text
+        return voice.answer_consent(self.call, True).text
 
     def say(self, text, intents="answer", turn=None, **slots):
         """intents=None stands for a model that does not answer."""
         self.meaning = Understanding(frozenset(intents.split()), **slots) if intents else None
         self.turn = turn or self.turn + 1
-        reply = calls.take_turn(self.call, self.turn, text)
+        reply = voice.take_turn(self.call, self.turn, text)
         self.call.refresh_from_db()
         return reply.text
 
@@ -66,7 +66,7 @@ class Typed:
 
 @pytest.fixture
 def talk(campaign, monkeypatch):
-    return Typed(calls.create_call(campaign, "Musterwerk"), monkeypatch)
+    return Typed(voice.create_call(campaign, "Musterwerk"), monkeypatch)
 
 
 def assert_no_booking(call, outcome, next_action="none"):
@@ -116,24 +116,24 @@ def test_acceptance_a17_a_clear_yes_books_once_in_the_simulation(talk, cases):
 
 
 def test_the_call_starts_with_the_disclosure_and_nothing_works_without_consent(talk, tmp_path):
-    disclosure = calls.load_copy(calls.COPY)["disclosure"]
+    disclosure = voice.load_copy(voice.COPY)["disclosure"]
     assert disclosure.startswith("Guten Tag. Hier spricht ein KI-Assistent, kein Mensch.")
-    with pytest.raises(calls.CallProblem, match="consent"):
+    with pytest.raises(voice.CallProblem, match="consent"):
         talk.say("Neunzig.")
-    reply = calls.answer_consent(talk.call, False)
+    reply = voice.answer_consent(talk.call, False)
     assert reply.ended
     assert_no_booking(talk.call, "no_consent")
     assert talk.asked == 0
     assert not (tmp_path / "voice").exists()
     # Changing one's mind needs a new call.
-    assert calls.answer_consent(talk.call, True).ended
+    assert voice.answer_consent(talk.call, True).ended
     talk.call.refresh_from_db()
     assert talk.call.consent_at is None
 
 
 def test_withdrawn_consent_deletes_the_recording(talk):
     talk.agree()
-    folder = calls.recording_folder(talk.call)
+    folder = voice.recording_folder(talk.call)
     folder.mkdir(parents=True)
     (folder / "turn.wav").write_bytes(b"x")
     talk.say("Rund neunzig.", attendance=90)
@@ -176,7 +176,7 @@ def test_both_objections_are_answered_with_campaign_prices(talk, campaign):
 def test_price_and_persona_come_from_the_campaign(campaign, monkeypatch):
     campaign.offer_min_cents, campaign.offer_max_cents, campaign.persona = 805, 1200, "CFO"
     campaign.save()
-    talk = Typed(calls.create_call(campaign, "Musterwerk"), monkeypatch)
+    talk = Typed(voice.create_call(campaign, "Musterwerk"), monkeypatch)
     talk.agree()
     assert "8 Euro 05 bis 12 Euro 00" in talk.say("Was kostet es?", "asks_price")
     talk.say(*ANSWERS[0][:2], **ANSWERS[0][2])
@@ -272,7 +272,7 @@ def test_another_date_is_repeated_and_needs_a_fresh_yes(talk, days):
 
 
 def talk_is_bookable(talk, slot):
-    return calls.read_script(talk.call).is_bookable(slot, timezone.localtime())
+    return voice.read_script(talk.call).calendar.is_bookable(slot, timezone.localtime())
 
 
 @pytest.mark.parametrize("wording", ["wrong weekday", "impossible", "two dates"])
@@ -454,14 +454,14 @@ def test_an_unanswered_question_is_not_asked_forever(talk):
 
 def test_a_skipped_turn_is_refused(talk):
     talk.agree()
-    with pytest.raises(calls.CallProblem, match="follow"):
+    with pytest.raises(voice.CallProblem, match="follow"):
         talk.say("Neunzig.", turn=5)
 
 
 def test_the_stop_button(talk):
     talk.reach_proposal()
-    assert calls.stop_call(talk.call).ended
-    assert calls.stop_call(talk.call).ended
+    assert voice.stop_call(talk.call).ended
+    assert voice.stop_call(talk.call).ended
     assert_no_booking(talk.call, "stopped")
 
 
@@ -494,7 +494,7 @@ def test_a_booking_changes_nothing_else_in_the_crm(talk, research, make_site):
     run_campaign(research, "research")
     models = (Company, Site, Evidence, Contact, CampaignRun, Draft)
     before = [list(m.objects.order_by("pk").values()) for m in models]
-    other = calls.create_call(research, "Andere Firma")
+    other = voice.create_call(research, "Andere Firma")
     talk.reach_proposal()
     talk.say("Ja, passt.", "confirm")
     created = {other.site_id, talk.call.site_id}
@@ -527,7 +527,7 @@ def test_settings_without_wording_are_refused(campaign, field, value, message):
     setattr(campaign, field, value)
     campaign.save()
     with pytest.raises(ValidationError, match=message):
-        calls.create_call(campaign, "Musterwerk")
+        voice.create_call(campaign, "Musterwerk")
     assert VoiceCall.objects.count() == 0
 
 
@@ -582,9 +582,9 @@ def test_deleting_a_call_deletes_its_files(
     talk, through_company, django_capture_on_commit_callbacks
 ):
     talk.agree()
-    folder = calls.recording_folder(talk.call)
+    folder = voice.recording_folder(talk.call)
     folder.mkdir(parents=True)
-    calls.add_transcript(talk.call, {"prospect": "Rund neunzig."})
+    voice.add_transcript(talk.call, {"prospect": "Rund neunzig."})
     with django_capture_on_commit_callbacks(execute=True):
         if through_company:
             Site.objects.filter(pk=talk.call.site_id).delete()
@@ -597,22 +597,22 @@ def test_deleting_a_call_deletes_its_files(
 @pytest.mark.parametrize("while_reading", [False, True])
 def test_a_withdrawal_counts_even_if_the_stop_button_was_faster(talk, monkeypatch, while_reading):
     talk.reach_proposal()
-    folder = calls.recording_folder(talk.call)
+    folder = voice.recording_folder(talk.call)
     folder.mkdir(parents=True)
-    calls.add_transcript(talk.call, {"prospect": "Rund neunzig."})
+    voice.add_transcript(talk.call, {"prospect": "Rund neunzig."})
     text, meaning = "Löschen Sie bitte die Aufnahme.", None
     if while_reading:  # Only the model understands this one, and the button comes first.
         text = "Das war mir so nicht recht, bitte alles weg."
         meaning = Understanding(frozenset({"withdraw_consent"}))
 
         def slow(*args):
-            calls.stop_call(talk.call)
+            voice.stop_call(talk.call)
             return meaning
 
-        monkeypatch.setattr(calls, "understand", slow)
+        monkeypatch.setattr(voice, "understand", slow)
     else:
-        calls.stop_call(talk.call)
-    assert calls.take_turn(talk.call, talk.turn + 1, text).ended
+        voice.stop_call(talk.call)
+    assert voice.take_turn(talk.call, talk.turn + 1, text).ended
     assert_no_booking(talk.call, "consent_withdrawn")
     assert not folder.exists()
     assert "nothing was kept" in talk.call.summary
@@ -621,7 +621,7 @@ def test_a_withdrawal_counts_even_if_the_stop_button_was_faster(talk, monkeypatc
 
 def test_an_ordinary_statement_after_the_stop_button_changes_nothing(talk):
     talk.reach_proposal()
-    calls.stop_call(talk.call)
+    voice.stop_call(talk.call)
     before = VoiceCall.objects.values().get()
     talk.say("Ja, passt.", "confirm")
     assert VoiceCall.objects.values().get() == before
@@ -629,17 +629,17 @@ def test_an_ordinary_statement_after_the_stop_button_changes_nothing(talk):
 
 def test_a_deletion_that_failed_is_repeated(talk, monkeypatch):
     talk.agree()
-    folder = calls.recording_folder(talk.call)
+    folder = voice.recording_folder(talk.call)
     folder.mkdir(parents=True)
 
     def fail(path):
         raise OSError("busy")
 
     with monkeypatch.context() as broken, pytest.raises(OSError, match="busy"):
-        broken.setattr(calls.shutil, "rmtree", fail)
+        broken.setattr(voice.shutil, "rmtree", fail)
         talk.say("Bitte nicht aufnehmen.")
     assert folder.exists()
-    calls.take_turn(talk.call, 1, "")  # The page sends the same turn again.
+    voice.take_turn(talk.call, 1, "")  # The page sends the same turn again.
     assert not folder.exists()
 
 
@@ -659,7 +659,7 @@ def test_a_doubt_pauses_the_recording_and_only_a_clear_yes_continues(talk):
 )
 def test_anything_but_a_yes_to_the_recording_deletes_it(talk, answer):
     talk.agree()
-    folder = calls.recording_folder(talk.call)
+    folder = voice.recording_folder(talk.call)
     folder.mkdir(parents=True)
     talk.say("Damit bin ich nicht einverstanden.", None)
     assert folder.exists()
@@ -670,22 +670,22 @@ def test_anything_but_a_yes_to_the_recording_deletes_it(talk, answer):
 
 def test_silence_or_the_stop_button_during_the_pause_also_delete(talk):
     talk.agree()
-    folder = calls.recording_folder(talk.call)
+    folder = voice.recording_folder(talk.call)
     folder.mkdir(parents=True)
     talk.say("Was passiert mit der Aufnahme?", None)
     assert "Darf ich weiter aufzeichnen?" in talk.say("", None)
-    assert calls.stop_call(talk.call).ended
+    assert voice.stop_call(talk.call).ended
     assert not folder.exists()
     assert_no_booking(talk.call, "consent_withdrawn")
 
 
 def test_a_finished_call_can_still_be_deleted_with_its_booking(talk):
     talk.reach_proposal()
-    folder = calls.recording_folder(talk.call)
+    folder = voice.recording_folder(talk.call)
     folder.mkdir(parents=True)
     talk.say("Ja, der Termin passt.", "confirm")
     assert SimulatedBooking.objects.count() == 1
-    assert "lösche die Aufnahme" in calls.withdraw(talk.call).text
-    assert calls.withdraw(talk.call).repeated
+    assert "lösche die Aufnahme" in voice.withdraw(talk.call).text
+    assert voice.withdraw(talk.call).repeated
     assert not folder.exists()
     assert_no_booking(talk.call, "consent_withdrawn")

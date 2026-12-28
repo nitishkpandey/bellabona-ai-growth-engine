@@ -6,9 +6,8 @@ import pytest
 
 from crm.models import CampaignRun
 from engines.lead_engine.verification import run_campaign
-from engines.outreach_engine import personalisation, sequences
+from engines.outreach_engine import personalisation, sequences, voice
 from engines.outreach_engine.personalisation import create_email_draft
-from outreach import calls
 from outreach.models import Draft
 
 PERSONAS = [
@@ -58,8 +57,8 @@ def test_every_persona_has_an_email_and_a_call(target, campaign, persona):
     result = CampaignRun.objects.get().results.get()
     draft, _ = create_email_draft(result)
     assert draft.persona == persona
-    call = calls.create_call(campaign, "Musterwerk")
-    assert calls.read_script(call).copy["personas"][persona].endswith("?")
+    call = voice.create_call(campaign, "Musterwerk")
+    assert voice.read_script(call).copy["personas"][persona].endswith("?")
 
 
 def test_personas_do_not_share_their_wording():
@@ -101,7 +100,7 @@ def test_the_shipped_campaign_writes_to_hr_and_can_be_changed(db, run_command):
     for path, part in (
         (personalisation.COPY, "questions"),
         (sequences.COPY, "personas"),
-        (calls.COPY, "personas"),
+        (voice.COPY, "personas"),
     ):
         assert "HR" in json.loads(path.read_text(encoding="utf-8"))[part], path
     campaign.persona = "Procurement"
