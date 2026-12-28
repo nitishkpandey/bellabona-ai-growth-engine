@@ -12,8 +12,8 @@ from creative.models import CreativeVersion
 from crm.coverage import same_place
 from crm.models import Campaign, CampaignRun, DataClass, ScoreResult
 from discovery.models import ResearchRank
-from inbound.models import FollowUpTask
-from inbound.services import current_leads
+from engines.inbound_engine.followup import open_tasks
+from engines.inbound_engine.lead_capture import current_leads
 from outreach.models import Draft, SimulatedBooking, VoiceCall
 
 from .economics import Model, PlanProblem
@@ -126,8 +126,7 @@ def _inbound(user) -> dict | None:
     facts = [("Test requests", leads.count())]
     links = [("Open the calculator page", settings.FORM_URL)] if settings.FORM_URL else []
     if user.has_perm("inbound.view_followuptask"):
-        waiting = FollowUpTask.objects.filter(lead__in=leads, status=FollowUpTask.Status.OPEN)
-        facts.append(("Open follow-ups", waiting.count()))
+        facts.append(("Open follow-ups", open_tasks(leads).count()))
         tasks = ("Follow-up tasks", reverse("admin:inbound_followuptask_changelist"))
         links.append(tasks)
     return _card("Lunch calculator requests", "inbound_lead", facts, tuple(links))

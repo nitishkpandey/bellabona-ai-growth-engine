@@ -9,6 +9,7 @@ from outreach import understanding
 
 SENDING = {"smtplib", "twilio", "imaplib", "telnetlib", "ftplib", "selenium", "playwright"}
 NETWORK = {"requests", "certifi", "urllib3", "httpx", "aiohttp", "socket", "http", "osmium"}
+PACKAGES = ["outreach", "inbound", "discovery", "creative", "planning", "engines"]
 MAY_READ_THE_WEB = {"web.py", "osm.py"}
 # Milestone 3B: the voice simulation asks the model on this computer, see the test below.
 LOCAL_MODEL = ("outreach", "understanding.py")
@@ -26,7 +27,7 @@ def imports(path):
             yield node.module or ""
 
 
-@pytest.mark.parametrize("package", ["outreach", "inbound", "discovery", "creative", "planning"])
+@pytest.mark.parametrize("package", PACKAGES)
 def test_no_sending_and_network_reads_only_in_two_modules(package):
     assert modules(package)
     for path in modules(package):
@@ -84,7 +85,7 @@ def test_website_reader_only_performs_get_requests():
     assert calls == ["GET"]
 
 
-@pytest.mark.parametrize("package", ["outreach", "inbound", "discovery", "creative", "planning"])
+@pytest.mark.parametrize("package", PACKAGES)
 def test_no_campaign_value_is_hardcoded(package, config):
     banned = [config["city"], "Nuremberg", config["region"], config["persona"], "CFO", "1040"]
     for path in modules(package):

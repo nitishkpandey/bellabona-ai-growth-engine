@@ -18,7 +18,7 @@ from discovery import research, services
 from discovery.models import Candidate, DiscoveryRun
 from discovery.names import hide_names
 from discovery.shortlist import FactProblem, parse_facts
-from inbound import services as inbound
+from engines.inbound_engine import lead_capture
 from inbound.models import Lead
 from inbound.transfer import import_lines, leads_as_lines
 from inbound.views import health
@@ -195,7 +195,7 @@ def test_the_server_starts_the_hourly_cleanup_in_its_own_process(monkeypatch, se
     import runpy
 
     started = []
-    monkeypatch.setattr(inbound, "clean_up_every", started.append)
+    monkeypatch.setattr(lead_capture, "clean_up_every", started.append)
     hooks = runpy.run_path(str(settings.BASE_DIR / "deploy/gunicorn_hooks.py"))
     assert started == []  # Loading the settings starts nothing. Only a running worker does.
     hooks["post_worker_init"](None)
@@ -236,9 +236,11 @@ def test_the_cleanup_runs_by_itself(monkeypatch):
         if len(calls) == 2:
             ran.set()
 
-    monkeypatch.setattr(inbound, "remove_expired", once)
-    monkeypatch.setattr(inbound, "connection", type("C", (), {"close": staticmethod(lambda: 0)}))
-    inbound.clean_up_every(0.01)
+    monkeypatch.setattr(lead_capture, "remove_expired", once)
+    monkeypatch.setattr(
+        lead_capture, "connection", type("C", (), {"close": staticmethod(lambda: 0)})
+    )
+    lead_capture.clean_up_every(0.01)
     assert ran.wait(2)
 
 

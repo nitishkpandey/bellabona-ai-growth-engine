@@ -3,8 +3,9 @@ from datetime import timedelta
 from django.contrib import admin
 from django.utils import timezone
 
+from engines.inbound_engine.lead_capture import current_leads, keep_days, remove_expired
+
 from .models import FollowUpTask, Lead
-from .services import current_leads, keep_days, remove_expired
 
 
 class OnlyCurrentAdmin(admin.ModelAdmin):

@@ -1,3 +1,5 @@
+"""Saves requests from the comparison page, and deletes them when their time is over."""
+
 import logging
 import threading
 import time
@@ -9,7 +11,9 @@ from django.db import DatabaseError, connection, transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
-from .models import FollowUpTask, Lead
+from inbound.models import Lead
+
+from .followup import create_task
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +46,7 @@ def save_submission(
         recent = Lead.objects.filter(created_at__gt=timezone.now() - timedelta(hours=1)).count()
         if new_per_hour is not None and recent > new_per_hour:
             raise TooManyRequests
-        FollowUpTask.objects.create(lead=lead)
+        create_task(lead)
         logger.info("Inbound test lead %s saved", lead.pk)
     elif any(getattr(lead, name) != value for name, value in details.items()):
         raise KeyReused

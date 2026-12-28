@@ -139,7 +139,7 @@ def test_html_to_text_and_links():
 
 
 def test_reference_answers_are_not_used_by_application_code():
-    for package in ("crm", "outreach", "inbound", "discovery"):
+    for package in ("crm", "outreach", "inbound", "discovery", "engines"):
         for path in (settings.BASE_DIR / package).rglob("*.py"):
             text = path.read_text(encoding="utf-8")
             assert "extraction.json" not in text

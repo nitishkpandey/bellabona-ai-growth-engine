@@ -109,5 +109,6 @@ LOGGING = {
     "loggers": {
         "django": {"handlers": ["console"], "level": "WARNING", "propagate": False},
         "inbound": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "engines": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }

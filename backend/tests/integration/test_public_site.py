@@ -15,9 +15,9 @@ from django.test import Client
 from django.utils import timezone
 
 from crm.safety import external_action
+from engines.inbound_engine.lead_capture import remove_expired
 from inbound import views
 from inbound.models import FollowUpTask, Lead
-from inbound.services import remove_expired
 
 form_site = pytest.mark.urls("inbound.urls")
 LEAD = {
@@ -115,6 +115,28 @@ from inbound.models import FollowUpTask, Lead
 https = {"HTTP_HOST": "lunch.example.com", "HTTP_X_FORWARDED_PROTO": "https"}
 visitor = Client(enforce_csrf_checks=True, raise_request_exception=False)
 """
+
+
+def test_production_logs_saved_and_deleted_requests_without_personal_data(production):
+    done = production(
+        "-c",
+        VISIT
+        + f"""
+from datetime import timedelta
+from django.utils import timezone
+visitor.get("/", **https)
+entry = {{**{LEAD!r}, "csrfmiddlewaretoken": visitor.cookies["csrftoken"].value}}
+answer = visitor.post("/", entry, HTTP_REFERER="https://lunch.example.com/", **https)
+print(answer.status_code, Lead.objects.count(), FollowUpTask.objects.count())
+Lead.objects.update(created_at=timezone.now() - timedelta(days=15))
+call_command("remove_expired_leads")
+print(Lead.objects.count(), FollowUpTask.objects.count())
+""",
+    )
+    assert done.stdout.split() == ["302", "1", "1", "Removed", "1", "expired", "leads.", "0", "0"]
+    assert "Inbound test lead 1 saved" in done.stderr
+    assert "Removed 1 expired leads" in done.stderr
+    assert not [word for word in ("Erika", "Musterwerk", "erika@") if word in done.stderr]
 
 
 def test_production_serves_only_the_page_over_https(production):

@@ -8,6 +8,7 @@ def post_worker_init(worker):
     process is split off, and a thread running at that moment can leave it with a lock that nobody
     releases.
     """
-    from inbound.services import clean_up_every  # Needs the application, which is loaded by now.
+    # Needs the application, which is loaded by now.
+    from engines.inbound_engine.lead_capture import clean_up_every
 
     clean_up_every(3600)

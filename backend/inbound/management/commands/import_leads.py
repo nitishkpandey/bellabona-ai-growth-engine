@@ -2,7 +2,7 @@ import sys
 
 from django.core.management import BaseCommand, CommandError
 
-from inbound.services import keep_days, remove_expired
+from engines.inbound_engine.lead_capture import keep_days, remove_expired
 from inbound.transfer import TransferProblem, import_lines
 
 

@@ -161,7 +161,7 @@ def test_form_settings_serve_only_the_form(tmp_path):
 
 @pytest.mark.parametrize("name", ["lead", "followuptask"])
 def test_crm_shows_records_to_staff_only(name, client, admin_client, entry):
-    from inbound.services import save_submission
+    from engines.inbound_engine.lead_capture import save_submission
 
     values = {**entry(), "headcount": 120}
     save_submission(values)
@@ -172,7 +172,7 @@ def test_crm_shows_records_to_staff_only(name, client, admin_client, entry):
 
 
 def test_leads_stay_out_of_research_scoring_and_exports(research, entry):
-    from inbound.services import save_submission
+    from engines.inbound_engine.lead_capture import save_submission
 
     before = (Company.objects.count(), Site.objects.count(), Contact.objects.count())
     save_submission({**entry(), "headcount": 120})

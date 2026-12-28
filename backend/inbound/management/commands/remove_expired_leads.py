@@ -1,6 +1,6 @@
 from django.core.management import BaseCommand
 
-from inbound.services import keep_days, remove_expired
+from engines.inbound_engine.lead_capture import keep_days, remove_expired
 
 
 class Command(BaseCommand):

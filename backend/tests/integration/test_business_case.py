@@ -9,9 +9,9 @@ from django.conf import settings as project
 from django.utils import timezone
 
 from crm.models import Company, Contact
+from engines.inbound_engine.lead_capture import save_submission
 from inbound import forms, views
 from inbound.models import FollowUpTask, Lead
-from inbound.services import save_submission
 
 pytestmark = [pytest.mark.django_db, pytest.mark.urls("inbound.urls")]
 EXAMPLES = forms.SETTINGS["examples"]
