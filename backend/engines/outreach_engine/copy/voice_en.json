@@ -33,7 +33,7 @@
     "asks_price": "A dish costs {price}.",
     "asks_identity": "I am an AI assistant, not a human. This simulation is about office lunch from Bella&Bona.",
     "asks_other": "I do not know that for certain and do not want to say anything wrong. I will note that one question is open.",
-    "propose": "Thank you for the information. I suggest a short presentation.",
+    "propose": "That is all I needed to know. I suggest a short presentation.",
     "other_slot": "Of course, another time.",
     "slot_unavailable": "Unfortunately no appointment is possible at that time.",
     "ask_slot": "My suggestion is {slot}. Does exactly this time suit you? Please answer yes or no.",

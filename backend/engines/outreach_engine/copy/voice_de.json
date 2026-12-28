@@ -33,7 +33,7 @@
     "asks_price": "Ein Gericht kostet {price}.",
     "asks_identity": "Ich bin ein KI-Assistent und kein Mensch. In dieser Simulation geht es um Mittagessen fürs Büro von Bella&Bona.",
     "asks_other": "Das weiß ich nicht sicher und möchte nichts Falsches sagen. Ich notiere, dass eine Frage offen ist.",
-    "propose": "Vielen Dank für die Auskunft. Ich schlage eine kurze Vorstellung vor.",
+    "propose": "Das war schon alles. Ich schlage eine kurze Vorstellung vor.",
     "other_slot": "Gern ein anderer Termin.",
     "slot_unavailable": "Zu diesem Zeitpunkt ist leider kein Termin möglich.",
     "ask_slot": "Mein Vorschlag ist {slot}. Passt Ihnen genau dieser Termin? Bitte antworten Sie mit Ja oder Nein.",
