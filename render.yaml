@@ -1,0 +1,36 @@
+# Hosting plan for the public business case page on Render. Nothing happens until someone
+# creates a Blueprint from it in the Render dashboard. Costs and steps: backend/deploy/README.md
+services:
+  - type: web
+    name: office-lunch-business-case
+    runtime: python
+    region: frankfurt
+    plan: 0.5c-512mb
+    autoDeployTrigger: "off"
+    rootDir: backend
+    buildCommand: UV_PROJECT_ENVIRONMENT=.venv uv sync --frozen --only-group public
+    startCommand: ./deploy/start.sh
+    healthCheckPath: /health/
+    disk:
+      name: leads
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.16"
+      - key: BACKEND_SECRET_KEY
+        sync: false # Render's own generated values are shorter than Django recommends.
+      - key: BACKEND_DB
+        value: /var/data/leads.sqlite3
+      - key: BACKEND_ALLOWED_HOSTS
+        sync: false
+      - key: BACKEND_VISITOR_HEADER
+        sync: false
+      - key: PUBLIC_OPERATOR
+        sync: false
+      - key: PUBLIC_CONTACT
+        sync: false
+      - key: PUBLIC_PROVIDER
+        sync: false
+      - key: PUBLIC_KEEP_DAYS
+        sync: false

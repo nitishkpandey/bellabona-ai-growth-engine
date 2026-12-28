@@ -51,8 +51,7 @@
 <h2>Den Business Case besprechen</h2>
 <p class="lead">Hinterlasst eure Angaben, wenn ihr den Vergleich mit jemandem durchgehen möchtet.</p>
 <h3>Was mit den Angaben passiert</h3>
-<p>Gespeichert werden Name, Unternehmen, E-Mail, Mitarbeitende, der Zeitpunkt und, falls ihr über eine Anzeige kommt, deren Kennung. Die übrigen Vergleichswerte werden nicht mit der Anfrage gespeichert. Sie stehen in der Seitenadresse und können im Browserverlauf und in Serverprotokollen erscheinen.</p>
-<p>Daraus entsteht eine interne Aufgabe, die Anfrage anzusehen. Dieser Prototyp verschickt nichts und gibt nichts weiter. Nur wer Zugang zum internen Testsystem hat, kann die Angaben sehen und löschen. Sie werden nicht automatisch gelöscht.</p>
+{% include "inbound/_privacy.html" %}
 </div>
 <form class="panel" method="post" action="{% url 'inbound-form' %}{% if query %}?{{ query }}{% endif %}#anfrage" novalidate>
 {% csrf_token %}

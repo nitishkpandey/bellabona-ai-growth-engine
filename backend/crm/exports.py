@@ -7,9 +7,10 @@ import re
 from .models import CampaignRun, Contact
 from .services import is_verified_buyer
 
-# ASCII and full-width characters that make a spreadsheet treat a cell as a formula. Spaces before
-# them are ignored. A semicolon, tab or line break may start a new cell, depending on the locale.
-_BLANK = r"[\x00-\x20\u00a0\u200b\ufeff]*"
+# ASCII and full-width characters that make a spreadsheet treat a cell as a formula. Spaces and
+# quotes before them are ignored. A semicolon, tab or line break may start a new cell, depending
+# on the locale.
+_BLANK = r"[\x00-\x20\"\u00a0\u200b\ufeff]*"
 _FORMULA = r"[=+\-@＝＋－＠]"
 _RISKY_START = re.compile(rf"[\t\r\n]|{_BLANK}{_FORMULA}")
 _RISKY_INSIDE = re.compile(rf"([;\t\r\n]{_BLANK})(?={_FORMULA})")

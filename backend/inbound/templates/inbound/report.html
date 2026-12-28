@@ -16,7 +16,7 @@
 <h2>So wurde gerechnet</h2>
 {% include "inbound/_calculation.html" %}
 </div>
-<script>
+<script nonce="{{ request.csp_nonce }}">
 const button = document.getElementById("drucken");
 button.hidden = false;
 button.addEventListener("click", () => window.print());

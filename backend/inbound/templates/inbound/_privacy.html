@@ -1,0 +1,10 @@
+{% if hosting %}
+<p>Verantwortlich ist {{ hosting.operator }}, Kontakt: {{ hosting.contact }}. Die Seite läuft bei {{ hosting.provider }}.</p>
+<p>Gespeichert werden Name, Unternehmen, E-Mail, Mitarbeitende, der Zeitpunkt und, falls ihr über eine Anzeige kommt, deren Kennung. Daraus entsteht eine interne Aufgabe, die Anfrage anzusehen. Dieser Prototyp verschickt keine Nachrichten.</p>
+<p>Diese Website löscht die Anfrage nach {{ hosting.keep_days }} Tagen. In Sicherungskopien des Hosting-Anbieters kann sie etwas länger stehen. Vorher kann sie in ein privates CRM auf einem eigenen Rechner übernommen werden. Dort wird sie von Hand gelöscht. Auskunft und Löschung könnt ihr über den Kontakt oben verlangen.</p>
+<p>Die übrigen Vergleichswerte werden nicht mit der Anfrage gespeichert. Sie stehen in der Seitenadresse und können im Browserverlauf und in Protokollen des Hosting-Anbieters erscheinen.</p>
+<p>Gegen Missbrauch zählt die Seite eine Stunde lang neue Anfragen je IP-Adresse. Der Prüfwert dafür steht nur im Arbeitsspeicher und verschwindet spätestens mit dem Neustart der Seite. Der Hosting-Anbieter verarbeitet die IP-Adresse, um die Seite auszuliefern. Ein technisch nötiges Cookie schützt das Formular.</p>
+{% else %}
+<p>Gespeichert werden Name, Unternehmen, E-Mail, Mitarbeitende, der Zeitpunkt und, falls ihr über eine Anzeige kommt, deren Kennung. Die übrigen Vergleichswerte werden nicht mit der Anfrage gespeichert. Sie stehen in der Seitenadresse und können im Browserverlauf und in Serverprotokollen erscheinen.</p>
+<p>Daraus entsteht eine interne Aufgabe, die Anfrage anzusehen. Dieser Prototyp verschickt nichts und gibt nichts weiter. Nur wer Zugang zum internen Testsystem hat, kann die Angaben sehen und löschen. Sie werden nicht automatisch gelöscht.</p>
+{% endif %}

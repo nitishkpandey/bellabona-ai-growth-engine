@@ -12,7 +12,13 @@ dependencies = [
 ]
 
 [dependency-groups]
+# All that the hosted business case page needs. See deploy/README.md.
+public = [
+    "django>=5.2,<5.3",
+    "gunicorn>=23.0.0",
+]
 dev = [
+    { include-group = "public" },
     "django-stubs==5.2.9",
     "pyright==1.1.414",
     "pytest>=9.2.0",

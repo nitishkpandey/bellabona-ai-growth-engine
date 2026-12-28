@@ -8,7 +8,7 @@
 <title>{% block title %}Office Lunch Business Case Builder (Test){% endblock %}</title>
 <link rel="icon" href="data:,">
 <link rel="preload" href="{% url 'inbound-font' 'figtree.ttf' %}" as="font" type="font/ttf" crossorigin>
-<style>
+<style nonce="{{ request.csp_nonce }}">
 @font-face { font-family: "Figtree"; src: url("{% url 'inbound-font' 'figtree.ttf' %}") format("truetype"); font-weight: 300 900; font-display: swap; }
 {% include "inbound/style.css" %}
 </style>
@@ -17,7 +17,7 @@
 <a class="skip" href="#inhalt">Zum Inhalt</a>
 <header class="top">
 <p class="product">Office Lunch Business Case</p>
-<p class="test"><strong>Test.</strong> Unabhängiger Prototyp für eine Fallstudie, keine Seite von Bella&amp;Bona. Bitte nur erfundene Daten eingeben. Sie bleiben auf diesem Rechner.</p>
+<p class="test"><strong>Test.</strong> Unabhängiger Prototyp für eine Fallstudie, keine Seite von Bella&amp;Bona. Bitte nur erfundene Daten eingeben.{% if not hosting %} Sie bleiben auf diesem Rechner.{% endif %}</p>
 </header>
 <main id="inhalt" tabindex="-1">
 {% block content %}{% endblock %}

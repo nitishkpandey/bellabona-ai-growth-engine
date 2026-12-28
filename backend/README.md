@@ -165,7 +165,7 @@ uv run --offline python manage.py runserver 127.0.0.1:8001 --settings config.for
 
 Open http://127.0.0.1:8001/?creative_id=SIM-07 and enter invented details. The report button opens one printable page. After a request, the CRM shows one inbound test lead and one follow-up task, even after a double click.
 
-- The example values, the highest allowed costs and the number of new requests per hour are in `inbound/settings.json`. The examples come from the acceptance cases. They are not market prices, and the page says which costs are still examples.
+- The example values, the highest allowed costs and the number of new requests per hour, per visitor and in total, are in `inbound/settings.json`. The examples come from the acceptance cases. They are not market prices, and the page says which costs are still examples.
 - The calculator uses query parameters. Comparison inputs can appear in browser history and server logs. Only the contact form fields and attribution are saved with the request. The form submits contact details by POST.
 - Costs per meal are what the employer pays. The part employees pay, taxes and one-off investments are left out.
 - Monthly amounts are rounded to cents, a year is twelve of them.
@@ -243,7 +243,10 @@ unset BACKEND_DB
 | `creative/draw.py`, `layouts.py` | Text, illustrations and compositions |
 | `creative/checks.py`, `studio.py` | Checks of finished files, output folder and index |
 | `inbound/calculator.py` | Employer costs and break-even. No Django or database |
-| `inbound/`, `config/form_settings.py` | Public comparison page, report, test leads and tasks |
+| `inbound/`, `config/form_settings.py` | Comparison page, report, test leads and tasks |
+| `inbound/visitors.py`, `middleware.py` | Requests per visitor, security headers |
+| `inbound/transfer.py` | Leads from the hosted page into this CRM, or into a spreadsheet |
+| `config/public_settings.py`, `deploy/` | Hosting the comparison page. Steps in `deploy/README.md` |
 | `discovery/osm.py`, `matching.py`, `services.py` | Extract, duplicates, sample, copy into the CRM |
 | `discovery/sources.py` | Chosen pages about known employers, results for review only |
 | `discovery/targets.py` | Hand-picked employers, same audit as the random sample |

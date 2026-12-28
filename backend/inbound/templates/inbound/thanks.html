@@ -4,8 +4,8 @@
 <section class="lime thanks">
 <div class="panel">
 <h1>Gespeichert</h1>
-<p class="lead">Die Testanfrage wurde lokal gespeichert. Es wurde keine Nachricht verschickt.</p>
-<p>Im internen Testsystem gibt es dazu eine Aufgabe, sie anzusehen.</p>
+<p class="lead">Die Testanfrage wurde {% if not hosting %}lokal {% endif %}gespeichert. Es wurde keine Nachricht verschickt.</p>
+<p>Es gibt dazu eine interne Aufgabe, sie anzusehen.</p>
 <a class="button" href="{% url 'inbound-form' %}">Neuen Vergleich starten</a>
 </div>
 </section>

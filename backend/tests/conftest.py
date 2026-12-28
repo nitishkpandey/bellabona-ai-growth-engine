@@ -141,3 +141,11 @@ def sites_file(tmp_path):
         return str(path)
 
     return write
+
+
+@pytest.fixture(autouse=True)
+def fresh_request_counts():
+    """Requests per visitor are counted in memory, which would otherwise carry over."""
+    from django.core.cache import cache
+
+    cache.clear()

@@ -5,12 +5,16 @@ from pathlib import Path
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.core.validators import RegexValidator
 
 from .calculator import Comparison, Option, Workplace, compare
 from .models import Lead
 
 SETTINGS = json.loads((Path(__file__).parent / "settings.json").read_text(encoding="utf-8"))
 _THOUSANDS = re.compile(r"-?[0-9]{1,3}(\.[0-9]{3})+(,[0-9]+)?")
+_ONE_LINE = RegexValidator(
+    r"[\x00-\x1f\x7f-\x9f\u2028\u2029]", "Bitte nur eine Zeile Text eingeben.", inverse_match=True
+)
 _PLAIN = re.compile(r"-?[0-9]+([.,][0-9]+)?")
 
 
@@ -157,6 +161,11 @@ class RequestForm(forms.ModelForm):
             "company": forms.TextInput({"autocomplete": "organization"}),
             "email": forms.EmailInput({"autocomplete": "email"}),
         }
+
+    def __init__(self, *args, **options):
+        super().__init__(*args, **options)
+        for name in ("name", "company"):
+            self.fields[name].validators.append(_ONE_LINE)
 
     def validate_unique(self):
         """A repeated key is a retry, which save_submission handles."""

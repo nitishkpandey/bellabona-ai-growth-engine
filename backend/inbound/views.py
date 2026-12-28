@@ -1,10 +1,12 @@
+import logging
 import uuid
 from functools import wraps
 from urllib.parse import urlencode
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.http import FileResponse, Http404
+from django.db import DatabaseError
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone, translation
 from django.views.decorators.cache import cache_control, never_cache
@@ -14,8 +16,11 @@ from django.views.decorators.http import require_GET, require_http_methods
 from crm.models import Campaign
 
 from .forms import SETTINGS, CalculatorForm, RequestForm
-from .models import identifier
-from .services import KeyReused, TooManyRequests, save_submission
+from .models import Lead, identifier
+from .services import KeyReused, TooManyRequests, remove_expired, save_submission
+from .visitors import count_request
+
+logger = logging.getLogger(__name__)
 
 # The only files this site hands out. The names in the address never become a path.
 FONT_FILES = {
@@ -82,7 +87,15 @@ def request_form(request):
             if form.cleaned_data["website"]:
                 return redirect("inbound-thanks")  # A program gets no hint that nothing was saved.
             try:
-                save_submission(form.details, SETTINGS["new_requests_per_hour"])
+                save_submission(
+                    form.details,
+                    SETTINGS["new_requests_per_hour"],
+                    # On your own computer every request has the same address.
+                    lambda: (
+                        not settings.HOSTING
+                        or count_request(request, SETTINGS["new_requests_per_visitor_per_hour"])
+                    ),
+                )
                 return redirect("inbound-thanks")
             except KeyReused:
                 form.add_error(None, "Diese Anfrage wurde schon gespeichert. Bitte neu laden.")
@@ -112,6 +125,23 @@ def report(request):
         return redirect("inbound-form")
     context["today"] = timezone.localdate()
     return render(request, "inbound/report.html", context)
+
+
+@never_cache
+@require_GET
+def health(request):
+    """For the hosting provider, which calls this every few seconds.
+
+    It proves that the database answers. It also removes requests past their time, so the
+    deadline holds without a scheduler, even when nobody visits the page.
+    """
+    if settings.HOSTING:
+        try:
+            remove_expired(settings.HOSTING["keep_days"])
+        except DatabaseError:  # Restarting the page would not help. The next check tries again.
+            logger.exception("Expired leads could not be removed")
+    Lead.objects.exists()
+    return HttpResponse("ok", content_type="text/plain")
 
 
 @require_GET

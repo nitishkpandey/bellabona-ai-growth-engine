@@ -8,5 +8,6 @@ urlpatterns = [
     path("", views.request_form, name="inbound-form"),
     path("bericht/", views.report, name="inbound-report"),
     path("schrift/<str:name>", views.font, name="inbound-font"),
+    path("health/", views.health, name="inbound-health"),
     path("danke/", views.thanks, name="inbound-thanks"),
 ]

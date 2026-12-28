@@ -1,4 +1,4 @@
-"""Local-only settings. This project is not configured for public hosting."""
+"""Local settings of the private CRM. Only public_settings.py may be hosted."""
 
 import os
 import secrets
@@ -63,6 +63,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "inbound.context.hosting",
             ]
         },
     }
@@ -102,6 +103,9 @@ VOICE = {
     "model_load_timeout_s": 90,  # Only for prepare_voice, before a call starts.
     "speech_timeout_s": 30,
 }
+# The request form. public_settings.py replaces both.
+VISITOR_ADDRESS = "REMOTE_ADDR"  # Where a request carries the visitor's address.
+HOSTING = None  # Who runs the public page, and how long it keeps requests.
 STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Mail is discarded. Nothing in this project sends messages.
