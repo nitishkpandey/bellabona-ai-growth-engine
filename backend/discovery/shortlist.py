@@ -14,10 +14,15 @@ from pathlib import Path
 from crm.contacts import plain_role
 from crm.coverage import same_place
 from crm.models import Campaign, CampaignRun, DataClass, Evidence, ScoreResult
-from crm.signals import MOVE, VACANCY, signal_age_limits, why_not_fresh
 from engines.lead_engine.decision_makers import is_person
 from engines.lead_engine.discovery import candidates_of
-from engines.lead_engine.signals import why_not_current
+from engines.lead_engine.signals import (
+    MOVE,
+    VACANCY,
+    signal_age_limits,
+    why_not_current,
+    why_not_fresh,
+)
 
 from .models import Candidate
 from .sources import OWN_PAGES

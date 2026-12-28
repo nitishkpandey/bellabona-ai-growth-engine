@@ -6,9 +6,8 @@ from datetime import date
 
 import pytest
 
-from crm.signals import MOVE, VACANCY
 from discovery.shortlist import FactProblem, join_signals
-from engines.lead_engine.signals import judged_signals
+from engines.lead_engine.signals import MOVE, VACANCY, judged_signals
 
 from .test_research_shortlist import HEAD, complete, fact, places, rank  # noqa: F401
 

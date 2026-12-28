@@ -13,11 +13,11 @@ from django.utils import timezone
 
 from crm.coverage import same_place
 from crm.models import CampaignRun, ScoreResult
-from crm.signals import signal_age_limits
 from discovery.models import ResearchRank
 from engines.lead_engine.deduplication import same_company
 from engines.lead_engine.export import rows_to_csv, yes_no
 from engines.lead_engine.scoring import EXCLUDE, REVIEW
+from engines.lead_engine.signals import signal_age_limits
 from outreach.models import Draft
 
 from .personalisation import address_fact, fact_status, load_copy, save_draft

@@ -13,9 +13,8 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from crm.models import Evidence
-from crm.signals import signal_age_limits, why_not_fresh
 from discovery import osm
-from engines.lead_engine.signals import judged_signals, signals
+from engines.lead_engine.signals import judged_signals, signal_age_limits, signals, why_not_fresh
 from engines.lead_engine.verification import run_campaign
 
 VACANCY, MOVE = "office_or_hr_vacancy", "office_opening_or_move"

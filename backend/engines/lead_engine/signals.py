@@ -1,14 +1,24 @@
-"""Office and HR vacancies, openings and moves, and what speaks against each of them."""
+"""Office and HR vacancies, openings and moves, and what speaks against each of them.
+
+How long a signal counts is one rule here, for discovery, scoring and outreach. Three dates are
+kept apart:
+* event_date: the day of the move, or the day a job advert was published. Only this shows age.
+* checked_on: the day somebody read the page. It never makes old news current.
+* today: the day of the decision.
+"""
 
 import calendar
 import datetime as dt
 import re
 from dataclasses import dataclass, replace
 
-from crm.signals import MOVE, VACANCY, signal_age_limits, why_not_fresh
+from django.conf import settings as project
+from django.core.exceptions import ValidationError
 
 from .decision_makers import redact
 from .german_text import JOB_TITLE_MARK, MONTH, MONTHS, city_pattern, has, other_cities, sentences
+
+VACANCY, MOVE = "office_or_hr_vacancy", "office_opening_or_move"
 
 
 @dataclass(frozen=True)
@@ -47,6 +57,35 @@ _MOVE += rf"|\b(?:wechsel|verlagerung|verlegung) (?:\w+ ){{0,2}}{_SEAT}e?s\b"
 _MOVE += rf"|\b{_SEAT}\s(?:\w+\s){{0,8}}verlegt\b"
 _DATE = rf"\d{{1,2}}\.\s?(?:\d{{1,2}}\.|{MONTH})\s?\d{{4}}"
 _DATE_LINE = re.compile(rf"(?:{_DATE}|(?:19|20)\d\d(?:\s?[-–—]\s?(?:19|20)\d\d)?)", re.I)
+
+
+def signal_age_limits(settings: dict) -> dict[str, int]:
+    """Days per signal type. The campaign's outreach settings override the project's defaults."""
+    changes = (settings.get("outreach") or {}).get("signal_max_age_days", {})
+    if not isinstance(changes, dict) or any(
+        type(days) is not int or days < 0 for days in changes.values()
+    ):
+        raise ValidationError("signal_max_age_days needs a whole number of days per signal type.")
+    return {**project.SIGNAL_MAX_AGE_DAYS, **changes}
+
+
+def why_not_fresh(
+    kind: str,
+    event_date: dt.date | None,
+    checked_on: dt.date,
+    today: dt.date,
+    limits: dict[str, int],
+) -> str:
+    """Empty for a current signal. Otherwise: old, planned, undated or not tracked."""
+    if kind not in limits:
+        return "not tracked"
+    if event_date:
+        if not event_date <= checked_on <= today:
+            return "planned"  # Nobody has read about it since the day itself.
+        return "old" if (today - event_date).days > limits[kind] else ""
+    # A vacancy without a date is still evidence while the employer lists it. A move is not.
+    listed = kind == VACANCY and 0 <= (today - checked_on).days <= limits[kind]
+    return "" if listed else "undated"
 
 
 def _event_date(sentence: str) -> dt.date | None:

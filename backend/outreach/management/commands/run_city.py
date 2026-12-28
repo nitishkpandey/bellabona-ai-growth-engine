@@ -10,7 +10,6 @@ from django.utils import timezone
 
 from crm.coverage import coverage_warning
 from crm.management.commands._shared import find_campaign, refuse_working_database
-from crm.signals import signal_age_limits
 from discovery import shortlist
 from discovery.management.commands.audit_sample import _write_private, read_limits
 from discovery.management.commands.check_sources import _csv
@@ -29,6 +28,7 @@ from engines.lead_engine.discovery import (
     research_queue,
 )
 from engines.lead_engine.enrichment import audit_sample, sampled
+from engines.lead_engine.signals import signal_age_limits
 from engines.outreach_engine.personalisation import load_copy
 from engines.outreach_engine.sequences import (
     COPY,

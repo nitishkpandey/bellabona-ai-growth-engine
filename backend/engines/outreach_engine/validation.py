@@ -5,9 +5,8 @@ import datetime as dt
 from django.core.exceptions import ValidationError
 
 from crm.models import CampaignRun, DataClass, Evidence, ScoreResult
-from crm.signals import signal_age_limits, why_not_fresh
 from engines.lead_engine.scoring import EXCLUDE
-from engines.lead_engine.signals import why_not_current
+from engines.lead_engine.signals import signal_age_limits, why_not_current, why_not_fresh
 
 LOCAL = (Evidence.Scope.SITE, Evidence.Scope.CITY)
 

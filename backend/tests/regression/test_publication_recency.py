@@ -4,8 +4,7 @@ from datetime import date
 
 import pytest
 
-from crm.signals import MOVE
-from engines.lead_engine.signals import judged_signals
+from engines.lead_engine.signals import MOVE, judged_signals
 
 
 def opening(prefix):

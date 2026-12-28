@@ -14,7 +14,7 @@ from django.utils import timezone
 from crm.coverage import coverage_warning, same_place
 from crm.models import Campaign, CampaignRun, Contact, DataClass, Evidence, ScoreResult, Site
 from crm.safety import SIMULATION
-from crm.signals import signal_age_limits, why_not_fresh
+from engines.lead_engine.signals import signal_age_limits, why_not_fresh
 
 from .scoring import SiteFacts, rank_key, score_site
 from .signals import why_not_current
