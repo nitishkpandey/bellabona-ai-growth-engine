@@ -7,10 +7,10 @@ from django.db import DatabaseError
 from django.test import Client
 from django.urls import reverse
 
-from crm.exports import run_to_csv
 from crm.models import Company, Contact, Site
 from crm.safety import external_action
 from crm.services import run_campaign
+from engines.lead_engine.export import run_to_csv
 from inbound.models import FollowUpTask, Lead
 
 form_site = pytest.mark.urls("inbound.urls")

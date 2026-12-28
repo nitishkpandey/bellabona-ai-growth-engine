@@ -7,9 +7,9 @@ from django.core.exceptions import ValidationError
 from django.core.management import CommandError, call_command
 from django.db import DatabaseError, connection, transaction
 
-from crm.exports import safe_cell
 from crm.models import Contact, Site
 from crm.services import run_campaign
+from engines.lead_engine.export import safe_cell
 
 
 def only_result(campaign, data_class="research"):

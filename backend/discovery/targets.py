@@ -17,9 +17,9 @@ from django.utils.text import slugify
 
 from crm.coverage import same_place
 from crm.models import Campaign, DataClass, Evidence, Site
+from engines.lead_engine.deduplication import address_key, distance_m, same_company
 
 from . import osm
-from .matching import address_key, distance_m, same_company
 from .models import Candidate, DiscoveryRun
 from .services import city_centre, company_for, coverage_problem, save_candidates, seed_names
 

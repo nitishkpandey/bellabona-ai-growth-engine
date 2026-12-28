@@ -11,7 +11,7 @@ from pathlib import Path
 import osmium
 from osmium.replication.server import ReplicationServer
 
-from .matching import address_key
+from engines.lead_engine.deduplication import address_key
 
 SOURCE_FIELDS = {"provider", "region", "url", "licence", "attribution", "data_date"}
 SOURCE_FIELDS |= {"retrieved_at", "acquisition"}

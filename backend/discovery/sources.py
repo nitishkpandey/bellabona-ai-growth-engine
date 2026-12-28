@@ -12,9 +12,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from crm.signals import VACANCY, signal_age_limits
+from engines.lead_engine.deduplication import mentions
 
 from . import extract
-from .matching import mentions
 from .models import Candidate
 from .web import Skipped, base_domain
 

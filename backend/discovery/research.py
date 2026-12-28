@@ -16,8 +16,8 @@ from django.db import transaction
 from crm.contacts import add_contact, person_key
 from crm.coverage import coverage_warning
 from crm.models import Campaign, CampaignRun, Contact, DataClass, Evidence, Site
-from crm.scoring import score_site
 from crm.services import build_facts, run_campaign
+from engines.lead_engine.scoring import score_site
 
 from .audit import NAME_WITHHELD
 from .extract import bare_role, is_person, redact

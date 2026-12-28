@@ -1,6 +1,6 @@
 import pytest
 
-from crm.exports import safe_cell
+from engines.lead_engine.export import safe_cell
 
 
 @pytest.mark.parametrize(

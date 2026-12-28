@@ -12,13 +12,13 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from crm.contacts import add_contact
-from crm.exports import safe_cell
 from crm.models import CampaignRun, Company, DataClass, Evidence, Site
 from crm.services import build_facts
 from crm.signals import signal_age_limits
+from engines.lead_engine.deduplication import contains_address, mentions, similar_name
+from engines.lead_engine.export import safe_cell
 
 from . import extract, shortlist
-from .matching import contains_address, mentions, similar_name
 from .models import Candidate, DiscoveryRun
 from .names import hide_names, hide_page, with_last_names
 from .shortlist import contact_kind

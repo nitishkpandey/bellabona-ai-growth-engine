@@ -15,7 +15,6 @@ from discovery import shortlist
 from discovery.audit import audit_sample, sampled
 from discovery.management.commands.audit_sample import _write_private, read_limits
 from discovery.management.commands.check_sources import _csv
-from discovery.matching import split_name
 from discovery.models import Candidate, DiscoveryRun, ResearchRank
 from discovery.osm import SourceProblem, fetch_extract
 from discovery.research import facts_on_file, save_research
@@ -29,6 +28,7 @@ from discovery.services import (
 )
 from discovery.targets import TargetProblem, import_targets, read_targets
 from discovery.web import Fetcher
+from engines.lead_engine.deduplication import split_name
 from outreach.sequences import COPY, Batch, choose_steps, create_sequences, sequences_to_csv
 from outreach.services import load_copy
 

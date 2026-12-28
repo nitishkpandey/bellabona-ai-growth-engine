@@ -264,10 +264,11 @@ unset BACKEND_DB
 | File | Responsibility |
 |---|---|
 | `crm/models.py` | Tables, validation and database constraints |
-| `crm/scoring.py` | The only scoring, eligibility and qualification rules. No database access |
+| `engines/lead_engine/scoring.py` | The only scoring, eligibility and qualification rules. No database access |
 | `crm/services.py` | Turns records into verified facts and saves a run |
 | `crm/coverage.py`, `city_names.json` | Spellings of one city. Decides whether research covers the campaign's city and region |
-| `crm/importers.py`, `crm/exports.py` | Files in and out |
+| `crm/importers.py`, `engines/lead_engine/export.py` | Files in and out |
+| `engines/lead_engine/deduplication.py` | Compares names and addresses. No database access |
 | `crm/contacts.py` | The only way contacts are added, and the memory of deleted ones |
 | `crm/safety.py` | The simulation-only decision |
 | `crm/admin.py`, `crm/management/commands/` | Thin entry points |
@@ -291,7 +292,7 @@ unset BACKEND_DB
 | `config/admin.py`, `planning/overview.py` | The admin start page |
 | `planning/economics.py`, `report.py`, `assumptions.json` | Forecast and the printable launch plan |
 | `config/public_settings.py`, `deploy/` | Hosting the comparison page and its hourly deletion. Steps in `deploy/README.md` |
-| `discovery/osm.py`, `matching.py`, `services.py` | Extract, duplicates, sample, copy into the CRM |
+| `discovery/osm.py`, `services.py` | Extract, duplicates, sample, copy into the CRM |
 | `discovery/sources.py` | Chosen pages about known employers, results for review only |
 | `discovery/names.py` | Keeps names of people out of evidence |
 | `discovery/shortlist.py`, `research.py` | Research order, and saving it with its facts in the CRM |

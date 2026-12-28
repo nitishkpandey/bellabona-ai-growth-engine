@@ -9,7 +9,7 @@ from django.conf import settings as project
 from django.template.loader import render_to_string
 
 from creative.models import PerformanceResult
-from crm.exports import safe_cell
+from engines.lead_engine.export import safe_cell
 
 from .feedback import Plan
 from .metrics import COUNTS, add_up, calculate_metrics

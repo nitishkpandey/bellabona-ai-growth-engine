@@ -3,7 +3,7 @@
 import pytest
 
 from crm.safety import external_action
-from crm.scoring import SiteFacts, rank_key, score_site
+from engines.lead_engine.scoring import SiteFacts, rank_key, score_site
 
 VACANCY, MOVE = "office_or_hr_vacancy", "office_opening_or_move"
 

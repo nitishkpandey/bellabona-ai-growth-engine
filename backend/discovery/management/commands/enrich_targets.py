@@ -7,7 +7,6 @@ from pathlib import Path
 from django.conf import settings
 from django.core.management import BaseCommand, CommandError
 
-from crm.exports import safe_cell
 from crm.management.commands._shared import find_campaign
 from crm.models import DataClass, Evidence
 from crm.services import run_campaign
@@ -17,6 +16,7 @@ from discovery.management.commands.audit_sample import _write_private, read_limi
 from discovery.osm import SourceProblem, region_slug
 from discovery.targets import TargetProblem, import_targets, read_targets
 from discovery.web import Fetcher
+from engines.lead_engine.export import safe_cell
 
 
 def _evidence(run) -> list[dict]:

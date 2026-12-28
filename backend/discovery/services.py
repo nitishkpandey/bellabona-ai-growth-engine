@@ -13,8 +13,15 @@ from django.utils.text import slugify
 
 from crm.coverage import same_place
 from crm.models import Campaign, Company, DataClass, Evidence, Site
+from engines.lead_engine.deduplication import (
+    SAME_SPOT_M,
+    address_key,
+    distance_m,
+    same_company,
+    similar_name,
+    split_name,
+)
 
-from .matching import SAME_SPOT_M, address_key, distance_m, same_company, similar_name, split_name
 from .models import Candidate, DiscoveryRun
 from .osm import RawPlace, read_places, read_source, region_slug
 from .web import base_domain

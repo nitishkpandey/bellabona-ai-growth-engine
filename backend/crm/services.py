@@ -12,11 +12,11 @@ from django.db import transaction
 from django.utils import timezone
 
 from discovery.extract import why_not_current
+from engines.lead_engine.scoring import SiteFacts, rank_key, score_site
 
 from .coverage import coverage_warning, same_place
 from .models import Campaign, CampaignRun, Contact, DataClass, Evidence, ScoreResult, Site
 from .safety import SIMULATION
-from .scoring import SiteFacts, rank_key, score_site
 from .signals import signal_age_limits, why_not_fresh
 
 logger = logging.getLogger(__name__)

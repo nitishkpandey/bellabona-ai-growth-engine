@@ -146,7 +146,7 @@ def test_synthetic_run_is_not_exported_by_default(synthetic, run_command):
 
 
 def source_files():
-    return [p for folder in ("crm", "config") for p in (BACKEND / folder).rglob("*.py")]
+    return [p for folder in ("crm", "config", "engines") for p in (BACKEND / folder).rglob("*.py")]
 
 
 def test_no_campaign_value_is_hardcoded(config):

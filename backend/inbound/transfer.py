@@ -40,7 +40,9 @@ def leads_as_lines() -> str:
 
 def leads_as_csv() -> str:
     """For people. Text that a spreadsheet would calculate is defused, so never import this."""
-    from crm.exports import rows_to_csv  # Needs research packages, which the hosted page lacks.
+    from engines.lead_engine.export import (
+        rows_to_csv,  # Needs research packages, which the hosted page lacks.
+    )
 
     return rows_to_csv([{**row, "created_at": row["created_at"].isoformat()} for row in _rows()])
 

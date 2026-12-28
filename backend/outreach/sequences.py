@@ -12,12 +12,12 @@ from django.db import transaction
 from django.utils import timezone
 
 from crm.coverage import same_place
-from crm.exports import rows_to_csv, yes_no
 from crm.models import CampaignRun, ScoreResult
-from crm.scoring import EXCLUDE, REVIEW
 from crm.signals import signal_age_limits
-from discovery.matching import same_company
 from discovery.models import ResearchRank
+from engines.lead_engine.deduplication import same_company
+from engines.lead_engine.export import rows_to_csv, yes_no
+from engines.lead_engine.scoring import EXCLUDE, REVIEW
 
 from .models import Draft
 from .services import (

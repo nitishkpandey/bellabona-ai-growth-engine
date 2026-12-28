@@ -11,7 +11,7 @@ from django.conf import settings
 from django.core.management import CommandError
 
 from crm.models import CampaignRun, Company, DataClass, ScoreResult, Site
-from crm.scoring import SiteFacts, score_site
+from engines.lead_engine.scoring import SiteFacts, score_site
 from planning import report
 
 pytestmark = pytest.mark.django_db

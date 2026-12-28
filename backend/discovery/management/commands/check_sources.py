@@ -6,11 +6,11 @@ from pathlib import Path
 from django.conf import settings
 from django.core.management import BaseCommand, CommandError
 
-from crm.exports import safe_cell
 from crm.management.commands._shared import find_campaign
 from discovery.management.commands.audit_sample import _write_private, read_limits
 from discovery.sources import SourceListProblem, check_sources, read_sources
 from discovery.web import Fetcher
+from engines.lead_engine.export import safe_cell
 
 
 def _csv(rows: list[dict]) -> str:

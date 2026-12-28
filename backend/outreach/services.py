@@ -7,7 +7,7 @@ from pathlib import Path
 from django.core.exceptions import ValidationError
 
 from crm.models import CampaignRun, DataClass, Evidence, ScoreResult
-from crm.scoring import EXCLUDE
+from engines.lead_engine.scoring import EXCLUDE
 
 from .models import Draft
 

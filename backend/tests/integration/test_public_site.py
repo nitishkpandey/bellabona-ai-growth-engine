@@ -212,10 +212,11 @@ call_command("export_leads")
 heavy = {"PIL", "osmium", "imageio_ffmpeg", "urllib3", "certifi"}
 heavy |= {"discovery", "outreach", "creative"}
 print(sorted(heavy & {name.split(".")[0] for name in sys.modules}))
+print(sorted(name for name in sys.modules if name.startswith("engines.") and "inbound" not in name))
 """
     )
     done = production("-c", code)
-    assert done.stdout.splitlines() == ['{"leads": 0}', "[]"], done.stderr
+    assert done.stdout.splitlines() == ['{"leads": 0}', "[]", "[]"], done.stderr
 
 
 def post(client, key, address, **changes):
