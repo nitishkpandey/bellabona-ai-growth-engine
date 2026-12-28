@@ -30,7 +30,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         refuse_working_database()
-        data = json.loads((settings.FOUNDATION_DIR / "demo.json").read_text(encoding="utf-8"))
+        data = json.loads((settings.CAMPAIGNS_DIR / "demo.json").read_text(encoding="utf-8"))
         if demo := Candidate.objects.filter(candidate_id__startswith="demo-").first():
             self.stdout.write("The demo employers are already there and stay as they are.")
             campaign = demo.campaign

@@ -53,7 +53,7 @@ def offline():
     """The browser needs this computer's own address. Other requests are refused in `page`."""
 
 
-MODEL = json.loads((ROOT / "foundation/campaign.json").read_text(encoding="utf-8"))["ai"]["model"]
+MODEL = json.loads((ROOT / "campaigns/campaign.json").read_text(encoding="utf-8"))["ai"]["model"]
 
 
 def number(pattern, text):

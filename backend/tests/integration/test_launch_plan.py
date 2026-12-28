@@ -53,7 +53,7 @@ def text_of(html):
 
 def test_m6_06_weekly_spend_adds_up(build):
     assumptions = report.read_json(report.ASSUMPTIONS)
-    campaign = report.read_json(settings.FOUNDATION_DIR / "campaign.json")
+    campaign = report.read_json(settings.CAMPAIGNS_DIR / "campaign.json")
     page, _ = report.build(assumptions, campaign, None)
     costs, shown = page["base"].costs, page["shown"]
     assert sum(costs.total(group) for group in ("tools", "ads", "other")) == costs.total()

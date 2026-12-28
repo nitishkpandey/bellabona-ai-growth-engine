@@ -151,7 +151,7 @@ class Campaign(ValidatedModel):
             raise ValidationError("Minimum price cannot be above the maximum.")
 
     def as_settings(self) -> dict:
-        """The campaign in the same shape as foundation/campaign.json."""
+        """The campaign in the same shape as campaigns/campaign.json."""
         return {
             **{name: getattr(self, name) for name in self.PLAIN},
             "offer": {name: getattr(self, f"offer_{name}") for name in self.OFFER},

@@ -11,7 +11,7 @@ uv sync --frozen --python 3.12
 uv run --offline python manage.py migrate
 uv run --offline python manage.py createsuperuser
 uv run --offline python manage.py import_campaign
-uv run --offline python manage.py import_sites ../foundation/sites.example.csv
+uv run --offline python manage.py import_sites ../campaigns/sites.example.csv
 uv run --offline python manage.py run_scoring --explain
 uv run --offline python manage.py runserver 127.0.0.1:8000
 ```
@@ -194,7 +194,7 @@ Use a separate database, so the pilot never touches your working CRM:
 export BACKEND_DB="$PWD/var/pilot.sqlite3"
 uv run python manage.py migrate
 uv run python manage.py import_campaign
-uv run python manage.py import_sites ../foundation/sites.example.csv
+uv run python manage.py import_sites ../campaigns/sites.example.csv
 uv run python manage.py discover
 uv run python manage.py audit_sample
 unset BACKEND_DB

@@ -14,7 +14,7 @@ def pilot(settings, tmp_path):
     source = settings.BASE_DIR / "creative/briefs/pilot.json"
     story = json.loads(source.read_text())["stories"][0]
     story["creatives"] = story["creatives"][:1]
-    campaign = json.loads((settings.FOUNDATION_DIR / "campaign.json").read_text())
+    campaign = json.loads((settings.CAMPAIGNS_DIR / "campaign.json").read_text())
 
     def render():
         path = tmp_path / "input.json"
@@ -77,7 +77,7 @@ def test_invalid_revision_removes_stale_approval(pilot, hook):
 def test_changed_brief_is_selectively_rendered(settings, tmp_path):
     settings.VAR_DIR = tmp_path
     source = settings.BASE_DIR / "creative/briefs/pilot.json"
-    campaign = json.loads((settings.FOUNDATION_DIR / "campaign.json").read_text())
+    campaign = json.loads((settings.CAMPAIGNS_DIR / "campaign.json").read_text())
     first = studio.make_batch(source, "fresh", campaign, set())
     data = json.loads(source.read_text())
     data["stories"][0]["hook"] = "Wer bestellt heute?"

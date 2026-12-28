@@ -44,7 +44,7 @@ uv sync --frozen --python 3.12
 uv run --offline pytest -q --cov=crm --cov=discovery --cov=outreach --cov=inbound
 uv run --offline python manage.py migrate
 uv run --offline python manage.py import_campaign
-uv run --offline python manage.py import_sites ../foundation/sites.example.csv
+uv run --offline python manage.py import_sites ../campaigns/sites.example.csv
 uv run --offline python manage.py run_scoring --explain
 uv run --offline python manage.py draft_email
 ```

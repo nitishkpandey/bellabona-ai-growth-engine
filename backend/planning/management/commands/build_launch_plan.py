@@ -16,7 +16,7 @@ class Command(BaseCommand):
         parser.add_argument("--days", help="Duration of the plan.")
         parser.add_argument("--ad-budget", help="Euros for ads, net of VAT.")
         parser.add_argument(
-            "--campaign", type=Path, default=settings.FOUNDATION_DIR / "campaign.json"
+            "--campaign", type=Path, default=settings.CAMPAIGNS_DIR / "campaign.json"
         )
         parser.add_argument("--assumptions", type=Path, default=report.ASSUMPTIONS)
         parser.add_argument("--output", type=Path, default=settings.BASE_DIR / "var" / "planning")

@@ -24,7 +24,7 @@ def offline(monkeypatch):
 def config():
     """The shipped campaign for an office manager, as the test companies' contacts are."""
     return {
-        **copy.deepcopy(load("campaign.json", settings.FOUNDATION_DIR)),
+        **copy.deepcopy(load("campaign.json", settings.CAMPAIGNS_DIR)),
         "persona": "Office Manager",
     }
 
@@ -60,7 +60,7 @@ def campaign(db, run_command, config, tmp_path_factory):
 
 @pytest.fixture
 def research(campaign, run_command):
-    run_command("import_sites", str(settings.FOUNDATION_DIR / "sites.example.csv"))
+    run_command("import_sites", str(settings.CAMPAIGNS_DIR / "sites.example.csv"))
     return campaign
 
 
@@ -134,7 +134,7 @@ def sites_file(tmp_path):
     import csv
 
     def write(**changes):
-        source = settings.FOUNDATION_DIR / "sites.example.csv"
+        source = settings.CAMPAIGNS_DIR / "sites.example.csv"
         with source.open(encoding="utf-8", newline="") as handle:
             rows = list(csv.DictReader(handle))
         rows[0].update(changes)

@@ -7,7 +7,7 @@ from contextlib import suppress
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-FOUNDATION_DIR = BASE_DIR.parent / "foundation"
+CAMPAIGNS_DIR = BASE_DIR.parent / "campaigns"
 TEST_DATA_DIR = BASE_DIR / "tests" / "data"
 VAR_DIR = BASE_DIR / "var"
 VAR_DIR.mkdir(exist_ok=True)

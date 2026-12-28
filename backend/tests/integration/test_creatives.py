@@ -18,7 +18,7 @@ from creative import checks, draw, layouts, rules, studio
 from inbound.models import Lead
 
 BRIEFS = project.BASE_DIR / "creative" / "briefs"
-CAMPAIGN = json.loads((project.FOUNDATION_DIR / "campaign.json").read_text(encoding="utf-8"))
+CAMPAIGN = json.loads((project.CAMPAIGNS_DIR / "campaign.json").read_text(encoding="utf-8"))
 
 
 @pytest.fixture(autouse=True)

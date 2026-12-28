@@ -8,7 +8,7 @@ from django.core.management import CommandError, call_command
 from crm.models import Campaign, Company, Contact, Evidence, Site
 from crm.services import run_campaign
 
-SITES = settings.FOUNDATION_DIR / "sites.example.csv"
+SITES = settings.CAMPAIGNS_DIR / "sites.example.csv"
 DEVELOPMENT = settings.TEST_DATA_DIR / "development.json"
 
 
@@ -36,7 +36,7 @@ def test_campaign_round_trips_every_setting(campaign, config):
 
 
 def test_campaign_reimport_keeps_admin_edits_unless_told(db, run_command):
-    path = str(settings.FOUNDATION_DIR / "campaign.json")
+    path = str(settings.CAMPAIGNS_DIR / "campaign.json")
     run_command("import_campaign", path)
     campaign = Campaign.objects.get()
     assert "unchanged" in run_command("import_campaign", path)

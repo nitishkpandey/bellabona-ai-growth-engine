@@ -1,4 +1,4 @@
-"""Pure scoring rules. Acceptance inputs and answers are read from foundation/."""
+"""Pure scoring rules. Acceptance inputs and answers are read from tests/data/."""
 
 import pytest
 

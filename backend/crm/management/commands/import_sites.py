@@ -11,7 +11,9 @@ class Command(BaseCommand):
     help = "Import researched sites from CSV. Safe to repeat; nothing is duplicated."
 
     def add_arguments(self, parser):
-        parser.add_argument("path", nargs="?", default=settings.FOUNDATION_DIR / "sites.csv")
+        # The private research table stays outside Git and apart from the public campaign inputs.
+        private = settings.BASE_DIR.parent / "foundation" / "sites.csv"
+        parser.add_argument("path", nargs="?", default=private)
         parser.add_argument("--update", action="store_true", help="Accept changed file values.")
         parser.add_argument(
             "--search-city",

@@ -1,6 +1,6 @@
 # Local research, working notes, prompts, large experiments
 /feasibility/
-/foundation/*.md
+/foundation/
 /CHECKLIST.md
 /private/
 /exports/
@@ -8,7 +8,7 @@
 /data/
 var/
 *.csv
-!/foundation/sites.example.csv
+!/campaigns/sites.example.csv
 *.xlsx
 *.tsv
 *.jsonl

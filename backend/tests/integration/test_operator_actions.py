@@ -326,6 +326,6 @@ def test_related_tables_need_their_own_right(demo, client, right, shown, permiss
 
 
 def test_the_demo_file_names_no_real_address():
-    text = (load_demo.settings.FOUNDATION_DIR / "demo.json").read_text(encoding="utf-8")
+    text = (load_demo.settings.CAMPAIGNS_DIR / "demo.json").read_text(encoding="utf-8")
     names = [e["name"] for c in json.loads(text)["cities"] for e in c["employers"]]
     assert names and all(name.startswith("Demo ") for name in names) and "http" not in text

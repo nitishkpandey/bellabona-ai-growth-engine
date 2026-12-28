@@ -12,7 +12,7 @@ class Command(BaseCommand):
     )
 
     def add_arguments(self, parser):
-        parser.add_argument("path", nargs="?", default=settings.FOUNDATION_DIR / "campaign.json")
+        parser.add_argument("path", nargs="?", default=settings.CAMPAIGNS_DIR / "campaign.json")
         parser.add_argument("--update", action="store_true")
 
     def handle(self, *args, path, update, **options):
