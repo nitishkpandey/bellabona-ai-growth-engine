@@ -44,6 +44,11 @@ def shown(client):
     return {name: int(match[1]) if match else None for name, match in found.items()}
 
 
+def core(answer):
+    """The fields that say which run is meant and what it counts."""
+    return {name: answer[name] for name in ("id", "city", "persona", "state", *MISSING)}
+
+
 def counts(answer):
     return {name: answer[name] for name in ("companies", "ready", "drafts", "qualified")}
 
@@ -53,21 +58,23 @@ def test_the_documented_answer(demo, admin_client):  # noqa: F811
     assert answer.status_code == 200
     assert answer["Content-Type"] == "application/json"
     assert "no-store" in answer["Cache-Control"]
-    assert answer.json() == {
-        "campaigns": [
-            {
-                "id": demo.pk,
-                "city": "Nürnberg",
-                "persona": "HR",
-                "state": "completed",
-                "run_id": str(CampaignRun.objects.get().pk),
-                "companies": 5,
-                "ready": 3,
-                "drafts": 12,
-                "qualified": 0,
-            }
-        ]
+    whole = answer.json()
+    names = {"user", "sections", "logout_url", "may_see_campaigns", "campaigns", "engines"}
+    assert set(whole) == names
+    (campaign,) = whole["campaigns"]
+    assert core(campaign) == {
+        "id": demo.pk,
+        "city": "Nürnberg",
+        "persona": "HR",
+        "state": "completed",
+        "run_id": str(CampaignRun.objects.get().pk),
+        "companies": 5,
+        "ready": 3,
+        "drafts": 12,
+        "qualified": 0,
     }
+    more = {"saved_at", "synthetic", "notes", "employers", "forecast", "links"}
+    assert set(campaign) == set(core(campaign)) | more
 
 
 def test_only_staff_can_read_it(demo, client):  # noqa: F811
@@ -83,7 +90,8 @@ def test_only_staff_can_read_it(demo, client):  # noqa: F811
 def test_it_shows_no_more_than_the_start_page(demo, client):  # noqa: F811
     clerk = User.objects.create_user("clerk", is_staff=True)
     client.force_login(clerk)
-    assert client.get(URL).json() == {"campaigns": []}
+    whole = client.get(URL).json()
+    assert (whole["campaigns"], whole["engines"], whole["may_see_campaigns"]) == ([], [], False)
     names = ("view_campaign", "view_scoreresult", "view_researchrank")
     clerk.user_permissions.set(Permission.objects.filter(codename__in=names))
     answer = ask(client)
@@ -127,7 +135,7 @@ def test_page_and_api_agree_after_every_switch(demo, admin_client, settings):  #
     save_campaign(admin_client, demo, persona="CFO")
     missing = ask(admin_client)
     expected = {"id": demo.pk, "city": "Nürnberg", "persona": "CFO", "state": "no_saved_run"}
-    assert missing == expected | MISSING
+    assert core(missing) == expected | MISSING
     assert counts(missing) == shown(admin_client)
     _, run = refresh(admin_client, demo)
     cfo = ask(admin_client)

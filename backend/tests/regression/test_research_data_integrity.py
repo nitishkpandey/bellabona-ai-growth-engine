@@ -209,7 +209,7 @@ def test_another_spelling_of_the_city_finds_the_same_research(campaign, make_sit
 
     make_site("a")
     run = run_campaign(campaign, "research")
-    assert overview._campaign(rename(campaign, "Nuremberg"))["run"] == run
+    assert overview.panel(rename(campaign, "Nuremberg"))["run"] == run
     assert report.qualified_so_far("Nuremberg") == report.qualified_so_far("Nürnberg") == 0
 
 
@@ -273,7 +273,7 @@ def test_the_start_page_counts_the_newest_run_and_companies_once(campaign, resea
         run=old, result=old.results.first(), rank=1, group="ready", points=1, tied=1,
         contact_kind="hr", persona_contact=True, as_of=TODAY,
     )  # fmt: skip
-    shown = overview._campaign(campaign)
+    shown = overview.panel(campaign)
     assert shown["run"] == new
     assert shown["ready"] == 1
     assert shown["companies"] == new.results.values("site__company").distinct().count()

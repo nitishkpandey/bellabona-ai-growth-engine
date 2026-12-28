@@ -2,7 +2,8 @@
 
 from django.contrib import admin
 from django.contrib.admin.apps import AdminConfig
-from django.urls import path
+from django.shortcuts import redirect
+from django.urls import path, reverse
 
 
 class OverviewSite(admin.AdminSite):
@@ -16,6 +17,15 @@ class OverviewSite(admin.AdminSite):
 
         context = {"overview": overview(request.user), **(extra_context or {})}
         return super().index(request, context)
+
+    def login(self, request, extra_context=None):
+        """Without another destination, signing in leads to the overview."""
+        from planning.navigation import overview_url  # Needs the settings.
+
+        response = super().login(request, extra_context)
+        if response.status_code == 302 and response["Location"] == reverse("admin:index"):
+            return redirect(overview_url())
+        return response
 
     def get_urls(self):
         from planning import views  # Needs the models too.

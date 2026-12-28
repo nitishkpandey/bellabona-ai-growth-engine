@@ -6,11 +6,12 @@ Local Django prototype for researching workplaces, scoring evidence, reviewing a
 
 Once, on a new computer:
 
-1. Install [uv](https://docs.astral.sh/uv/), [Node.js](https://nodejs.org/) 18 or newer and [pnpm](https://pnpm.io/). Node and pnpm only provide the command `pnpm dev`: there are no JavaScript packages. Without them, `./dev` does the same. It needs macOS or Linux with `python3`.
-2. Install the Python packages. This may use the internet, and uv also fetches Python 3.12 if it is missing:
+1. Install [uv](https://docs.astral.sh/uv/), [Node.js](https://nodejs.org/) 22.12 or newer and [pnpm](https://pnpm.io/) 12. Node and pnpm provide the command `pnpm dev` and build the dashboard. Without them, `./dev` starts the same app with the dashboard that was built last, or with a simpler overview if there is none. It needs macOS or Linux with `python3`.
+2. Install the packages. This may use the internet, and uv also fetches Python 3.12 if it is missing:
 
 ```sh
 cd backend && uv sync --frozen --python 3.12 && cd ..
+pnpm install --frozen-lockfile
 ```
 
 Then, every time:
@@ -20,7 +21,7 @@ pnpm dev demo   # invented employers, ads and results in a separate database
 pnpm dev        # your own CRM, empty at first
 ```
 
-The first start of each database asks for a user name and password. That is your local login; nothing leaves this computer. Then open the printed address, http://127.0.0.1:8000/admin/, and sign in. The calculator runs at http://127.0.0.1:8001/. `Ctrl+C` stops both. Records and settings stay for the next start. If you forget the password, run `BACKEND_DB=var/demo.sqlite3 uv run python manage.py changepassword NAME` in `backend/`; leave out `BACKEND_DB=...` for your own CRM.
+The first start of each database asks for a user name and password. That is your local login; nothing leaves this computer. Then open the printed address, http://127.0.0.1:8000/dashboard/, and sign in. Starting also rebuilds the dashboard when its files have changed. The calculator runs at http://127.0.0.1:8001/. `Ctrl+C` stops both. Records and settings stay for the next start. If you forget the password, run `BACKEND_DB=var/demo.sqlite3 uv run python manage.py changepassword NAME` in `backend/`; leave out `BACKEND_DB=...` for your own CRM.
 
 Starting reads no website, loads no AI model, and sends, calls and publishes nothing. Without the optional speech tools everything else works, and the call page says what is missing.
 
@@ -30,10 +31,10 @@ Every page has the same six sections at the top: Overview, Leads, Outreach, Voic
 
 All employers, people, ads and results in it are invented. Names start with "Demo".
 
-1. **Leads:** the start page shows the saved run for Nuremberg and HR. Open "Demo Ahorn Software GmbH" (ready) and "Demo Distel Finanz AG" (incomplete) for evidence, fit, missing facts and reasons. "Leads" lists all saved runs with what each one produced.
+1. **Leads:** the dashboard shows the saved run for Nuremberg and HR. "Open this saved run" leads to its details. On the dashboard, open "Demo Ahorn Software GmbH" (ready) and "Demo Distel Finanz AG" (incomplete) for evidence, fit, missing facts and reasons. "Leads" lists all saved runs with what each one produced.
 2. **Outreach:** on the ranked employer choose "Open the drafts", open one and approve it. For the voice agent open "Voice", choose English or Deutsch and then "Start a simulated call". Talking needs the [speech tools](backend/README.md#demo-simulated-voice-call).
 3. **Ads:** open "Ads" and one ad for its picture, brief and the recommendation from simulated results. To release it, tick it in the list and choose the action "Release".
-4. **Inbound:** choose "Open the calculator page", compare costs, open the report and send invented contact details. The request and its follow-up task are linked on the start page.
+4. **Inbound:** choose "Open the calculator page", compare costs, open the report and send invented contact details. The request and its follow-up task are linked on the dashboard.
 5. **Change the target:** choose "Change city or persona", set the persona to `CFO` and save. Then choose "Rank and draft for Nürnberg, CFO". Try the city `Bremen` with `HR` too. Older runs keep their results under "Leads".
 
 Which tools are used, which steps are simulated and what is only proposed: [docs/tools_used.md](docs/tools_used.md).

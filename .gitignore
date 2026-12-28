@@ -37,6 +37,8 @@ secrets*.json
 .vscode/
 .claude/
 .codex/
+# JavaScript packages
+node_modules/
 # Python environments and generated caches
 .venv/
 venv/

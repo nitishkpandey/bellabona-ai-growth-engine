@@ -24,6 +24,7 @@ import pytest
 pytestmark = pytest.mark.e2e
 ROOT = Path(__file__).resolve().parents[3]
 CRM, FORM = "http://127.0.0.1:8000/admin/", "http://127.0.0.1:8001/"
+HOME = CRM.replace("/admin/", "/dashboard/")
 LOGIN = {"username": "founder", "password": "only-for-this-test"}
 NUREMBERG_HR = {"Demo Ahorn Software GmbH", "Demo Birke Beratung GmbH"}
 SAID = {
@@ -192,11 +193,12 @@ class Operator:
             target.click()
 
     def home(self):
-        self.page.goto(CRM)
+        self.page.goto(HOME)
         if self.page.locator("#id_username").count():
             self.page.fill("#id_username", LOGIN["username"])
             self.page.fill("#id_password", LOGIN["password"])
             self.follow(self.page.locator("[type=submit]"))
+        self.page.locator("[data-status]", has_text="hecked at").first.wait_for()
         return self.page
 
     def change_campaign(self, **values):
@@ -208,20 +210,22 @@ class Operator:
 
     def refresh(self):
         self.page.get_by_role("button", name=re.compile("^Rank and draft")).click()
-        self.page.wait_for_selector(".messagelist")
+        self.page.wait_for_selector(".messages")
+        self.page.locator("[data-status]", has_text="hecked at").wait_for()
 
     def overview(self):
         """City, persona, run, employers and drafts, read from the page."""
         text = self.text()
-        run = re.search(r"saved run ([0-9a-f-]{36})", text)
-        ready = self.page.locator("table", has_text="estimated research order")
-        self.compare_with_the_api(run and run[1])
+        opens = self.page.get_by_role("link", name="Open this saved run")
+        address = opens.get_attribute("href") if opens.count() else None
+        run = re.findall("[0-9a-f-]{36}", address)[0] if address else None
+        self.compare_with_the_api(run)
         return {
-            "title": self.page.locator(".overview h2").first.inner_text().split(" (")[0],
-            "run": run and run[1],
-            "companies": number(r"(\d+) companies researched", text) if run else None,
-            "drafts": number(r"(\d+) drafts on file for", text) if run else None,
-            "ready": ready.locator("tbody a").all_inner_texts() if ready.count() else [],
+            "title": self.page.locator("h1").inner_text(),
+            "run": run,
+            "companies": number(r"(\d+)\s+employers researched", text) if run else None,
+            "drafts": number(r"(\d+)\s+drafts on file for", text) if run else None,
+            "ready": self.page.locator("[data-state=ready] a").all_inner_texts(),
         }
 
     def compare_with_the_api(self, run):
@@ -238,7 +242,7 @@ class Operator:
     def drafts(self):
         """Who the listed drafts are for: company, city and persona of every row."""
         self.home()
-        self.page.locator(".overview a", has_text=" drafts on file for ").click()
+        self.page.get_by_role("link", name="drafts on file for ").click()
         self.page.wait_for_selector("#changelist")
         rows = self.page.locator("#result_list tbody tr")
         cells = [f".field-{name}" for name in ("company", "city", "persona")]
@@ -256,10 +260,11 @@ def operator(app, voice, browser):
 
 def test_the_overview_leads_to_all_engines_and_the_launch_plan(operator):
     page = operator.home()
+    assert page.url == HOME
     for name in ("Launch plan", "All saved runs", "Outreach drafts", "Simulated voice calls"):
         assert page.get_by_role("link", name=name, exact=True).count() == 1
     for name in ("Ads", "Lunch calculator requests", "Open the calculator page"):
-        assert page.locator(".overview").get_by_role("link", name=name, exact=True).count() == 1
+        assert page.get_by_role("main").get_by_role("link", name=name, exact=True).count() == 1
     operator.note("01-overview", operator.overview())
     operator.follow(page.get_by_role("link", name="Launch plan", exact=True))
     assert "Nuremberg" in page.title() and "Growth Plan" in page.title()
@@ -273,6 +278,7 @@ def test_the_navigation_reaches_every_engine_and_a_saved_run(operator):
         links = page.get_by_role("navigation", name="Growth engine").get_by_role("link")
         assert links.all_inner_texts() == names
         operator.follow(links.filter(has_text=name))
+        page.locator("nav [aria-current=page]").wait_for()
         assert page.locator("nav [aria-current=page]").all_inner_texts() == [name]
     seen = operator.overview()
     operator.follow(page.get_by_role("link", name="Leads", exact=True))
@@ -352,7 +358,7 @@ def test_a_simulated_call_ends_in_the_crm(operator, language, said, record, dele
 
 def test_an_ad_shows_its_own_recommendation(operator):
     page = operator.home()
-    operator.follow(page.locator(".overview").get_by_role("link", name="Ads", exact=True))
+    operator.follow(page.get_by_role("main").get_by_role("link", name="Ads", exact=True))
     rows = page.locator("#result_list tbody tr")
     operator.follow(page.get_by_role("link", name="DEMO-HR-2"))
     drawn = page.locator(".field-rendered img")

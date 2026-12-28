@@ -1,6 +1,7 @@
-"""The start page's numbers in a real browser: they come from GET /api/v1/overview/.
+"""The admin's own start page in a real browser: the overview while the dashboard is not built.
 
-It starts "./dev demo" with a database of its own, as the walkthrough does.
+Its numbers come from GET /api/v1/overview/. It starts
+"./dev demo" with a database of its own, as the walkthrough does.
 
 uv run --offline --with playwright==1.66.1 pytest -m e2e tests/e2e/test_overview_panel.py
 """
@@ -16,7 +17,6 @@ from tests.e2e.test_operator_walkthrough import (  # noqa: F401
     app,
     browser,
     offline,
-    operator,
     voice,
 )
 
@@ -45,6 +45,12 @@ class StartPage:
     def real_answer(self):
         """What the server says now, asked with the browser's login."""
         return self.page.request.get(API).json()
+
+
+@pytest.fixture(scope="module")
+def operator(app, voice, browser):  # noqa: F811
+    app.start(**voice, DASHBOARD_DIST="/not-built")
+    return Operator(browser)
 
 
 @pytest.fixture

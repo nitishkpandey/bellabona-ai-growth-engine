@@ -1,39 +1,12 @@
 """One navigation for every staff page: the same six names in the same order."""
 
-from dataclasses import dataclass
-
 from django import template
 from django.urls import reverse
 
+from planning.navigation import SECTIONS, Section, overview_url, section_url, sections_for
+
 register = template.Library()
-
-
-@dataclass(frozen=True)
-class Section:
-    label: str
-    page: str
-    permission: str
-    pages: tuple[str, ...]  # What belongs to it, as the start of the address after /admin/.
-
-
-SECTIONS = (
-    Section("Overview", "index", "", ("campaign/", "crm/campaign/")),
-    Section("Leads", "crm_campaignrun_changelist", "crm.view_campaignrun", ("crm/", "discovery/")),
-    Section("Outreach", "outreach_draft_changelist", "outreach.view_draft", ("outreach/",)),
-    Section(
-        "Voice",
-        "outreach_voicecall_changelist",
-        "outreach.view_voicecall",
-        ("outreach/voicecall/", "outreach/simulatedbooking/"),
-    ),
-    Section(
-        "Creatives",
-        "creative_creativeversion_changelist",
-        "creative.view_creativeversion",
-        ("creative/",),
-    ),
-    Section("Inbound", "inbound_lead_changelist", "inbound.view_lead", ("inbound/",)),
-)
+register.simple_tag(overview_url)
 
 
 def _active(place: str) -> Section | None:
@@ -51,13 +24,10 @@ def worknav(context) -> dict:
     user = getattr(request, "user", None)
     if not (user and user.is_active and user.is_staff):
         return {"links": []}
-    start = reverse("admin:index")
-    active = _active(request.path.removeprefix(start))
+    active = _active(request.path.removeprefix(reverse("admin:index")))
     links = []
-    for section in SECTIONS:
-        if section.permission and not user.has_perm(section.permission):
-            continue
-        url = reverse(f"admin:{section.page}")
+    for section in sections_for(user):
+        url = section_url(section)
         # "page" is this very page, "true" a page inside the section.
         current = "" if section is not active else "page" if url == request.path else "true"
         links.append({"label": section.label, "url": url, "current": current})

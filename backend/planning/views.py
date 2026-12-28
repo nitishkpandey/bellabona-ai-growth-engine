@@ -12,6 +12,7 @@ from crm.models import Campaign
 
 from . import report
 from .economics import PlanProblem
+from .navigation import overview_url
 from .overview import CAMPAIGN_TABLES, REFRESH
 from .refresh import refresh
 
@@ -24,7 +25,7 @@ def refresh_campaign(request: HttpRequest, pk: int) -> HttpResponse:
         done = refresh(campaign)
     except ValidationError as error:
         messages.error(request, "; ".join(error.messages))
-        return redirect("admin:index")
+        return redirect(overview_url(pk))
     target = f"{done.run.settings['city']}, {done.run.settings['persona']}"
     messages.info(request, f"New run {done.run.pk} for {target}, from research on file.")
     if done.batch:
@@ -38,7 +39,7 @@ def refresh_campaign(request: HttpRequest, pk: int) -> HttpResponse:
         )
     else:
         messages.warning(request, f"No drafts. {done.problem}")
-    return redirect("admin:index")
+    return redirect(overview_url(pk))
 
 
 @require_GET
@@ -54,6 +55,6 @@ def launch_plan(request: HttpRequest, pk: int) -> HttpResponse:
         )
     except PlanProblem as problem:
         messages.error(request, str(problem))
-        return redirect("admin:index")
+        return redirect(overview_url(pk))
     nav = render_to_string("planning/worknav_only.html", request=request)
     return HttpResponse(report.render({**page, "nav": nav}))

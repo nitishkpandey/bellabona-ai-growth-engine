@@ -37,8 +37,12 @@ class Summary:
     qualified: int
 
 
+def may_see_campaigns(user) -> bool:
+    return user.has_perms(CAMPAIGN_TABLES)
+
+
 def visible_campaigns(user) -> list[Campaign]:
-    return list(Campaign.objects.all()) if user.has_perms(CAMPAIGN_TABLES) else []
+    return list(Campaign.objects.all()) if may_see_campaigns(user) else []
 
 
 def may_see_drafts(user) -> bool:
@@ -48,11 +52,20 @@ def may_see_drafts(user) -> bool:
 def overview(user) -> dict:
     """Only what this person may also open in the tables below."""
     return {
-        "campaigns": [_campaign(campaign) for campaign in visible_campaigns(user)],
+        "campaigns": [panel(campaign) for campaign in visible_campaigns(user)],
         "may_see_drafts": may_see_drafts(user),
         "may_refresh": user.has_perms(REFRESH),
-        "cards": [card for card in (_outreach(user), _creative(user), _inbound(user)) if card],
+        "cards": engine_cards(user),
     }
+
+
+def engine_cards(user) -> list[dict]:
+    return [card for card in (_outreach(user), _creative(user), _inbound(user)) if card]
+
+
+def is_invented(run: CampaignRun) -> bool:
+    """Whether load_demo made the employers of this run."""
+    return run.results.filter(site_ref__startswith="demo-").exists()
 
 
 def summarise(campaign: Campaign) -> Summary:
@@ -75,7 +88,8 @@ def summarise(campaign: Campaign) -> Summary:
     )
 
 
-def _campaign(campaign: Campaign) -> dict:
+def panel(campaign: Campaign) -> dict:
+    """One campaign with its employers, for the start page and the API."""
     summary = summarise(campaign)
     run, ordered = summary.run, summary.ordered
     ranks: QuerySet[ResearchRank] = ResearchRank.objects.filter(run=ordered)
@@ -83,6 +97,7 @@ def _campaign(campaign: Campaign) -> dict:
         "campaign": campaign,
         "run": run,
         "changed": bool(run) and run.settings != _settings(campaign),
+        "ordered": ordered,
         "order_from": ordered if ordered != run else None,
         "companies": summary.companies,
         "qualified": summary.qualified,

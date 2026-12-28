@@ -1,8 +1,14 @@
 {
   "name": "bellabona-growth-engine",
   "private": true,
-  "description": "Only starts the Django app. There are no JavaScript dependencies.",
+  "description": "Starts the Django app and builds its dashboard.",
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
-    "dev": "./dev"
+    "dev": "./dev",
+    "build": "pnpm --filter dashboard build",
+    "typecheck": "pnpm --filter dashboard typecheck"
   }
 }

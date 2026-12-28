@@ -7,6 +7,7 @@
 | Build | Tool | What for |
 |---|---|---|
 | All | Python, Django, SQLite | CRM, staff pages, scoring, saved runs |
+| All | React, TypeScript, Vite | Dashboard, the first page after signing in |
 | All | AI coding assistants | Writing and reviewing the code |
 | Lead engine | OpenStreetMap extract from Geofabrik, osmium | Finding workplaces in a city |
 | Lead engine | Own website reader (`integrations/scraping/`) | Public company pages, robots.txt first |

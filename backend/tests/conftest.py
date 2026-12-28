@@ -20,6 +20,12 @@ def offline(monkeypatch):
     monkeypatch.setattr("socket.getaddrinfo", refuse)
 
 
+@pytest.fixture(autouse=True)
+def without_a_built_dashboard(settings, tmp_path_factory):
+    """Built files on this computer must not change a result. test_dashboard.py brings its own."""
+    settings.DASHBOARD_DIST = tmp_path_factory.getbasetemp() / "no-dashboard"
+
+
 @pytest.fixture
 def config():
     """The shipped campaign for an office manager, as the test companies' contacts are."""
