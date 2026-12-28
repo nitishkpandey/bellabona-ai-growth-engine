@@ -1,7 +1,4 @@
-"""Codex checks of 28 December: saved cities and expired leads.
-
-The assertions are Codex's. Only the import layout follows this repository.
-"""
+"""A run keeps its own city, and expired leads never reach an export."""
 
 from datetime import timedelta
 

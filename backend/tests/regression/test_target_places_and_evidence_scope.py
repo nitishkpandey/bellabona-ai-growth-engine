@@ -1,4 +1,4 @@
-"""Offline regression probes. Place under backend/tests/regression/."""
+"""Hand-picked places stay apart, and evidence counts only for the place it describes."""
 
 from datetime import date
 

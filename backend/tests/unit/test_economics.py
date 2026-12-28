@@ -373,7 +373,7 @@ def test_every_scenario_states_money_and_capacity_separately(plan):
 
 
 def test_the_reviewed_ad_budget_of_2200():
-    """Codex's sensitivity, as reviewed with ads from day one: 1, 7 and 20 companies."""
+    """The sensitivity with ads from day one: 1, 7 and 20 companies."""
     path = settings.BASE_DIR / "planning" / "assumptions.json"
     real = json.loads(path.read_text(encoding="utf-8"))
     real["weeks"][0]["ads"] = 0.01

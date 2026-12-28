@@ -1,4 +1,4 @@
-"""Codex checks against the reviewed 2G and 6 snapshot."""
+"""A stop request ends the recording without a model, and the ad budget is the lowest that works."""
 
 import json
 from pathlib import Path
