@@ -8,6 +8,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FOUNDATION_DIR = BASE_DIR.parent / "foundation"
+TEST_DATA_DIR = BASE_DIR / "tests" / "data"
 VAR_DIR = BASE_DIR / "var"
 VAR_DIR.mkdir(exist_ok=True)
 VAR_DIR.chmod(0o700)  # Holds the database, the secret key and exports.

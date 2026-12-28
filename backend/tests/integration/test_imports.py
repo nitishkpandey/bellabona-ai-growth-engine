@@ -9,7 +9,7 @@ from crm.models import Campaign, Company, Contact, Evidence, Site
 from crm.services import run_campaign
 
 SITES = settings.FOUNDATION_DIR / "sites.example.csv"
-DEVELOPMENT = settings.FOUNDATION_DIR / "development.json"
+DEVELOPMENT = settings.TEST_DATA_DIR / "development.json"
 
 
 def snapshot():

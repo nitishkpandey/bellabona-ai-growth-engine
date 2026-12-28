@@ -85,7 +85,7 @@ def test_changed_region_warns_and_reuses_nothing(research):
 def test_runs_never_mix_data_classes(research, run_command, settings):
     run_command(
         "import_development",
-        str(settings.FOUNDATION_DIR / "development.json"),
+        str(settings.TEST_DATA_DIR / "development.json"),
         campaign=research.version,
     )
     refs = {c: set(eligibility(run_campaign(research, c))) for c in ("research", "synthetic")}

@@ -5,8 +5,8 @@ import pytest
 from django.conf import settings
 
 
-def load(name):
-    return json.loads((settings.FOUNDATION_DIR / name).read_text(encoding="utf-8"))
+def load(name, directory=None):
+    return json.loads(((directory or settings.TEST_DATA_DIR) / name).read_text(encoding="utf-8"))
 
 
 @pytest.fixture(autouse=True)
@@ -23,7 +23,10 @@ def offline(monkeypatch):
 @pytest.fixture
 def config():
     """The shipped campaign for an office manager, as the test companies' contacts are."""
-    return {**copy.deepcopy(load("campaign.json")), "persona": "Office Manager"}
+    return {
+        **copy.deepcopy(load("campaign.json", settings.FOUNDATION_DIR)),
+        "persona": "Office Manager",
+    }
 
 
 @pytest.fixture
@@ -63,8 +66,7 @@ def research(campaign, run_command):
 
 @pytest.fixture
 def synthetic(campaign, run_command):
-    path = str(settings.FOUNDATION_DIR / "development.json")
-    run_command("import_development", path, campaign=campaign.version)
+    run_command("import_development", campaign=campaign.version)
     return campaign
 
 

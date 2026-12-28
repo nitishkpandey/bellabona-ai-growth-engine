@@ -12,7 +12,7 @@ class Command(BaseCommand):
     help = "Import synthetic test rows, kept apart from researched companies."
 
     def add_arguments(self, parser):
-        parser.add_argument("path", nargs="?", default=settings.FOUNDATION_DIR / "development.json")
+        parser.add_argument("path", nargs="?", default=settings.TEST_DATA_DIR / "development.json")
         parser.add_argument("--campaign", help="Campaign version. Optional if there is only one.")
 
     def handle(self, *args, path, campaign, **options):
