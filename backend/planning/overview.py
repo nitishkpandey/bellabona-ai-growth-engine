@@ -96,7 +96,7 @@ def panel(campaign: Campaign) -> dict:
     return {
         "campaign": campaign,
         "run": run,
-        "changed": bool(run) and run.settings != _settings(campaign),
+        "changed": bool(run) and run.settings | {"version": ""} != _settings(campaign),
         "ordered": ordered,
         "order_from": ordered if ordered != run else None,
         "companies": summary.companies,
@@ -118,7 +118,7 @@ def panel(campaign: Campaign) -> dict:
 
 def _settings(campaign: Campaign) -> dict:
     """The campaign as a run would keep it."""
-    today = {**campaign.as_settings(), "source_region": campaign.source_region}
+    today = {**campaign.as_settings(), "source_region": campaign.source_region, "version": ""}
     return json.loads(json.dumps(today))
 
 

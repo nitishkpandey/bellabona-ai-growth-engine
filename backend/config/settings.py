@@ -126,6 +126,7 @@ ALLOW_PREVIEWS = os.environ.get("ALLOW_PREVIEWS") == "1"
 # Where ./dev serves the lunch calculator. Empty without it, and then the CRM shows no link.
 FORM_URL = os.environ.get("FORM_URL", "").strip()
 STATIC_URL = "static/"
+STATICFILES_DIRS = [("fonts", BASE_DIR / "creative" / "assets")]
 # The built dashboard. Without it, the admin's start page is the overview.
 DASHBOARD_DIST = Path(
     os.environ.get("DASHBOARD_DIST", BASE_DIR.parent / "frontend/apps/dashboard/dist")

@@ -22,7 +22,7 @@ from engines.creative_engine.export import find_file
 from engines.creative_engine.feedback import SettingsProblem
 from engines.creative_engine.report import judged
 
-from .staff import frame, may, staff_reads, staff_writes
+from .staff import frame, may, shown_name, staff_reads, staff_writes
 
 SEE_ADS = "creative.view_creativeversion"
 RELEASE = "creative.add_creativerelease"
@@ -151,7 +151,7 @@ def _short(ad: CreativeVersion) -> dict:
         "format": t(ad.format),
         "platform": t(ad.platform),
         "released": {
-            "by": done.released_by.get_username(),
+            "by": shown_name(done.released_by),
             "at": done.created_at.isoformat(),
         }
         if done

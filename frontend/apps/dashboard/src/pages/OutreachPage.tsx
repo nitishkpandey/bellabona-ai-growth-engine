@@ -32,7 +32,7 @@ export function OutreachPage() {
             <h1>{t("Outreach drafts")}</h1>
             <p className="intro">
               {t(
-                "One sequence per employer: three emails and three LinkedIn messages. A person reads and approves each one. Nothing is ever sent.",
+                "Three emails and three LinkedIn messages per employer. You approve each one. Nothing is ever sent.",
               )}
             </p>
             {narrowed && (

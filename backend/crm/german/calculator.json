@@ -9,12 +9,7 @@
   "licence": "Lizenz",
   "What does lunch cost for your office in {city}?": "Was kostet Mittagessen für euer Büro in {city}?",
   "What does lunch cost for your office?": "Was kostet Mittagessen für euer Büro?",
-  "Own canteen, delivered office lunch or meal allowance: see with your own numbers what the company pays per month, and where the comparison turns. At once and without signing up.": "Eigene Kantine, geliefertes Office Lunch oder Essenszuschuss: Seht mit euren eigenen Zahlen, was das Unternehmen im Monat zahlt und ab wann sich der Vergleich dreht. Sofort und ohne Anmeldung.",
-  "Go to the calculator": "Zum Rechner",
-  "Calculate with your numbers": "Rechnet mit euren Zahlen",
   "Your team": "Euer Team",
-  "Three options": "Drei Optionen",
-  "All fields hold example values. The costs are not market prices, so please replace them with your own.": "Alle Felder sind mit Beispielwerten gefüllt. Die Kosten sind keine Marktpreise, bitte ersetzt sie durch eure eigenen.",
   "Compare costs": "Kosten vergleichen",
   "Your comparison": "Euer Vergleich",
   "This is what the company pays, without taxes and one-time investments.": "Das zahlt das Unternehmen, ohne Steuern und einmalige Investitionen.",
@@ -100,7 +95,12 @@
   "If you choose a language, a second cookie remembers it for one year.": "Wenn ihr eine Sprache wählt, merkt sich ein zweites Cookie sie ein Jahr lang.",
   "While the language changes, your entries wait in this browser tab and are then removed from it.": "Beim Wechsel der Sprache warten eure Eingaben kurz in diesem Browser-Tab und werden dann daraus entfernt.",
   "Saved are name, company, email, number of employees, the time and, if you come from an ad, its identifier. The other numbers of the comparison are not saved with the request. They are in the page address and can appear in the browser history and in server logs.": "Gespeichert werden Name, Unternehmen, E-Mail, Mitarbeitende, der Zeitpunkt und, falls ihr über eine Anzeige kommt, deren Kennung. Die übrigen Vergleichswerte werden nicht mit der Anfrage gespeichert. Sie stehen in der Seitenadresse und können im Browserverlauf und in Serverprotokollen erscheinen.",
-  "An internal task to look at the request is made from this. This prototype sends nothing and passes nothing on. Only people with access to the internal test system can see and delete the details. They are not deleted automatically.": "Daraus entsteht eine interne Aufgabe, die Anfrage anzusehen. Dieser Prototyp verschickt nichts und gibt nichts weiter. Nur wer Zugang zum internen Testsystem hat, kann die Angaben sehen und löschen. Sie werden nicht automatisch gelöscht.",
+  "An internal task to look at the request is made from this. This prototype sends nothing and passes nothing on. Only people with access to the internal test system can see and delete the details. After {days} days they are deleted as soon as somebody opens the requests there.": "Daraus entsteht eine interne Aufgabe, die Anfrage anzusehen. Dieser Prototyp verschickt nichts und gibt nichts weiter. Nur wer Zugang zum internen Testsystem hat, kann die Angaben sehen und löschen. Nach {days} Tagen werden sie gelöscht, sobald dort jemand die Anfragen öffnet.",
   "Email": "E-Mail",
-  "Company": "Unternehmen"
+  "Company": "Unternehmen",
+  "Compare a canteen, delivered lunch and a meal allowance with your own numbers. Without signing up.": "Vergleicht Kantine, geliefertes Mittagessen und Essenszuschuss mit euren Zahlen. Ohne Anmeldung.",
+  "What it costs the company": "Was es die Firma kostet",
+  "These are example values, not market prices. Please enter your own.": "Das sind Beispielwerte, keine Marktpreise. Bitte tragt eigene ein.",
+  "Add fixed costs for delivery or the allowance": "Fixkosten für Lieferung oder Zuschuss ergänzen",
+  "Your four entries are saved on this computer for a test. Nothing is sent.": "Eure vier Angaben werden für einen Test auf diesem Rechner gespeichert. Es wird nichts gesendet."
 }

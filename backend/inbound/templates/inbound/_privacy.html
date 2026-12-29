@@ -1,11 +1,18 @@
 {% load language %}{% if hosting %}
 <p>{% t "Responsible is {operator}, contact: {contact}. The page is hosted by {provider}." operator=hosting.operator contact=hosting.contact provider=hosting.provider %}</p>
+{% else %}
+<p>{% t "Your four entries are saved on this computer for a test. Nothing is sent." %}</p>
+{% endif %}
+<details>
+<summary>{% t "What happens with your details" %}</summary>
+{% if hosting %}
 <p>{% t "Saved are name, company, email, number of employees, the time and, if you come from an ad, its identifier. An internal task to look at the request is made from this. This prototype sends no messages." %}</p>
 <p>{% t "This website deletes the request after {days} days. In backups of the hosting provider it can remain a little longer. Before that it can be copied to a private CRM on our own computer. There it is deleted by hand after the same period. You can ask for access and deletion through the contact above." days=hosting.keep_days %}</p>
 <p>{% t "The other numbers of the comparison are not saved with the request. They are in the page address and can appear in the browser history and in logs of the hosting provider." %}</p>
 <p>{% t "Against abuse, the page counts new requests per IP address for one hour. The check value for this is only in memory and disappears at the latest when the page restarts. The hosting provider processes the IP address to deliver the page. A technically necessary cookie protects the form." %}</p>
 {% else %}
 <p>{% t "Saved are name, company, email, number of employees, the time and, if you come from an ad, its identifier. The other numbers of the comparison are not saved with the request. They are in the page address and can appear in the browser history and in server logs." %}</p>
-<p>{% t "An internal task to look at the request is made from this. This prototype sends nothing and passes nothing on. Only people with access to the internal test system can see and delete the details. They are not deleted automatically." %}</p>
+<p>{% t "An internal task to look at the request is made from this. This prototype sends nothing and passes nothing on. Only people with access to the internal test system can see and delete the details. After {days} days they are deleted as soon as somebody opens the requests there." days=keep_days %}</p>
 {% endif %}
 <p>{% t "If you choose a language, a second cookie remembers it for one year." %} {% t "While the language changes, your entries wait in this browser tab and are then removed from it." %}</p>
+</details>

@@ -34,6 +34,7 @@ login, 403 for people who are not staff.
 
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.http import HttpRequest, JsonResponse
 from django.urls import reverse
 
@@ -159,5 +160,9 @@ def _engine(card: dict) -> dict:
         "title": t(card["title"]),
         "url": _page(card["url"]),
         "facts": [{"label": t(label), "count": count} for label, count in card["facts"]],
-        "links": [{"label": t(label), "url": _page(url)} for label, url in card["links"]],
+        "links": [
+            {"label": t(label), "url": url}
+            for label, url in card["links"]
+            if url == settings.FORM_URL
+        ],
     }

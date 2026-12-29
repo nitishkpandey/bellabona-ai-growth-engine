@@ -30,7 +30,7 @@ from engines.outreach_engine.approval import review_shown_text
 from engines.outreach_engine.personalisation import fact_status
 from outreach.models import Draft
 
-from .staff import frame, may, staff_reads, staff_writes, web_link
+from .staff import frame, may, shown_name, staff_reads, staff_writes, web_link
 
 MOST = 100  # Employers on one page.
 BIGGEST_ID = 2**63 - 1
@@ -85,7 +85,7 @@ def draft_detail(request: HttpRequest, draft: int) -> JsonResponse:
                 "preview": found.is_internal_preview,
                 "verified_buyer": found.has_verified_buyer,
                 "synthetic": _is_invented(found),
-                "reviewed_by": found.reviewed_by.get_username() if found.reviewed_by else None,
+                "reviewed_by": shown_name(found.reviewed_by) if found.reviewed_by else None,
                 "reviewed_at": found.reviewed_at.isoformat() if found.reviewed_at else None,
                 "sources": [_source(fact) for fact in found.provenance],
                 "links": {

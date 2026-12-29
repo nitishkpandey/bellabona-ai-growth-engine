@@ -40,9 +40,9 @@ class Ads:
         self.page.get_by_text("Checked at").wait_for()
         return self.page.locator("main").inner_text()
 
-    def change(self, name, **values):
+    def change(self, ad, **values):
         """The page gets this ad with other values."""
-        address = f"{API}{self.ads[name]}/"
+        address = f"{API}{self.ads[ad]}/"
         answer = self.page.request.get(address).json()
         answer["creative"].update(values.pop("creative", {}))
         body = json.dumps({**answer, **values})
@@ -120,9 +120,9 @@ def test_another_account_never_inherits_the_confirmation(ads):
     """Somebody else signs in from another tab and comes back to this one."""
     ads.open("DEMO-HR-4")
     ads.page.get_by_role("checkbox").check()
-    ads.change("DEMO-HR-4", user="somebody-else")
+    ads.change("DEMO-HR-4", user="somebody-else", name="Somebody Else")
     ads.page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
-    ads.page.locator("header", has_text="somebody-else").wait_for()
+    ads.page.locator("header", has_text="Somebody Else").wait_for()
     assert not ads.page.get_by_role("checkbox").is_checked()
     assert ads.page.get_by_role("button", name="Release this ad").is_disabled()
 

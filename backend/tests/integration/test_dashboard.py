@@ -163,3 +163,9 @@ def test_a_city_without_employers_is_not_called_unranked(built, demo, admin_clie
 def test_the_empty_list_of_runs_leads_to_the_dashboard(built, admin_client):
     page = admin_client.get(reverse("admin:crm_campaignrun_changelist")).content.decode()
     assert "No run is saved yet" in page and f'<a href="{PAGE}">overview</a>' in page
+
+
+def test_the_admin_start_page_does_not_repeat_the_dashboard(built, demo, admin_client):  # noqa: F811
+    page = admin_client.get("/admin/").content.decode()
+    assert "All CRM tables" in page and reverse("admin:crm_company_changelist") in page
+    assert "Rank and draft" not in page

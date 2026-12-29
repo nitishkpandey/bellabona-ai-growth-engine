@@ -1,0 +1,81 @@
+/* The CRM tables in the look of the dashboard: its colours, typeface, buttons and spacing. */
+:root, html[data-theme] {
+  color-scheme: light;
+  --primary: #043020; --secondary: #043020; --accent: #e5ffa6; --primary-fg: #fff;
+  --body-fg: #141414; --body-bg: #fff; --body-quiet-color: #5f6b64; --body-medium-color: #141414; --body-loud-color: #043020;
+  --header-color: #fff; --header-branding-color: #fff; --header-bg: #043020; --header-link-color: #fff;
+  --link-fg: #0a5b3d; --link-hover-color: #043020; --link-selected-fg: #043020;
+  --hairline-color: #d5dcd7; --border-color: #7d8982; --error-fg: #a40000;
+  --message-success-bg: #eef7f0; --message-warning-bg: #fff0ed; --message-error-bg: #fff0ed;
+  --darkened-bg: #f2f4f1; --selected-bg: #eef7d5; --selected-row: #f6fde3;
+  --button-fg: #fff; --button-bg: #043020; --button-hover-bg: #0a5b3d; --default-button-bg: #043020; --default-button-hover-bg: #0a5b3d;
+  --close-button-bg: #5f6b64; --close-button-hover-bg: #141414; --object-tools-bg: #5f6b64; --object-tools-hover-bg: #043020;
+  --font-family-primary: "Figtree", system-ui, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { font-size: 1rem; }
+#header .theme-toggle { display: none; }  /* There is one look, the light one. */
+.breadcrumbs { display: none; }  /* The six sections lead everywhere. */
+#main > .content, #container > .content { padding: 24px max(clamp(1rem, 4vw, 2.5rem), (100% - 75rem) / 2) 48px; }
+#content { padding: 0; }
+#content h1 { color: #043020; font-size: clamp(1.75rem, 1.2rem + 2vw, 2.5rem); font-weight: 600; letter-spacing: -.02em; line-height: 1.1; margin: 0 0 20px; }
+#content h2, #content h3 { color: #043020; font-weight: 600; }
+#content p, #content li, #content td, #content th, #content label, #content .readonly, #content dt, #content dd { font-size: 1rem; line-height: 1.5; }
+#content .help, #content .helptext, #content small, #content thead th, .paginator { font-size: .875rem; }
+.module h2, .module caption, .inline-group h2, #content fieldset .fieldset-heading, #changelist-filter h2 { background: none; border: 0; color: #043020; font-size: 1.25rem; font-weight: 600; padding: 16px 0 8px; text-transform: none; }
+fieldset.module, .module { background: none; border: 0; margin-bottom: 20px; }
+details > summary { color: #0a5b3d; cursor: pointer; }
+.fieldset-heading, .inline-heading { display: inline; }
+#content fieldset.collapse summary, #content details > summary { background: none; border: 0; color: #0a5b3d; padding: 8px 0; }
+#content details .fieldset-heading { color: #0a5b3d; font-size: 1.125rem; padding: 0; }
+#content .module caption, #content a.section:link, #content a.section:visited { color: #043020; text-align: left; }
+#content .runlink { border-radius: 999px; padding: 9px 24px; }
+thead th, thead th a:link, thead th a:visited, #content thead th .text a { background: none; color: #5f6b64; text-transform: none; }
+.form-row { border-color: #d5dcd7; padding: 14px 0; }
+.form-row label, .required label { color: #141414; font-weight: 600; }
+.form-multiline { gap: 16px 32px; }
+#content input[type=text], #content input[type=number], #content input[type=url], #content input[type=email], #content input[type=password], #content input[type=search], #content select, #content textarea, .vTextField, .vURLField { border: 1px solid #7d8982; border-radius: 8px; font-family: inherit; font-size: 1rem; font-weight: 400; line-height: 1.5; max-width: 100%; min-height: 44px; padding: 8px 12px; }
+#content select[multiple], #content textarea { height: auto; }
+#content input[type=checkbox], #content input[type=radio] { accent-color: #043020; height: 1.25rem; width: 1.25rem; }
+.button, #content input[type=submit], #content input[type=button], #content .submit-row input, #content .submit-row a, #content button:not(.brandbar button), .object-tools a { border-radius: 999px; font: inherit; font-weight: 600; height: auto; line-height: 1.5; margin: 0; min-height: 44px; padding: 9px 24px; text-transform: none; }
+.submit-row { background: none; border: 0; gap: 12px; padding: 20px 0; }
+#content .object-tools a { align-items: center; background: none; border: 1px solid #043020; color: #043020; display: inline-flex; font-size: 1rem; letter-spacing: 0; text-transform: none; }
+#content .object-tools a:hover { background: #e5ffa6; }
+#content .submit-row a.closelink { align-items: center; display: inline-flex; }
+.model-campaign .object-tools { display: none; }
+:focus-visible { outline: 3px solid #0a5b3d; outline-offset: 2px; }
+
+/* The campaign: few fields side by side, in the same card as on the overview. */
+.model-campaign.change-form #campaign_form > div > fieldset:first-of-type { background: #e5ffa6; border-radius: 24px; padding: 12px 28px; }
+.model-campaign.change-form #campaign_form > div > fieldset:first-of-type .form-row { border: 0; }
+.model-campaign .form-row label { display: block; float: none; padding: 0 0 6px; width: auto; }
+.model-campaign .form-row .flex-container, .model-campaign .form-row .fieldBox { display: block; margin: 0; }
+.model-campaign .form-row .flex-container.form-multiline { display: grid; gap: 16px 32px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.model-campaign .form-row { border: 0; padding: 8px 0; }
+.model-campaign .form-row .help, .model-campaign .form-row > div > .help { margin: 6px 0 0; padding: 0; }
+#content .model-campaign input:not([type=checkbox]):not([type=submit]), .model-campaign #content form input:not([type=checkbox]):not([type=submit]):not([type=hidden]), .model-campaign #content select, .model-campaign #content textarea { width: 100%; }
+.model-campaign #id_signal_types label { align-items: center; display: inline-flex; font-weight: 400; gap: 10px; padding: 4px 0; }
+
+/* Wide tables scroll inside the page and never widen it. */
+#result_list td, #result_list th { padding: 12px 8px; }
+#content .results, #content .inline-group .tabular { max-width: 100%; overflow-x: auto; }
+#content .tabular input[type=text], #content .tabular .vTextField { width: 12rem; }
+#content .tabular .vURLField { width: 18rem; }
+#changelist { flex-direction: column; }
+#changelist .changelist-form-container { width: 100%; }
+#changelist-filter { flex: none; margin: 20px 0 0; padding: 0 16px 8px; width: 100%; }
+.dashboard #content, .dashboard .module table { width: 100%; }
+.dashboard #content-related { display: none; }  /* Each record has its own history. */
+
+/* Before signing in there is only the admin's own header. */
+#header { background: #043020; flex-wrap: wrap; gap: 0 12px; padding: 12px 24px; }
+#site-name, #site-name a:link, #site-name a:visited { color: #fff; font-size: 1.125rem; font-weight: 600; }
+.login #container { border: 1px solid #d5dcd7; border-radius: 24px; overflow: hidden; }
+.login #main > .content, .login #container > .content { padding: 24px; }
+.login #header { justify-content: space-between; }
+.login #header .language { margin: 0; }
+.login .submit-row { padding: 8px 0; }
+@media (max-width: 767px) {
+  .form-row { padding: 12px 0; }
+  .aligned .form-row > div { width: 100%; }
+}

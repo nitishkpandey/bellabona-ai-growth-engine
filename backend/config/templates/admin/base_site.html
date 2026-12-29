@@ -1,5 +1,7 @@
 {% extends "admin/base_site.html" %}
-{% load language worknav %}
+{% load language static worknav %}
+{% block dark-mode-vars %}{% endblock %}
+{% block responsive %}{{ block.super }}<link rel="stylesheet" href="{% static "planning/worknav.css" %}"><link rel="stylesheet" href="{% static "planning/staff.css" %}">{% endblock %}
 {% block nav-global %}{% language_switch %}{% endblock %}
-{% block header %}{{ block.super }}{% worknav %}{% endblock %}
+{% block header %}{% if has_permission %}{% worknav %}{% else %}{{ block.super }}{% endif %}{% endblock %}
 {% block messages %}{% if messages %}<ul class="messagelist">{% for message in messages %}<li{% if message.tags %} class="{{ message.tags }}"{% endif %}>{{ message|t|capfirst }}</li>{% endfor %}</ul>{% endif %}{% endblock %}

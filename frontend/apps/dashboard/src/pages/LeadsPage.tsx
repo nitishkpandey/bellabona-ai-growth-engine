@@ -16,9 +16,19 @@ export function LeadsPage() {
           <h1>{t("Saved runs")}</h1>
           <p className="intro">
             {t(
-              "Each run is one city and one persona, ranked and saved at one moment. Open a run to see its employers. Older runs never change.",
+              "One run is one city and one persona. Open it to see its employers. Research-ready is not a lead yet.",
             )}
           </p>
+          {runs.length > 0 ? (
+            <RunsTable runs={runs} />
+          ) : (
+            <p className="empty">
+              {t("No run is saved yet. Open the overview and choose “Rank and draft” for your city and persona.")}{" "}
+              <a href="/dashboard/">{t("Open the overview")}</a>
+            </p>
+          )}
+          <details>
+            <summary>{t("What the columns mean")}</summary>
           <dl className="terms">
             <div>
               <dt>{t("Research-ready")}</dt>
@@ -43,14 +53,7 @@ export function LeadsPage() {
               </dd>
             </div>
           </dl>
-          {runs.length > 0 ? (
-            <RunsTable runs={runs} />
-          ) : (
-            <p className="empty">
-              {t("No run is saved yet. Open the overview and choose “Rank and draft” for your city and persona.")}{" "}
-              <a href="/dashboard/">{t("Open the overview")}</a>
-            </p>
-          )}
+          </details>
           {total > runs.length && (
             <p>
               {t("These are the newest {shown} of {total} runs. The CRM table has all of them.", {
@@ -59,9 +62,6 @@ export function LeadsPage() {
               })}
             </p>
           )}
-          <p>
-            <a href="/admin/crm/campaignrun/">{t("Export a run as CSV")}</a>
-          </p>
         </>
       )}
     </Page>

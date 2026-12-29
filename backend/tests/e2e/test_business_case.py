@@ -182,7 +182,7 @@ def test_the_font_and_colours_of_the_brand_are_used(browse, live_server):
     for place, name, value in (
         ("h1", "fontSize", "60px"),
         ("h1", "fontWeight", "500"),
-        ("#rechner h2", "fontSize", "48px"),
+        ("#ergebnis h2", "fontSize", "48px"),
         (".lime", "backgroundColor", "rgb(229, 255, 166)"),
         (".cost:not(.lowest)", "backgroundColor", "rgb(2, 73, 48)"),
         (".cost.lowest", "backgroundColor", "rgb(231, 254, 101)"),

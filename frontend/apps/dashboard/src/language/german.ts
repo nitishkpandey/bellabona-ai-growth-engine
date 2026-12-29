@@ -89,8 +89,7 @@ export const german = {
   "Rank and draft for {city}, {persona}": "Sortieren und entwerfen für {city}, {persona}",
   "Ranks the research on file and writes drafts. Reads no website and sends nothing.":
     "Sortiert die gespeicherte Recherche und schreibt Entwürfe. Liest keine Website und sendet nichts.",
-  "This run is complete, but no employer in {city} is on file.":
-    "Dieser Lauf ist fertig, aber für {city} ist kein Arbeitgeber gespeichert.",
+  "There is no research on {city} in this database yet, so every number is 0.": "Zu {city} gibt es in dieser Datenbank noch keine Recherche, deshalb ist jede Zahl 0.",
   "Employers in estimated research order, not verified":
     "Arbeitgeber in geschätzter Reihenfolge, nicht bestätigt",
   "These are at most the first ten that are research-ready and the next ten that are not. The saved run holds all {number} employers.":
@@ -109,21 +108,23 @@ export const german = {
   "drafts on file": "Entwürfe",
   "Messages from this campaign’s runs for this city. Nothing is sent.":
     "Nachrichten aus den Läufen dieser Kampagne für diese Stadt. Es wird nichts gesendet.",
-  "Work in the other engines": "Arbeit in den anderen Bereichen",
-  "All campaigns together.": "Alle Kampagnen zusammen.",
+  "The demo has invented companies for Nürnberg and Bremen. To open it, stop the program with Ctrl+C and start it with ./dev demo.":
+    "Die Demo hat erfundene Firmen für Nürnberg und Bremen. Um sie zu öffnen, beende das Programm mit Strg+C und starte es mit ./dev demo.",
+  "What the columns mean": "Was die Spalten bedeuten",
+  "Also open": "Außerdem offen",
+  "Nothing yet.": "Noch nichts.",
 
   // Leads
   "Saved runs": "Gespeicherte Läufe",
   "Saved runs, newest first": "Gespeicherte Läufe, neueste zuerst",
-  "Each run is one city and one persona, ranked and saved at one moment. Open a run to see its employers. Older runs never change.":
-    "Jeder Lauf ist eine Stadt und eine Zielperson, zu einem Zeitpunkt sortiert und gespeichert. In einem Lauf stehen seine Arbeitgeber. Ältere Läufe ändern sich nie.",
+  "One run is one city and one persona. Open it to see its employers. Research-ready is not a lead yet.": "Ein Lauf ist eine Stadt und eine Zielperson. Öffne ihn, um seine Arbeitgeber zu sehen. Fertig recherchiert heißt noch nicht Lead.",
   "First written by this run. A repeated run keeps the earlier drafts, which count there.":
     "Zuerst in diesem Lauf geschrieben. Ein wiederholter Lauf behält die früheren Entwürfe, sie zählen dort.",
   "No run is saved yet. Open the overview and choose “Rank and draft” for your city and persona.":
     "Noch kein Lauf gespeichert. In der Übersicht „Sortieren und entwerfen“ für Stadt und Zielperson wählen.",
   "These are the newest {shown} of {total} runs. The CRM table has all of them.":
     "Das sind die neuesten {shown} von {total} Läufen. In der CRM-Tabelle stehen alle.",
-  "Export a run as CSV": "Einen Lauf als CSV exportieren",
+  "Download as CSV": "Als CSV herunterladen",
   "City and persona": "Stadt und Zielperson",
   Saved: "Gespeichert",
   "Research-ready": "Fertig recherchiert",
@@ -182,8 +183,7 @@ export const german = {
 
   // Outreach
   "Outreach drafts": "Entwürfe",
-  "One sequence per employer: three emails and three LinkedIn messages. A person reads and approves each one. Nothing is ever sent.":
-    "Eine Folge pro Arbeitgeber: drei E-Mails und drei LinkedIn-Nachrichten. Eine Person liest jede und gibt sie frei. Es wird nie etwas gesendet.",
+  "Three emails and three LinkedIn messages per employer. You approve each one. Nothing is ever sent.": "Drei E-Mails und drei LinkedIn-Nachrichten pro Arbeitgeber. Du gibst jede einzeln frei. Es wird nie etwas gesendet.",
   "for {target}": "für {target}",
   "for one employer": "für einen Arbeitgeber",
   "first written in one saved run": "zuerst in einem gespeicherten Lauf geschrieben",

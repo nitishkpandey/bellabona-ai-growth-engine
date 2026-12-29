@@ -305,7 +305,7 @@ def test_large_requests_are_refused_before_reading(client, db, settings):
 def test_privacy_text_says_where_entries_really_go(client, db, settings):
     local = client.get("/").content.decode()
     assert "Sie bleiben auf diesem Rechner" in local
-    assert "Sie werden nicht automatisch gelöscht" in local
+    assert "Nach 14 Tagen werden sie gelöscht, sobald dort jemand die Anfragen öffnet" in local
     settings.HOSTING = HOSTING
     for path in ("/", "/bericht/", "/danke/"):
         page = client.get(path, views.SETTINGS["examples"]).content.decode()

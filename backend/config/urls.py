@@ -10,6 +10,7 @@ urlpatterns = [
     path("api/v1/overview/", campaigns.overview, name="api-overview"),
     path("api/v1/leads/", leads.runs, name="api-leads"),
     path("api/v1/leads/<uuid:run>/", leads.run_detail, name="api-run"),
+    path("api/v1/leads/<uuid:run>/export/", leads.export, name="api-run-export"),
     path("api/v1/leads/<uuid:run>/<int:result>/", leads.employer, name="api-employer"),
     path("api/v1/outreach/", outreach.drafts, name="api-outreach"),
     path("api/v1/outreach/<int:draft>/", outreach.draft_detail, name="api-draft"),

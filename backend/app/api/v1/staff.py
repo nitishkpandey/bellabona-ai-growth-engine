@@ -68,6 +68,10 @@ def may(user, permission: str) -> bool:
     return user.has_perm(permission)
 
 
+def shown_name(user) -> str:
+    return user.get_short_name() or user.get_username()
+
+
 def web_link(address: str) -> str | None:
     """Only a web address may become a link on a page."""
     return address if address.lower().startswith(("https://", "http://")) else None
@@ -81,7 +85,8 @@ def answers(fit: str) -> list[dict]:
 
 def frame(user) -> dict:
     return {
-        "user": user.get_username(),
+        "user": user.get_username(),  # Who a change is credited to.
+        "name": shown_name(user),
         "sections": [
             {"key": section.key, "label": t(section.label), "url": section_url(section)}
             for section in sections_for(user)

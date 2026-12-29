@@ -27,7 +27,7 @@ def _explain(error: ValidationError) -> str:
 # --- campaign ------------------------------------------------------------------------------
 
 
-def _campaign_values(data: dict) -> dict:
+def campaign_values(data: dict) -> dict:
     allowed = {*Campaign.PLAIN, *Campaign.LATER, "offer", "weights"}
     required = {*Campaign.PLAIN, "offer", "weights"}
     if unknown := set(data) - allowed:
@@ -52,7 +52,7 @@ def import_campaign(path: Path, update: bool = False) -> str:
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise ImportProblem("The campaign file must contain named settings.")
-    values = _campaign_values(data)
+    values = campaign_values(data)
     campaign = Campaign.objects.filter(version=values["version"]).first()
     if campaign and campaign.as_settings() == data:
         return f"Campaign {campaign.version}: unchanged."

@@ -53,7 +53,8 @@
         : "number" in field.dataset ? swapped(field.value)
         : field.classList.contains("vDateField") ? otherDay(field.value) : field.value;
     }
-    const kept = { path: location.pathname, at: Date.now(), rows, values, down: window.scrollY };
+    const open = [...document.querySelectorAll("details")].map((part) => part.open);
+    const kept = { path: location.pathname, at: Date.now(), rows, open, values, down: window.scrollY };
     try { sessionStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* Then nothing is kept. */ }
     location.assign(link.href);
   }
@@ -68,7 +69,7 @@
     for (const item of document.querySelectorAll("[data-en][data-de]")) {
       item.textContent = item.dataset[language];
     }
-    document.querySelector(".worknav").lang = language;
+    document.querySelector(".workbar").lang = language;
   }
 
   function arrive() {
@@ -80,6 +81,9 @@
     if (!kept || kept.path !== location.pathname) return;
     if (Date.now() - kept.at > SECONDS * 1000) return;
     addRows(kept.rows);
+    document.querySelectorAll("details").forEach((part, place) => {
+      part.open ||= Boolean(kept.open[place]);
+    });
     for (const [name, field] of Object.entries(fields())) {
       if (!(name in kept.values)) continue;
       const value = kept.values[name];

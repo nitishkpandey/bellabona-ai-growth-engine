@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { Nobody } from "../../components/Nobody";
 import { StaffForm } from "../../components/StaffForm";
 import { Synthetic } from "../../components/Synthetic";
 import { EmployerTable } from "../../components/tables/EmployerTable";
@@ -25,6 +26,7 @@ export function CampaignPanel({ campaign }: { campaign: Campaign }) {
         </div>
         {saved && <Counts campaign={saved} />}
       </div>
+      {saved?.companies === 0 && <Nobody city={city} />}
       {campaign.notes.map((note) => (
         <p className="note" key={note}>
           {note}
@@ -68,13 +70,6 @@ function SavedRun({ campaign }: { campaign: SavedCampaign }) {
         </time>
       </p>
       {campaign.synthetic && <Synthetic />}
-      {campaign.companies === 0 && (
-        <p>
-          {t("This run is complete, but no employer in {city} is on file.", {
-            city: campaign.city,
-          })}
-        </p>
-      )}
       {campaign.links.run && (
         <a className="main" href={campaign.links.run}>
           {t("Open this saved run")}

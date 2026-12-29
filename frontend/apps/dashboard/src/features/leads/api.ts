@@ -16,7 +16,7 @@ export interface Run {
   qualified: number | null;
   drafts: number | null;
   approved: number | null;
-  links: { drafts: string | null; record: string };
+  links: { drafts: string | null; export: string | null; record: string };
 }
 
 export interface EmployerRow {

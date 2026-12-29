@@ -17,7 +17,7 @@ export function EmployerTable({ employers }: { employers: Employer[] }) {
         </tr>
       </thead>
       <tbody role="rowgroup">
-        {employers.map(({ id, name, state, checks, evidence, missing, url }) => (
+        {employers.map(({ id, name, state, checks, missing, url }) => (
           <tr role="row" key={id} data-state={state}>
             <th role="rowheader" scope="row">
               <a href={url}>{name}</a>
@@ -27,7 +27,6 @@ export function EmployerTable({ employers }: { employers: Employer[] }) {
             </td>
             <td role="cell" data-label={t("Fit")}>
               <Checks checks={checks} />
-              {evidence && <small>{evidence}</small>}
             </td>
             <td role="cell" data-label={t("Missing facts")}>
               {missing || t("None")}

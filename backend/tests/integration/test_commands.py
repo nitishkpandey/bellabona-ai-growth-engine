@@ -20,7 +20,7 @@ def test_run_scoring_prints_the_coverage_warning(research, run_command):
 def test_campaign_must_be_named_when_there_are_several(campaign):
     campaign.pk, campaign.version = None, "second"
     campaign.save()
-    with pytest.raises(CommandError, match="nuernberg-v2, second"):
+    with pytest.raises(CommandError, match="nuernberg, second"):
         call_command("run_scoring")
 
 

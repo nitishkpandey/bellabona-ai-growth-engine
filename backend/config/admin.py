@@ -1,11 +1,11 @@
-"""The CRM's start page: one overview of all four engines above the usual list of tables."""
+"""The CRM's start page: the list of tables, with an overview while no dashboard is built."""
 
 from django.contrib import admin
 from django.contrib.admin.apps import AdminConfig
 from django.shortcuts import redirect
 from django.urls import path, reverse
 
-from crm.language import t_lazy, translate_admin_names, translate_model_names
+from crm.language import t, t_lazy, translate_admin_names, translate_model_names
 
 
 class OverviewSite(admin.AdminSite):
@@ -15,8 +15,14 @@ class OverviewSite(admin.AdminSite):
     enable_nav_sidebar = False  # Every page has the six sections instead. The start page has all.
 
     def index(self, request, extra_context=None):
+        from planning.navigation import is_built  # Needs the settings.
         from planning.overview import overview  # Needs the models, which load after this module.
 
+        if is_built():  # The dashboard is the overview, so the tables are enough here.
+            context = {"title": t("All CRM tables"), **(extra_context or {})}
+            response = super().index(request, context)
+            response.template_name = "admin/index.html"
+            return response
         context = {"overview": overview(request.user), **(extra_context or {})}
         return super().index(request, context)
 

@@ -1,4 +1,5 @@
 import { Page } from "../components/layout/Page";
+import { Nobody } from "../components/Nobody";
 import { Synthetic } from "../components/Synthetic";
 import type { RunAnswer } from "../features/leads/api";
 import { RunEmployers } from "../features/leads/RunEmployers";
@@ -62,11 +63,12 @@ export function RunPage({ run: id }: { run: string }) {
             {employers.length > 0 ? (
               <RunEmployers run={run} employers={employers} />
             ) : (
-              <p>
-                {t("This run is complete, but no employer in {city} is on file.", { city: run.city })}
-              </p>
+              <Nobody city={run.city} />
             )}
-            <p>
+            <p className="more">
+              {employers.length > 0 && run.links.export && (
+                <a href={run.links.export}>{t("Download as CSV")}</a>
+              )}
               <a href={run.links.record}>{t("Settings of this run in the CRM tables")}</a>
             </p>
           </>

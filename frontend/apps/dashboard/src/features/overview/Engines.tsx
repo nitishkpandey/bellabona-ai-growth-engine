@@ -6,16 +6,16 @@ export function Engines({ engines }: { engines: Engine[] }) {
   if (engines.length === 0) return null;
   return (
     <section className="engines" aria-labelledby="engines">
-      <h2 id="engines">{t("Work in the other engines")}</h2>
-      <p>{t("All campaigns together.")}</p>
+      <h2 id="engines">{t("Also open")}</h2>
       <div>
         {engines.map(({ title, url, facts, links }) => (
           <article key={title}>
             <h3>
               <a href={url}>{title}</a>
             </h3>
+            {facts.every(({ count }) => count === 0) && <p>{t("Nothing yet.")}</p>}
             <ul>
-              {facts.map(({ label, count }) => (
+              {facts.filter(({ count }) => count > 0).map(({ label, count }) => (
                 <li key={label}>
                   {label} <b>{count}</b>
                 </li>

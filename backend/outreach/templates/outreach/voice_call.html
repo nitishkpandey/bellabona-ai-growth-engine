@@ -9,11 +9,14 @@
 <script src="{% static 'outreach/voice_call.js' %}" defer></script>
 </head>
 <body data-base="{% url 'admin:outreach_voicecall_talk' call.pk %}" data-token="{{ csrf_token }}" data-turn="{{ call.state.turn|default:0 }}">
-{% if call.ended_at %}{% worknav switch="page" %}{% else %}{% worknav switch="in place" %}{% endif %}
+{% if call.ended_at %}{% worknav %}{% else %}{% worknav in_place=True %}{% endif %}
 {{ words.script|json_script:"words" }}
+<main>
+<h1>{{ words.title }} {{ call.pk }}</h1>
 <p class="test"><strong>{{ words.simulation }}</strong> {{ words.invented }} {{ call.site.company.name }}. {{ words.private }}</p>
-<p><strong>{{ words.spoken }}</strong></p>
+<p>{{ words.spoken }}</p>
 {% if not call.ended_at %}
+<div class="talk">
 <p id="missing" class="test" hidden></p>
 <p id="status" role="status">{{ words.microphone_off }}</p>
 {% if call.consent_at %}
@@ -33,6 +36,7 @@
 <p id="deletion"{% if not call.consent_at %} hidden{% endif %}>
   <button id="delete">{{ words.delete }}</button>
 </p>
+</div>
 <ol id="log" aria-live="polite"></ol>
 {% else %}
 <p>{{ words.already }} {{ outcome }}. {{ words.again }} <a href="{% url 'admin:outreach_voicecall_changelist' %}">{{ words.list }}</a>.</p>
@@ -48,5 +52,6 @@
 <p id="summary">{{ summary }}</p>
 <p><a href="{% url 'admin:outreach_voicecall_change' call.pk %}">{{ words.crm }}</a></p>
 </section>
+</main>
 </body>
 </html>

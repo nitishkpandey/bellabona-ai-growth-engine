@@ -131,7 +131,7 @@ class Campaign(ValidatedModel):
         ]
 
     def __str__(self):
-        return f"{self.version} ({self.city})"
+        return f"{self.city}, {self.persona}"
 
     def clean(self):
         # These settings are merged into the snapshot, so they must not replace a checked one.
@@ -416,7 +416,7 @@ class CampaignRun(ImmutableModel):
 
     def __str__(self):
         when = self.created_at.strftime("%Y-%m-%d %H:%M:%S")
-        return f"{self.campaign_version}, {self.data_class}, {when} UTC"
+        return f"{self.settings['city']}, {self.settings['persona']}, {when} UTC"
 
 
 class ScoreResult(ImmutableModel):

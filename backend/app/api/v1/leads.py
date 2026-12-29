@@ -2,10 +2,11 @@
 
 GET /api/v1/leads/                      the newest saved runs with what each one produced
 GET /api/v1/leads/<run>/                one run and its employers
+GET /api/v1/leads/<run>/export/         the same run as CSV
 GET /api/v1/leads/<run>/<result>/       one employer with evidence, reasons and missing facts
 
-Every answer also has "user", "sections" and "logout_url", as in campaigns.py. All of it comes
-from the saved run, which never changes. Only the numbers of drafts and contacts are those of
+Every answer also has "user", "name", "sections" and "logout_url", as in campaigns.py. All of it
+comes from the saved run, which never changes. Only the numbers of drafts and contacts are those of
 today. A value that this person may not see in the admin is null. 401 without a login, 403
 without the right to see runs or employers, 404 for a run or employer that does not exist.
 """
@@ -13,13 +14,14 @@ without the right to see runs or employers, 404 for a run or employer that does 
 from urllib.parse import urlencode
 from uuid import UUID
 
-from django.http import HttpRequest, JsonResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.urls import reverse
 
 from crm.history import with_counts
 from crm.language import t, word
 from crm.models import CampaignRun, DataClass, ScoreResult
 from discovery.models import ResearchRank
+from engines.lead_engine.export import run_to_csv
 
 from .staff import answers, frame, may, staff_reads, web_link
 
@@ -107,6 +109,17 @@ def employer(request: HttpRequest, run: UUID, result: int) -> JsonResponse:
     )
 
 
+@staff_reads(SEE_RUNS, SEE_EMPLOYERS, SEE_CONTACTS)
+def export(request: HttpRequest, run: UUID) -> HttpResponse:
+    """The run as a table for a spreadsheet. It names contacts, so not everybody may."""
+    found = CampaignRun.objects.filter(pk=run).first()
+    if not found:
+        return _missing("This saved run does not exist.")
+    answer = HttpResponse(run_to_csv(found), content_type="text/csv; charset=utf-8")
+    answer["Content-Disposition"] = f'attachment; filename="{found.data_class}-run-{run}.csv"'
+    return answer
+
+
 def _missing(text: str) -> JsonResponse:
     return JsonResponse({"error": t(text)}, status=404)
 
@@ -135,6 +148,9 @@ def _run(run, user) -> dict:
         "approved": run.approved_count if drafts else None,
         "links": {
             "drafts": f"{reverse('dashboard-outreach')}?run={run.pk}" if drafts else None,
+            "export": reverse("api-run-export", args=[run.pk])
+            if employers and may(user, SEE_CONTACTS)
+            else None,
             "record": reverse("admin:crm_campaignrun_change", args=[run.pk]),
         },
     }

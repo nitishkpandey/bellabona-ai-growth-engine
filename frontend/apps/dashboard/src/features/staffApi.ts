@@ -12,6 +12,8 @@ export interface Link {
 
 export interface Frame {
   user: string;
+  /** What to call this person. `user` is the account. */
+  name: string;
   sections: (Link & { key: Section })[];
   logout_url: string;
 }

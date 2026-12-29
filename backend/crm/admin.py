@@ -8,6 +8,7 @@ from django.contrib.auth.models import PermissionsMixin
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.http import HttpResponse
+from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -15,10 +16,12 @@ from django.utils.html import format_html, format_html_join
 
 from engines.lead_engine.export import run_to_csv
 from engines.lead_engine.verification import run_campaign
+from planning.navigation import overview_url
 
 from .coverage import same_place
+from .forms import CampaignForm
 from .history import with_counts
-from .language import t, word
+from .language import t, t_lazy, word
 from .models import (
     Campaign,
     CampaignRun,
@@ -84,23 +87,73 @@ def _known_area(campaign) -> tuple[str, str, str] | None:
 
 @admin.register(Campaign)
 class CampaignAdmin(admin.ModelAdmin):
+    form = CampaignForm
     formfield_overrides = HTTPS_LINKS
-    list_display = (
-        "version",
-        "city",
-        "persona",
-        "min_employees_at_site",
-        "max_employees_at_site",
-        "mode",
-        "updated_at",
+    list_display = ("city", "persona", "min_employees_at_site", "updated_at")
+    fieldsets = (
+        (None, {"fields": (("city", "persona"),)}),
+        (
+            t_lazy("Which companies fit"),
+            {
+                "fields": (
+                    ("min_employees_at_site", "max_employees_at_site"),
+                    "industries",
+                    "signal_types",
+                )
+            },
+        ),
+        (
+            t_lazy("Offer"),
+            {"fields": (("offer_min_cents", "offer_max_cents"), "offer_cta")},
+        ),
+        (
+            t_lazy("Points for the qualification, 100 in total"),
+            {
+                "classes": ["collapse"],
+                "fields": (
+                    ("weight_local_size", "weight_lunch_gap", "weight_attendance"),
+                    ("weight_signals", "weight_buyer", "weight_delivery"),
+                ),
+            },
+        ),
+        (
+            t_lazy("Where the research comes from"),
+            {
+                "classes": ["collapse"],
+                "fields": (
+                    "region",
+                    ("source_city", "source_region"),
+                    "candidate_source",
+                    "regional_extract",
+                ),
+            },
+        ),
     )
-    readonly_fields = ("mode", "updated_at")
     actions = ("score_research", "score_synthetic")
+
+    def get_fieldsets(self, request, obj=None):
+        """A new campaign needs its own region and sources, so they are open there."""
+        parts = list(super().get_fieldsets(request, obj))
+        name, area = parts[-1]
+        return parts if obj else [*parts[:-1], (name, {"fields": area["fields"]})]
+
+    def render_change_form(self, request, context, *args, obj=None, **kwargs):
+        title = t("Change city or persona") if obj else t("New campaign")
+        context |= {"title": title, "subtitle": None}
+        context |= {"show_save_and_add_another": False, "show_save_and_continue": False}
+        context |= {"show_delete": False}  # Saved runs belong to it.
+        return super().render_change_form(request, context, *args, obj=obj, **kwargs)
+
+    def response_post_save_change(self, request, obj):
+        """Back to the overview, where the next step is to rank for the new choice."""
+        return redirect(overview_url(obj.pk))
+
+    response_post_save_add = response_post_save_change
 
     def save_model(self, request, obj, form, change):
         """A new city brings its own region and source, if this campaign has research there."""
         areas = {"region", "source_city", "source_region"} & set(form.changed_data)
-        if "city" in form.changed_data and not areas and (known := _known_area(obj)):
+        if change and "city" in form.changed_data and not areas and (known := _known_area(obj)):
             obj.region, obj.source_city, obj.source_region = known
             text = f"Region and research source now follow the research on file for {obj.city}."
             messages.info(request, text)
@@ -230,7 +283,7 @@ class CampaignRunAdmin(ReadOnlyAdmin):
     )
     list_display_links = ("open_run",)
     ordering = ("-created_at",)
-    list_filter = ("data_class", "campaign_version")
+    list_filter = ("data_class",)
     fields = (
         "sites",
         "drafts",
@@ -239,12 +292,11 @@ class CampaignRunAdmin(ReadOnlyAdmin):
         "saved",
         "records",
         "coverage_warning",
-        "campaign_version",
         "data_class",
         "remarks",
         "settings",
     )
-    technical = ("campaign_version", "data_class", "remarks", "settings")
+    technical = ("data_class", "remarks", "settings")
     readonly_fields = fields
     related = {
         "sites": "crm.view_scoreresult",

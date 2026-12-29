@@ -141,6 +141,28 @@ class CalculatorForm(forms.Form):
     def people_fields(self) -> list[forms.BoundField]:
         return [self[n] for n in ("headcount", "attendance", "participation", "working_days")]
 
+    # Usually zero, so they wait folded up below the three options.
+    RARE = ("delivery_fixed", "allowance_fixed")
+
+    @property
+    def usual_fields(self) -> list[tuple[str, list[forms.BoundField]]]:
+        return [
+            (name, [field for field in fields if field.name not in self.RARE])
+            for name, fields in self.option_fields
+        ]
+
+    @property
+    def rare_fields(self) -> list[tuple[str, forms.BoundField]]:
+        return [
+            (name, f) for name, fields in self.option_fields for f in fields if f.name in self.RARE
+        ]
+
+    @property
+    def rare_used(self) -> bool:
+        return self.is_bound and any(
+            field.errors or self.cleaned_data.get(field.name) for _, field in self.rare_fields
+        )
+
     @property
     def option_fields(self) -> list[tuple[str, list[forms.BoundField]]]:
         return [

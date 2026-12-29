@@ -59,7 +59,7 @@ def test_the_documented_answer(demo, admin_client):  # noqa: F811
     assert answer["Content-Type"] == "application/json"
     assert "no-store" in answer["Cache-Control"]
     whole = answer.json()
-    names = {"user", "sections", "logout_url", "may_see_campaigns", "campaigns", "engines"}
+    names = {"user", "name", "sections", "logout_url", "may_see_campaigns", "campaigns", "engines"}
     assert set(whole) == names
     (campaign,) = whole["campaigns"]
     assert core(campaign) == {

@@ -5,13 +5,11 @@
 <div class="hero">
 <h1>{% if city %}{% t "What does lunch cost for your office in {city}?" city=city %}{% else %}{% t "What does lunch cost for your office?" %}{% endif %}</h1>
 <div>
-<p class="lead">{% t "Own canteen, delivered office lunch or meal allowance: see with your own numbers what the company pays per month, and where the comparison turns. At once and without signing up." %}</p>
-<a class="button" href="#rechner">{% t "Go to the calculator" %}</a>
+<p class="lead">{% t "Compare a canteen, delivered lunch and a meal allowance with your own numbers. Without signing up." %}</p>
 </div>
 </div>
 
 <div class="panel" id="rechner">
-<h2>{% t "Calculate with your numbers" %}</h2>
 <form method="get" action="{% url 'inbound-form' %}#ergebnis" novalidate>
 {% if english %}<input type="hidden" name="lang" value="en">{% endif %}
 {% if creative_id %}<input type="hidden" name="creative_id" value="{{ creative_id }}" id="calc_creative_id">{% endif %}
@@ -19,11 +17,15 @@
 <fieldset><legend>{% t "Your team" %}</legend>
 <div class="fields team">{% for field in calculator.people_fields %}{% include "inbound/_field.html" %}{% endfor %}</div>
 </fieldset>
-<h3 class="step">{% t "Three options" %}</h3>
-{% if not calculator.is_bound %}<p class="examples">{% t "All fields hold example values. The costs are not market prices, so please replace them with your own." %}</p>{% endif %}
-<div class="options">{% for name, fields in calculator.option_fields %}
+<h3 class="step">{% t "What it costs the company" %}</h3>
+{% if not calculator.is_bound %}<p class="examples">{% t "These are example values, not market prices. Please enter your own." %}</p>{% endif %}
+<div class="options">{% for name, fields in calculator.usual_fields %}
 <div class="option" role="group" aria-labelledby="option_{{ forloop.counter }}"><h4 id="option_{{ forloop.counter }}">{{ name }}</h4>{% for field in fields %}{% include "inbound/_field.html" %}{% endfor %}</div>{% endfor %}
 </div>
+<details class="rare"{% if calculator.rare_used %} open{% endif %}>
+<summary>{% t "Add fixed costs for delivery or the allowance" %}</summary>
+<div class="fields">{% for name, field in calculator.rare_fields %}<div role="group" aria-label="{{ name }}"><h4>{{ name }}</h4>{% include "inbound/_field.html" %}</div>{% endfor %}</div>
+</details>
 <button type="submit">{% if cta and not english %}{{ cta }}{% else %}{% t "Compare costs" %}{% endif %}</button>
 </form>
 </div>
@@ -48,11 +50,11 @@
 {% endif %}
 
 <section class="pink" id="anfrage">
+<details class="fold"{% if result or form.is_bound %} open{% endif %}>
+<summary><h2>{% t "Talk about the business case" %}</h2></summary>
 <div class="request">
 <div>
-<h2>{% t "Talk about the business case" %}</h2>
 <p class="lead">{% t "Leave your details if you would like to go through the comparison with somebody." %}</p>
-<h3>{% t "What happens with your details" %}</h3>
 {% include "inbound/_privacy.html" %}
 </div>
 <form class="panel" method="post" action="{% url 'inbound-form' %}{% if query %}?{{ query }}{% endif %}#anfrage" novalidate>
@@ -69,5 +71,6 @@
 <button type="submit">{% t "Save the request" %}</button>
 </form>
 </div>
+</details>
 </section>
 {% endblock %}

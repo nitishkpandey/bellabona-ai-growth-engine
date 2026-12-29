@@ -204,7 +204,8 @@ class Operator:
     def change_campaign(self, **values):
         self.home().get_by_role("link", name="Change city or persona").click()
         for name, value in values.items():
-            self.page.fill(f"#id_{name}", value)
+            field = self.page.locator(f"#id_{name}")
+            field.select_option(value) if name == "persona" else field.fill(value)
         self.follow(self.page.locator("[name=_save]"))
         self.home()
 
@@ -262,7 +263,7 @@ def operator(app, voice, browser):
 def test_the_overview_leads_to_all_engines_and_the_launch_plan(operator):
     page = operator.home()
     assert page.url == HOME
-    for name in ("Launch plan", "All saved runs", "Outreach drafts", "Simulated voice calls"):
+    for name in ("Launch plan", "All saved runs", "Outreach drafts", "Voice"):
         assert page.get_by_role("link", name=name, exact=True).count() == 1
     for name in ("Ads", "Lunch calculator requests", "Open the calculator page"):
         assert page.get_by_role("main").get_by_role("link", name=name, exact=True).count() == 1
@@ -341,7 +342,7 @@ def test_an_approval_survives_a_reload_and_nothing_is_sent(operator):
 )
 def test_a_simulated_call_ends_in_the_crm(operator, language, said, record, deleted):
     page = operator.home()
-    operator.follow(page.get_by_role("link", name="Simulated voice calls"))
+    operator.follow(page.get_by_role("link", name="Voice", exact=True))
     page.get_by_label(language, exact=True).check()
     operator.follow(page.get_by_role("button", name="Start a simulated call for Nürnberg, HR"))
     page.click("#begin")
@@ -427,7 +428,7 @@ def test_a_calculator_request_reaches_the_crm(operator):
     assert row.count() == 1 and row.locator("[data-task]").inner_text() == "Open"
     row.get_by_role("button", name="Mark as done").click()
     row.locator("[data-task=done]").wait_for()
-    operator.follow(operator.home().get_by_role("link", name="Follow-up tasks").first)
+    page.goto(f"{CRM}inbound/followuptask/")
     row = page.locator("#result_list tbody tr", has_text="Testfirma Walkthrough")
     assert row.count() == 1 and "Done" in row.inner_text()
     operator.note("14-follow-up", row.inner_text())
@@ -498,7 +499,7 @@ def test_a_restart_keeps_everything_and_explains_a_missing_voice(app, operator, 
     operator.follow(page.get_by_role("link", name="Lunch calculator requests"))
     page.locator("[data-status]").wait_for()
     assert "Testfirma Walkthrough" in operator.text()
-    operator.follow(operator.home().get_by_role("link", name="Simulated voice calls"))
+    operator.follow(operator.home().get_by_role("link", name="Voice", exact=True))
     page.get_by_role("radio", name="Deutsch").check()
     operator.follow(page.get_by_role("button", name="Start a simulated call for Nürnberg, HR"))
     page.wait_for_selector("#missing:visible")

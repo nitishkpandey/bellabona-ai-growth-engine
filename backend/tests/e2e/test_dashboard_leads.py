@@ -63,7 +63,9 @@ def leads(operator, browser):  # noqa: F811
 
 def test_from_the_list_to_an_employer_and_back_to_the_same_campaign(leads):
     seen = leads.open(LEADS)
-    assert "Not a lead yet" in seen and "Research alone never reaches" in seen
+    assert "Research-ready is not a lead yet" in seen
+    leads.page.get_by_text("What the columns mean").click()
+    assert "Research alone never reaches" in leads.page.locator("main").inner_text()
     assert "Invented demo data" in seen
     leads.follow("Nürnberg, HR")
     assert leads.page.url == f"{LEADS}{leads.run}/"
@@ -119,10 +121,11 @@ def test_empty_unranked_and_hidden_values_are_told_apart(leads):
     assert "None on file" in empty.inner_text() and "Not ranked" not in empty.inner_text()
     assert "Not visible to you" in hidden.inner_text() and "Invented" not in hidden.inner_text()
     assert "newest 3 of 150 runs" in seen
-    export = leads.page.get_by_role("link", name="Export a run as CSV")
-    assert leads.page.request.get(CRM + "crm/campaignrun/").ok
-    assert export.get_attribute("href") == "/admin/crm/campaignrun/"
     leads.page.unroute(API)
+    leads.open(f"{LEADS}{leads.run}/")
+    export = leads.page.get_by_role("link", name="Download as CSV").get_attribute("href")
+    table = leads.page.request.get(CRM.replace("/admin/", "") + export)
+    assert table.headers["content-type"].startswith("text/csv")
     nothing = json.dumps({**leads.list, "runs": [], "total": 0})
     leads.page.route(API, lambda route: route.fulfill(body=nothing))
     assert "No run is saved yet" in leads.open(LEADS)

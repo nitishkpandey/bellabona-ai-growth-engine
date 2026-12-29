@@ -116,6 +116,7 @@ def test_the_public_site_from_link_to_saved_lead_and_restart(site):
 
         def ask(page, email):
             page.goto(f"{site.url}/?creative_id=SIM-07")
+            page.locator("#anfrage summary").first.click()
             page.get_by_label("Name").fill("Erika Beispiel")
             page.get_by_label("Unternehmen").fill("Musterwerk Test GmbH")
             page.get_by_label("E-Mail").fill(email)
@@ -125,6 +126,7 @@ def test_the_public_site_from_link_to_saved_lead_and_restart(site):
 
         page = visitor("203.0.113.9")
         page.goto(f"{site.url}/?creative_id=SIM-07")
+        page.locator("#anfrage summary").first.click()
         assert "Test Operator" in page.locator("#anfrage").inner_text()
         page.locator("#rechner button").click()
         assert "3.600,00" in page.locator("#ergebnis table").inner_text()

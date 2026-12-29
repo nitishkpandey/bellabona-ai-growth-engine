@@ -1,5 +1,6 @@
-{% load language worknav %}{% page_language as shown_in %}{% if shown_in == "de" %}{% t "This document is only available in English." as note %}{% worknav switch="page" note=note %}{% else %}{% worknav switch="page" %}{% endif %}<style>
-html { padding-top: 60px; }
+{% load language worknav %}{% page_language as shown_in %}{% if shown_in == "de" %}{% t "This document is only available in English." as note %}{% worknav note=note %}{% else %}{% worknav %}{% endif %}<style>
+html { padding-top: {% if shown_in == "de" %}155px{% else %}115px{% endif %}; }
 .workbar { left: 0; position: absolute; right: 0; top: 0; }
+@media (max-width: 767px) { html { padding-top: {% if shown_in == "de" %}270px{% else %}230px{% endif %}; } }
 @media print { html { padding-top: 0; } }
 </style>

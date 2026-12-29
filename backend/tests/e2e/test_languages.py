@@ -61,9 +61,10 @@ SAME = re.compile(
     r"|Testweg.*|Testfirma.*|Test Person|test@example\.com|(\w+\.)?example\.com|https://.*"
     r"|Leads( \| .*)?|Leads?:?|Details|Growth Engine|(Name|Status|Version|Region|Format):?|CRM"
     r"|[›#\d ]*demo-\w+( \(simulated\)|, HR, \w+ step \d)?"
-    r"|› (Demo|DEMO|nuernberg).*|\(?nuernberg-v2.*"
+    r"|› (Demo|DEMO|Nürnberg, HR).*|Nürnberg, HR(, [-\d]+ [:\d]+ UTC)?"
     r"|sequence-de-1|demo-simulated, DEMO-HR-\d.*"
     r"|[0-9a-f]{16}|[0-9a-f-]{36}|Personalleiterin|Contact 1|Filter|Video|Meta|Simulation"
+    r"|\w+ Manager|Procurement|Managing Director"
     r"|LinkedIn.*|Deutsch|English|[\W\d_]*|\w"
 )
 
@@ -428,3 +429,14 @@ def test_dates_and_added_rows_of_a_crm_form_survive_and_can_be_saved(switched):
     page.locator("[name=_continue]").click()
     page.locator(".messagelist .success").wait_for()
     assert page.locator(f"{new}checked_on]").input_value() == "27.12.2026"
+
+
+def test_the_login_page_shows_which_language_is_chosen(switched):
+    page = switched.page
+    page.context.clear_cookies(name="sessionid")
+    page.goto(CRM)
+    for language in ("English", "Deutsch"):
+        page.locator(".language a", has_text=language).click()
+        chosen = page.locator(".language a[aria-current]", has_text=language)
+        chosen.wait_for()
+        assert chosen.evaluate("item => getComputedStyle(item).fontWeight") == "700"

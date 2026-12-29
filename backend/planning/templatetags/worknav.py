@@ -20,11 +20,10 @@ def _active(place: str) -> Section | None:
 
 
 @register.inclusion_tag("planning/worknav.html", takes_context=True)
-def worknav(context, switch: str = "", note: str = "") -> dict:
+def worknav(context, in_place: bool = False, note: str = "") -> dict:
     """Only the sections this person may open. Nothing without a staff login.
 
-    `switch` adds the choice of language on pages without the admin's header: "page" or, while a
-    call is running, "in place".
+    `in_place` is for a running call: another language must not load the page again.
     """
     request = context.get("request")
     user = getattr(request, "user", None)
@@ -42,8 +41,8 @@ def worknav(context, switch: str = "", note: str = "") -> dict:
         links.append({**names, "url": url, "current": current})
     return {
         "links": links,
-        "switch": switch,
+        "name": user.get_short_name() or user.get_username(),
         "note": note,
-        "in_place": switch == "in place",
+        "in_place": in_place,
         "request": request,
     }

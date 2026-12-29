@@ -188,7 +188,9 @@ def test_no_run_and_an_empty_run_look_different(dashboard):
     dashboard.open()
     assert dashboard.numbers() == (0, 0, 0, 0)
     seen = dashboard.page.locator("main").inner_text()
-    assert "no employer in Nürnberg is on file" in seen and "No data source covers it." in seen
+    assert (
+        "no research on Nürnberg in this database" in seen and "No data source covers it." in seen
+    )
 
 
 def test_no_campaign_or_no_right_to_see_one(dashboard):

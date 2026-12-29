@@ -27,7 +27,7 @@ export function Shell({ frame, section, children }: Props) {
         <LanguageSwitch />
         {frame && (
           <StaffForm action={frame.logout_url}>
-            <span>{frame.user}</span>
+            <span>{frame.name}</span>
             <button type="submit">{t("Sign out")}</button>
           </StaffForm>
         )}
