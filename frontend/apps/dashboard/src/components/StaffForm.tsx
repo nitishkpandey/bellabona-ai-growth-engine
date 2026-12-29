@@ -1,7 +1,7 @@
 import type { ReactNode, SubmitEvent } from "react";
 
 /** The token at this moment: signing in again, also in another tab, replaces it. */
-function currentToken(): string {
+export function currentToken(): string {
   return /(?:^|; )csrftoken=([^;]*)/.exec(document.cookie)?.[1] ?? "";
 }
 

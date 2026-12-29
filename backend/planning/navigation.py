@@ -24,12 +24,19 @@ SECTIONS = (
         ("crm/", "discovery/"),
         "dashboard-leads",
     ),
-    Section("Outreach", "outreach_draft_changelist", "outreach.view_draft", ("outreach/",)),
+    Section(
+        "Outreach",
+        "outreach_draft_changelist",
+        "outreach.view_draft",
+        ("outreach/",),
+        "dashboard-outreach",
+    ),
     Section(
         "Voice",
         "outreach_voicecall_changelist",
         "outreach.view_voicecall",
         ("outreach/voicecall/", "outreach/simulatedbooking/"),
+        "dashboard-voice",
     ),
     Section(
         "Creatives",

@@ -240,15 +240,16 @@ class Operator:
             assert (int(shown.inner_text()) if shown.count() else None) == campaign[name]
 
     def drafts(self):
-        """Who the listed drafts are for: company, city and persona of every row."""
+        """Who the listed drafts are for: company, city and persona of every sequence."""
         self.home()
-        self.page.get_by_role("link", name="drafts on file for ").click()
-        self.page.wait_for_selector("#changelist")
-        rows = self.page.locator("#result_list tbody tr")
-        cells = [f".field-{name}" for name in ("company", "city", "persona")]
+        self.follow(self.page.get_by_role("link", name="drafts on file for "))
+        self.page.locator("[data-status]").wait_for()
         return [
-            tuple(rows.nth(n).locator(cell).inner_text() for cell in cells)
-            for n in range(rows.count())
+            (
+                row.locator("h2").inner_text(),
+                *row.locator("p").inner_text().split(".")[0].split(", "),
+            )
+            for row in self.page.locator(".sequence").all()
         ]
 
 
@@ -317,13 +318,16 @@ def test_an_approval_survives_a_reload_and_nothing_is_sent(operator):
     page = operator.home()
     operator.follow(page.get_by_role("link", name="Demo Ahorn Software GmbH").first)
     operator.follow(page.get_by_role("link", name="Open the drafts for HR (6)"))
-    assert page.locator("#result_list tbody tr").count() == 6
-    operator.follow(page.locator("#result_list tbody th a").first)
-    operator.follow(page.locator("[name=_approve]"))
-    assert "Nothing was sent" in operator.text()
+    page.locator("[data-status]").wait_for()
+    assert page.locator(".drafts li").count() == 6
+    operator.follow(page.locator(".drafts a").first)
+    page.get_by_role("button", name="Approve this text").click()
+    page.get_by_text("Approved. Nothing was sent.").wait_for()
     page.reload()
-    assert page.locator(".field-status .readonly").inner_text() == "Approved (not sent)"
-    assert page.locator(".field-reviewed_by .readonly").inner_text() == LOGIN["username"]
+    page.locator("[data-status]").wait_for()
+    assert page.locator("[data-review]").inner_text() == "Approved (not sent)"
+    assert f"by {LOGIN['username']}" in operator.text()
+    assert page.locator(".drafts b", has_text="Needs review").count() == 5
     operator.note("05-approved-draft", "Approved, by founder, after a reload")
 
 

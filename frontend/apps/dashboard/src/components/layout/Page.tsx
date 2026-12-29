@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { Frame, Problem } from "../../features/staffApi";
 import { useAnswer } from "../../hooks/useAnswer";
 import { StaffForm } from "../StaffForm";
+import { Messages } from "./Messages";
 import { Shell } from "./Shell";
 
 interface Props<T> {
@@ -11,7 +12,7 @@ interface Props<T> {
   url: string;
   list: keyof T;
   title: (answer: T) => string;
-  children: (answer: T) => ReactNode;
+  children: (answer: T, reload: () => Promise<void>) => ReactNode;
 }
 
 /** One page around one answer: loading, failure, missing access, and how old the facts are. */
@@ -25,6 +26,7 @@ export function Page<T extends Frame>({ section, url, list, title, children }: P
 
   return (
     <Shell frame={answer} section={section}>
+      <Messages />
       {!answer && !problem && (
         <p className="empty" role="status">
           Loading…
@@ -42,7 +44,7 @@ export function Page<T extends Frame>({ section, url, list, title, children }: P
           </button>
         </div>
       )}
-      {answer && children(answer)}
+      {answer && children(answer, reload)}
       {answer && !problem && (
         <p className="checked" role="status" data-status>
           Checked at {clock(checkedAt)}.

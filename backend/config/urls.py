@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.urls import path
 
 from app import dashboard
-from app.api.v1 import campaigns, leads
+from app.api.v1 import campaigns, leads, outreach, voice
 
 # Everything here needs a staff login. The public calculator has its own routes, inbound/urls.py.
 urlpatterns = [
@@ -11,9 +11,16 @@ urlpatterns = [
     path("api/v1/leads/", leads.runs, name="api-leads"),
     path("api/v1/leads/<uuid:run>/", leads.run_detail, name="api-run"),
     path("api/v1/leads/<uuid:run>/<int:result>/", leads.employer, name="api-employer"),
+    path("api/v1/outreach/", outreach.drafts, name="api-outreach"),
+    path("api/v1/outreach/<int:draft>/", outreach.draft_detail, name="api-draft"),
+    path("api/v1/outreach/<int:draft>/review/", outreach.review, name="api-draft-review"),
+    path("api/v1/voice/", voice.calls, name="api-voice"),
     path("dashboard/", dashboard.page, name="dashboard"),
     path("dashboard/leads/", dashboard.page, name="dashboard-leads"),
     path("dashboard/leads/<uuid:run>/", dashboard.page, name="dashboard-run"),
     path("dashboard/leads/<uuid:run>/<int:result>/", dashboard.page, name="dashboard-employer"),
+    path("dashboard/outreach/", dashboard.page, name="dashboard-outreach"),
+    path("dashboard/outreach/<int:draft>/", dashboard.page, name="dashboard-draft"),
+    path("dashboard/voice/", dashboard.page, name="dashboard-voice"),
     path("dashboard/assets/<str:name>", dashboard.asset, name="dashboard-asset"),
 ]

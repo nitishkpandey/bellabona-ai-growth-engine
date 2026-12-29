@@ -1,0 +1,63 @@
+"""GET /api/v1/voice/: simulated calls and where to start one, as JSON. It only reads.
+
+A call itself runs on its own page, outreach/voice_views.py. "start" names the address that
+makes a new call from a POST with "language" (de or en), and is empty for a person who may not
+talk. 401 without a login, 403 without the right to see calls.
+"""
+
+from django.http import HttpRequest, JsonResponse
+from django.urls import reverse
+
+from crm.models import Campaign
+from engines.outreach_engine.voice import language_of
+from outreach.models import VoiceCall
+from outreach.voice_views import may_talk
+
+from .staff import frame, may, staff_reads
+
+NEWEST = 100
+
+
+@staff_reads("outreach.view_voicecall")
+def calls(request: HttpRequest) -> JsonResponse:
+    user = request.user
+    found = VoiceCall.objects.select_related("site__company", "booking")
+    campaigns = Campaign.objects.all() if may_talk(user) else []
+    return JsonResponse(
+        {
+            **frame(user),
+            "total": found.count(),
+            "all_records": reverse("admin:outreach_voicecall_changelist"),
+            "calls": [_call(call, user) for call in found[:NEWEST]],
+            "start": [
+                {
+                    "id": campaign.pk,
+                    "city": campaign.city,
+                    "persona": campaign.persona,
+                    "url": reverse("admin:outreach_voicecall_simulate", args=[campaign.pk]),
+                }
+                for campaign in campaigns
+            ],
+        }
+    )
+
+
+def _call(call: VoiceCall, user) -> dict:
+    booking = getattr(call, "booking", None)
+    if not may(user, "outreach.view_simulatedbooking"):
+        booking = None
+    can_open = may_talk(user) and (not call.ended_at or call.may_have_recording)
+    return {
+        "id": call.pk,
+        "company": call.site.company.name,
+        "language": language_of(call),
+        "outcome": VoiceCall.Outcome(call.outcome).label,
+        "next_action": VoiceCall.NextAction(call.next_action).label,
+        "summary": call.summary,
+        "created_at": call.created_at.isoformat(),
+        "booked_for": booking.starts_at.isoformat() if booking else None,
+        "links": {
+            "talk": reverse("admin:outreach_voicecall_talk", args=[call.pk]) if can_open else None,
+            "record": reverse("admin:outreach_voicecall_change", args=[call.pk]),
+        },
+    }

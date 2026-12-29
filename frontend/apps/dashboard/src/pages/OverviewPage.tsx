@@ -4,7 +4,6 @@ import { Page } from "../components/layout/Page";
 import type { Overview } from "../features/overview/api";
 import { CampaignPanel } from "../features/overview/CampaignPanel";
 import { Engines } from "../features/overview/Engines";
-import { messages } from "../features/overview/messages";
 import { overviewUrl } from "../routes/route";
 
 function chosenInAddress(): number | null {
@@ -38,15 +37,6 @@ export function OverviewPage() {
         const { found, campaign, name } = shown(overview);
         return (
           <>
-            {messages.length > 0 && (
-              <ul className="messages" aria-label="Result of your last action">
-                {messages.map(({ level, text }, place) => (
-                  <li key={place} className={level}>
-                    {text}
-                  </li>
-                ))}
-              </ul>
-            )}
             {campaign && chosen !== null && !found && (
               <p className="note" role="status">
                 The campaign in this address does not exist. This is {name} instead.

@@ -3,14 +3,24 @@
 
 const HOME = "/dashboard/";
 const LEADS = `${HOME}leads/`;
+const OUTREACH = `${HOME}outreach/`;
+const VOICE = `${HOME}voice/`;
 
 export type Route =
   | { page: "overview" }
   | { page: "leads" }
   | { page: "run"; run: string }
-  | { page: "employer"; run: string; employer: string };
+  | { page: "employer"; run: string; employer: string }
+  | { page: "outreach" }
+  | { page: "draft"; draft: string }
+  | { page: "voice" };
 
 export function currentRoute(path = window.location.pathname): Route {
+  if (path.startsWith(VOICE)) return { page: "voice" };
+  if (path.startsWith(OUTREACH)) {
+    const [draft] = path.slice(OUTREACH.length).split("/");
+    return draft ? { page: "draft", draft } : { page: "outreach" };
+  }
   if (!path.startsWith(LEADS)) return { page: "overview" };
   const [run, employer] = path.slice(LEADS.length).split("/");
   if (run && employer) return { page: "employer", run, employer };
@@ -21,3 +31,7 @@ export const overviewUrl = (campaign: number) => `${HOME}?campaign=${campaign}`;
 export const leadsUrl = LEADS;
 export const runUrl = (run: string) => `${LEADS}${run}/`;
 export const employerUrl = (run: string, employer: number) => `${LEADS}${run}/${employer}/`;
+export const outreachUrl = OUTREACH;
+export const draftUrl = (draft: number) => `${OUTREACH}${draft}/`;
+export const sequenceUrl = (employer: number, persona: string) =>
+  `${OUTREACH}?${new URLSearchParams({ employer: String(employer), persona })}`;

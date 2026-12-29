@@ -32,11 +32,14 @@ ready and the next ten that are not. "refresh" takes a POST with a CSRF token. 4
 login, 403 for people who are not staff.
 """
 
+from urllib.parse import urlencode
+
 from django.http import HttpRequest, JsonResponse
 from django.urls import reverse
 
 from crm.models import Campaign
 from discovery.models import ResearchRank
+from planning.navigation import SECTIONS, section_url
 from planning.overview import (
     REFRESH,
     engine_cards,
@@ -129,7 +132,9 @@ def _employer(rank: ResearchRank, user) -> dict:
 def _links(shown: dict, user) -> dict:
     run, pk = shown["run"], shown["campaign"].pk
     may_see_runs = user.has_perm("crm.view_campaignrun")
-    drafts = f"{reverse('admin:outreach_draft_changelist')}?{shown['drafts_query']}"
+    campaign = shown["campaign"]
+    target = {"campaign": pk, "city": campaign.city, "persona": campaign.persona}
+    drafts = f"{reverse('dashboard-outreach')}?{urlencode(target)}"
     return {
         "run": reverse("dashboard-run", args=[run.pk]) if run and may_see_runs else None,
         "runs": reverse("dashboard-leads") if may_see_runs else None,
@@ -142,10 +147,16 @@ def _links(shown: dict, user) -> dict:
     }
 
 
+def _page(url: str) -> str:
+    """The dashboard's own page for an admin list that has moved."""
+    moved = {reverse(f"admin:{item.page}"): section_url(item) for item in SECTIONS}
+    return moved.get(url, url)
+
+
 def _engine(card: dict) -> dict:
     return {
         "title": card["title"],
-        "url": card["url"],
+        "url": _page(card["url"]),
         "facts": [{"label": label, "count": count} for label, count in card["facts"]],
-        "links": [{"label": label, "url": url} for label, url in card["links"]],
+        "links": [{"label": label, "url": _page(url)} for label, url in card["links"]],
     }

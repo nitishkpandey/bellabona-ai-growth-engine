@@ -9,6 +9,7 @@ from django.urls import reverse
 
 from crm.models import CampaignRun, Company, ScoreResult, Site
 from tests.integration.test_campaign_api import stored
+from tests.integration.test_dashboard import built  # noqa: F401
 from tests.integration.test_launch_plan import scored  # noqa: F401
 from tests.integration.test_operator_actions import demo, refresh, save_campaign  # noqa: F401
 from tests.integration.test_voice_page import speech_tools  # noqa: F401
@@ -56,7 +57,7 @@ def test_a_run_lists_its_employers_in_research_order(demo, admin_client):  # noq
     assert answer["employers"][3]["missing"].startswith("site headcount")
 
 
-def test_an_employer_has_evidence_reasons_and_missing_facts(demo, admin_client):  # noqa: F811
+def test_an_employer_has_evidence_reasons_and_missing_facts(built, demo, admin_client):  # noqa: F811
     ready = employer(admin_client, "Demo Ahorn Software GmbH")
     assert (ready["state"], ready["qualified"], ready["score"]) == ("ready", False, 0)
     assert "Staff at this site is unknown" in ready["eligibility_reasons"][0]

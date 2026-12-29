@@ -302,6 +302,7 @@ unset BACKEND_DB
 | `app/dashboard.py`, `../frontend/apps/dashboard/` | The staff dashboard: who gets it, and the React app |
 | `app/api/v1/campaigns.py`, `planning/overview.py` | `GET /api/v1/overview/` and its numbers |
 | `app/api/v1/leads.py`, `crm/history.py` | `GET /api/v1/leads/` and below: saved runs, one run, one employer |
+| `app/api/v1/outreach.py`, `voice.py` | Drafts and their review, simulated calls |
 | `app/api/v1/staff.py` | Who may ask these endpoints |
 | `planning/navigation.py` | The six sections of all staff pages |
 | `config/admin.py`, `planning/static/planning/overview.js` | The admin's start page, used while the dashboard is not built |

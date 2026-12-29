@@ -20,7 +20,7 @@ from crm.history import with_counts
 from crm.models import CampaignRun, DataClass, ScoreResult
 from discovery.models import ResearchRank
 
-from .staff import frame, may, staff_reads
+from .staff import frame, may, staff_reads, web_link
 
 NEWEST = 100
 SEE_RUNS = "crm.view_campaignrun"
@@ -113,7 +113,6 @@ def _run(run, user) -> dict:
     """`run` comes from with_counts."""
     employers, order = may(user, SEE_EMPLOYERS), may(user, SEE_ORDER)
     drafts = may(user, SEE_DRAFTS)
-    by_run = urlencode({"result__run__id__exact": run.pk})
     invented = run.invented or run.data_class == DataClass.SYNTHETIC
     return {
         "id": str(run.pk),
@@ -129,7 +128,7 @@ def _run(run, user) -> dict:
         "drafts": run.draft_count if drafts else None,
         "approved": run.approved_count if drafts else None,
         "links": {
-            "drafts": f"{reverse('admin:outreach_draft_changelist')}?{by_run}" if drafts else None,
+            "drafts": f"{reverse('dashboard-outreach')}?run={run.pk}" if drafts else None,
             "record": reverse("admin:crm_campaignrun_change", args=[run.pk]),
         },
     }
@@ -166,25 +165,22 @@ def _research(result: ScoreResult) -> dict | None:
 
 
 def _evidence(item: dict) -> dict:
-    source = item["source_url"]
     return {
         "field": item["field"].replace("_", " "),
         "value": item["value"],
         "scope": item["scope"],
         "confidence": item["confidence"],
-        "source": source if source.lower().startswith(("https://", "http://")) else None,
+        "source": web_link(item["source_url"]),
         "checked_on": item.get("checked_on"),
         "event_date": item.get("event_date"),
     }
 
 
 def _employer_links(result: ScoreResult, run: CampaignRun, user) -> dict:
-    drafts = urlencode({"q": result.site_ref, "persona": run.settings["persona"]})
+    drafts = urlencode({"employer": result.site_id, "persona": run.settings["persona"]})
     company = reverse("admin:crm_company_change", args=[result.site.company_id])
     return {
-        "drafts": f"{reverse('admin:outreach_draft_changelist')}?{drafts}"
-        if may(user, SEE_DRAFTS)
-        else None,
+        "drafts": f"{reverse('dashboard-outreach')}?{drafts}" if may(user, SEE_DRAFTS) else None,
         "company": company if may(user, "crm.view_company") else None,
         "record": reverse("admin:crm_scoreresult_change", args=[result.pk]),
     }

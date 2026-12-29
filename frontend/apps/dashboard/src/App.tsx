@@ -1,7 +1,10 @@
+import { DraftPage } from "./pages/DraftPage";
 import { EmployerPage } from "./pages/EmployerPage";
 import { LeadsPage } from "./pages/LeadsPage";
+import { OutreachPage } from "./pages/OutreachPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { RunPage } from "./pages/RunPage";
+import { VoicePage } from "./pages/VoicePage";
 import { currentRoute } from "./routes/route";
 
 export function App() {
@@ -15,5 +18,11 @@ export function App() {
       return <RunPage run={route.run} />;
     case "employer":
       return <EmployerPage run={route.run} employer={route.employer} />;
+    case "outreach":
+      return <OutreachPage />;
+    case "draft":
+      return <DraftPage draft={route.draft} />;
+    case "voice":
+      return <VoicePage />;
   }
 }
