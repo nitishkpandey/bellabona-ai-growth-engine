@@ -45,7 +45,13 @@ SECTIONS = (
         ("creative/",),
         "dashboard-creatives",
     ),
-    Section("Inbound", "inbound_lead_changelist", "inbound.view_lead", ("inbound/",)),
+    Section(
+        "Inbound",
+        "inbound_lead_changelist",
+        "inbound.view_lead",
+        ("inbound/",),
+        "dashboard-inbound",
+    ),
 )
 
 

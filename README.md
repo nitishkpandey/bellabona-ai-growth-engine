@@ -34,7 +34,7 @@ All employers, people, ads and results in it are invented. Names start with "Dem
 1. **Leads:** the dashboard shows the saved run for Nuremberg and HR. "Open this saved run" leads to its details. On the dashboard, open "Demo Ahorn Software GmbH" (ready) and "Demo Distel Finanz AG" (incomplete) for evidence, fit, missing facts and reasons. "Leads" lists all saved runs with what each one produced. "Export a run as CSV" at the end of that list opens the CRM table: tick one run and choose the action there.
 2. **Outreach:** on the ranked employer choose "Open the drafts for HR", open one, read it and choose "Approve this text". Nothing is sent. For the voice agent open "Voice", choose English or Deutsch and then "Start a simulated call". Talking needs the [speech tools](backend/README.md#demo-simulated-voice-call).
 3. **Ads:** open "Ads" and one ad for its picture, brief and the recommendation from simulated results. To release it, confirm on its page that you read every text, then choose "Release this ad".
-4. **Inbound:** choose "Open the calculator page", compare costs, open the report and send invented contact details. The request and its follow-up task are linked on the dashboard.
+4. **Inbound:** choose "Open the calculator page", compare costs, open the report and send invented contact details. The request and its one follow-up task are under "Inbound", where you can mark it as done.
 5. **Change the target:** choose "Change city or persona", set the persona to `CFO` and save. Then choose "Rank and draft for Nürnberg, CFO". Try the city `Bremen` with `HR` too. Older runs keep their results under "Leads".
 
 Which tools are used, which steps are simulated and what is only proposed: [docs/tools_used.md](docs/tools_used.md).

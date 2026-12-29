@@ -416,12 +416,16 @@ def test_a_calculator_request_reaches_the_crm(operator):
     page.wait_for_url(re.compile("/danke/"))
     operator.note("12-thanks", operator.text())
     operator.follow(operator.home().get_by_role("link", name="Lunch calculator requests"))
-    row = page.locator("#result_list tbody tr", has_text="Testfirma Walkthrough")
+    page.locator("[data-status]").wait_for()
+    row = page.locator("tbody tr", has_text="Testfirma Walkthrough")
     assert "DEMO-HR-2" in row.inner_text() and "120" in row.inner_text()
     operator.note("13-request", row.inner_text())
+    assert row.count() == 1 and row.locator("[data-task]").inner_text() == "Open"
+    row.get_by_role("button", name="Mark as done").click()
+    row.locator("[data-task=done]").wait_for()
     operator.follow(operator.home().get_by_role("link", name="Follow-up tasks").first)
     row = page.locator("#result_list tbody tr", has_text="Testfirma Walkthrough")
-    assert row.count() == 1 and "Open" in row.inner_text()
+    assert row.count() == 1 and "Done" in row.inner_text()
     operator.note("14-follow-up", row.inner_text())
 
 
@@ -488,6 +492,7 @@ def test_a_restart_keeps_everything_and_explains_a_missing_voice(app, operator, 
     page = operator.home()
     assert operator.overview() == before
     operator.follow(page.get_by_role("link", name="Lunch calculator requests"))
+    page.locator("[data-status]").wait_for()
     assert "Testfirma Walkthrough" in operator.text()
     operator.follow(operator.home().get_by_role("link", name="Simulated voice calls"))
     operator.follow(page.get_by_role("button", name="Start a simulated call for Nürnberg, HR"))

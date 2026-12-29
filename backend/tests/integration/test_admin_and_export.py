@@ -43,10 +43,12 @@ def test_the_admin_the_staff_api_and_the_dashboard_are_the_only_routes():
         "voice/",
         "creatives/",
         "creatives/<int:creative>/",
+        "inbound/",
     )
     changes = {
         "outreach/<int:draft>/": "outreach/<int:draft>/review/",
         "creatives/<int:creative>/": "creatives/<int:creative>/release/",
+        "inbound/": "inbound/tasks/<int:task>/",
     }
     api = [name for page in pages for name in (page, changes.get(page)) if name]
     assert routes == [

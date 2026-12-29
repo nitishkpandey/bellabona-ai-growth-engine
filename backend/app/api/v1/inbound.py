@@ -1,0 +1,85 @@
+"""Requests from the lunch calculator for the dashboard. Nothing here writes to anybody.
+
+GET  /api/v1/inbound/               current requests, each with its one follow-up task
+POST /api/v1/inbound/tasks/<task>/  status=done or open, user=<the "user" of the page>
+
+Like the list in the admin, reading first deletes requests past their promised date. The public
+calculator runs with other addresses (inbound/urls.py) and has none of this. Answers: 401 without
+a login, 403 without the right or the CSRF token, 404 if there is no such current task, 409 if
+another account is signed in than the page shows.
+"""
+
+from datetime import timedelta
+
+from django.conf import settings
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.db import transaction
+from django.http import HttpRequest, JsonResponse
+from django.urls import reverse
+from django.utils import timezone
+
+from engines.inbound_engine.lead_capture import current_leads, keep_days, remove_expired
+from inbound.models import FollowUpTask, Lead
+
+from .staff import frame, may, staff_reads, staff_writes
+
+NEWEST = 100
+SEE_REQUESTS = "inbound.view_lead"
+SEE_TASKS = "inbound.view_followuptask"
+CHANGE_TASKS = "inbound.change_followuptask"
+
+
+@staff_reads(SEE_REQUESTS)
+def requests(request: HttpRequest) -> JsonResponse:
+    remove_expired(keep_days())
+    found = current_leads().select_related("task")
+    see_tasks = may(request.user, SEE_TASKS)
+    return JsonResponse(
+        {
+            **frame(request.user),
+            "total": found.count(),
+            "all_records": reverse("admin:inbound_lead_changelist"),
+            "calculator_url": settings.FORM_URL or None,
+            "may_see_tasks": see_tasks,
+            "may_follow_up": see_tasks and may(request.user, CHANGE_TASKS),
+            "requests": [_request(lead, see_tasks) for lead in found[:NEWEST]],
+        }
+    )
+
+
+@staff_writes(SEE_TASKS, CHANGE_TASKS)
+def follow_up(request: HttpRequest, task: int) -> JsonResponse:
+    status = request.POST.get("status", "")
+    with transaction.atomic():
+        found = FollowUpTask.objects.filter(pk=task, lead__in=current_leads()).first()
+        if not found:
+            return JsonResponse({"error": "This follow-up does not exist any more."}, status=404)
+        if status not in FollowUpTask.Status.values:
+            return JsonResponse({"error": "A follow-up is open or done."}, status=400)
+        found.status = status
+        found.save()
+        LogEntry.objects.log_actions(
+            str(request.user.pk),
+            FollowUpTask.objects.filter(pk=found.pk),
+            CHANGE,
+            f"{FollowUpTask.Status(status).label} on the dashboard",
+            single_object=True,
+        )
+    return JsonResponse({"status": found.status})
+
+
+def _request(lead: Lead, see_tasks: bool) -> dict:
+    task = getattr(lead, "task", None) if see_tasks else None
+    delete_on = timezone.localdate(lead.created_at) + timedelta(days=keep_days())
+    return {
+        "id": lead.pk,
+        "company": lead.company,
+        "name": lead.name,
+        "email": lead.email,
+        "headcount": lead.headcount,
+        "creative_id": lead.creative_id,
+        "created_at": lead.created_at.isoformat(),
+        "delete_on": delete_on.isoformat(),
+        "task": {"id": task.pk, "title": task.title, "status": task.status} if task else None,
+        "record": reverse("admin:inbound_lead_change", args=[lead.pk]),
+    }

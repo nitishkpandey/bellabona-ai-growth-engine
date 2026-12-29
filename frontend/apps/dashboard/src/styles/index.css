@@ -109,7 +109,7 @@ section.empty { display: flex; flex-direction: column; align-items: flex-start; 
 .questions li { margin-bottom: .3rem; overflow-wrap: anywhere; }
 .questions b { font-weight: 600; }
 .verdict { display: block; margin: .35rem 0; font-size: 1.25rem; font-weight: 700; color: var(--brand); }
-td a { overflow-wrap: anywhere; }
+td a, th a, .contact { overflow-wrap: anywhere; }
 
 .ads { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 2.5rem 1.5rem; margin-top: 2rem; }
 .ads img, .no-picture { display: grid; place-items: center; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: contain; background: #f2f4f1; border-radius: 12px; margin-bottom: .75rem; }

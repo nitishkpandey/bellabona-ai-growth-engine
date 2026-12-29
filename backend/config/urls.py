@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.urls import path
 
 from app import dashboard
-from app.api.v1 import campaigns, creatives, leads, outreach, voice
+from app.api.v1 import campaigns, creatives, inbound, leads, outreach, voice
 
 # Everything here needs a staff login. The public calculator has its own routes, inbound/urls.py.
 urlpatterns = [
@@ -18,6 +18,8 @@ urlpatterns = [
     path("api/v1/creatives/", creatives.creatives, name="api-creatives"),
     path("api/v1/creatives/<int:creative>/", creatives.creative_detail, name="api-creative"),
     path("api/v1/creatives/<int:creative>/release/", creatives.release, name="api-release"),
+    path("api/v1/inbound/", inbound.requests, name="api-inbound"),
+    path("api/v1/inbound/tasks/<int:task>/", inbound.follow_up, name="api-follow-up"),
     path("dashboard/", dashboard.page, name="dashboard"),
     path("dashboard/leads/", dashboard.page, name="dashboard-leads"),
     path("dashboard/leads/<uuid:run>/", dashboard.page, name="dashboard-run"),
@@ -27,5 +29,6 @@ urlpatterns = [
     path("dashboard/voice/", dashboard.page, name="dashboard-voice"),
     path("dashboard/creatives/", dashboard.page, name="dashboard-creatives"),
     path("dashboard/creatives/<int:creative>/", dashboard.page, name="dashboard-creative"),
+    path("dashboard/inbound/", dashboard.page, name="dashboard-inbound"),
     path("dashboard/assets/<str:name>", dashboard.asset, name="dashboard-asset"),
 ]

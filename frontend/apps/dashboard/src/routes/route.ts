@@ -5,6 +5,7 @@ const HOME = "/dashboard/";
 const LEADS = `${HOME}leads/`;
 const OUTREACH = `${HOME}outreach/`;
 const CREATIVES = `${HOME}creatives/`;
+const INBOUND = `${HOME}inbound/`;
 const VOICE = `${HOME}voice/`;
 
 export type Route =
@@ -15,11 +16,13 @@ export type Route =
   | { page: "outreach" }
   | { page: "draft"; draft: string }
   | { page: "voice" }
+  | { page: "inbound" }
   | { page: "creatives" }
   | { page: "creative"; creative: string };
 
 export function currentRoute(path = window.location.pathname): Route {
   if (path.startsWith(VOICE)) return { page: "voice" };
+  if (path.startsWith(INBOUND)) return { page: "inbound" };
   if (path.startsWith(CREATIVES)) {
     const [creative] = path.slice(CREATIVES.length).split("/");
     return creative ? { page: "creative", creative } : { page: "creatives" };
