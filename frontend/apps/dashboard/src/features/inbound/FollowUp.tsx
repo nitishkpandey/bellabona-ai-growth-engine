@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { t } from "../../language";
 import { change } from "../staffApi";
 import type { Task } from "./api";
 
@@ -21,23 +22,23 @@ export function FollowUp({ task, company, user, mayChange, reload }: Props) {
     setProblem("");
     const status = done ? "open" : "done";
     const answer = await change(`/api/v1/inbound/tasks/${task.id}/`, { status, user });
-    setProblem(answer.problem);
     if (!answer.signedOut) await reload();
+    setProblem(answer.problem); // It refers to the state above, so that has to be current.
     setBusy(false);
   }
 
   return (
     <>
-      <b data-task={task.status}>{done ? "Done" : "Open"}</b>
+      <b data-task={task.status}>{done ? t("Done") : t("Open")}</b>
       <small>{task.title}</small>
       {mayChange && (
         <button
           type="button"
           disabled={busy}
           onClick={turn}
-          aria-label={`${done ? "Open again" : "Mark as done"}: ${company}`}
+          aria-label={`${done ? t("Open again") : t("Mark as done")}: ${company}`}
         >
-          {done ? "Open again" : "Mark as done"}
+          {done ? t("Open again") : t("Mark as done")}
         </button>
       )}
       <span role="status">{problem}</span>

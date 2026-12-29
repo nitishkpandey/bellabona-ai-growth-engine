@@ -1,5 +1,10 @@
 // What all staff endpoints share: backend/app/api/v1/staff.py.
 
+import { t } from "../language";
+
+/** The same keys as in backend/planning/navigation.py. */
+export type Section = "overview" | "leads" | "outreach" | "voice" | "creatives" | "inbound";
+
 export interface Link {
   label: string;
   url: string;
@@ -7,7 +12,7 @@ export interface Link {
 
 export interface Frame {
   user: string;
-  sections: Link[];
+  sections: (Link & { key: Section })[];
   logout_url: string;
 }
 
@@ -60,10 +65,10 @@ export async function change(
     });
     if (response.ok) return { problem: "", signedOut: false };
     const { error } = (await response.json()) as { error: string };
-    return { problem: `Nothing was saved. ${error}`, signedOut: response.status === 401 };
+    return { problem: `${t("Nothing was saved.")} ${error}`, signedOut: response.status === 401 };
   } catch {
     // The connection broke, perhaps after the server had saved it.
-    const problem = "No clear answer came back. Check the state above before you decide again.";
+    const problem = t("No clear answer came back. Check the state above before you decide again.");
     return { problem, signedOut: false };
   }
 }

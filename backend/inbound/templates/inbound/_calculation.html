@@ -1,15 +1,15 @@
-{% load german_numbers %}
+{% load page_numbers language %}
 {% with place=result.workplace %}
 <ul>
-<li>{{ place.headcount|number }} Mitarbeitende × {{ place.attendance_percent|number }} % im Büro × {{ place.participation_percent|number }} % essen mit = {{ place.daily_meals|meals }} Essen pro Arbeitstag</li>
-<li>{{ place.daily_meals|meals }} Essen × {{ place.working_days }} Arbeitstage = {{ place.monthly_meals|meals }} Essen im Monat</li>
-{% for cost in result.costs %}<li>{{ cost.option.name }}: {{ cost.option.fixed_monthly|euro }} fix + {{ place.monthly_meals|meals }} × {{ cost.option.per_meal|euro }} = {{ cost.monthly|euro }} im Monat</li>
+<li>{% t "{staff} employees × {attendance} % in the office × {participation} % eat along = {meals} meals per working day" staff=place.headcount|number attendance=place.attendance_percent|number participation=place.participation_percent|number meals=place.daily_meals|meals %}</li>
+<li>{% t "{meals} meals × {days} working days = {monthly} meals per month" meals=place.daily_meals|meals days=place.working_days monthly=place.monthly_meals|meals %}</li>
+{% for cost in result.costs %}<li>{% t "{option}: {fixed} fixed + {monthly} × {each} = {total} per month" option=cost.option.name fixed=cost.option.fixed_monthly|euro monthly=place.monthly_meals|meals each=cost.option.per_meal|euro total=cost.monthly|euro %}</li>
 {% endfor %}</ul>
 {% endwith %}
-<h3>Annahmen</h3>
+<h3>{% t "Assumptions" %}</h3>
 <ul>
-<li>Verglichen werden nur Kosten des Unternehmens. Was Mitarbeitende selbst zahlen, ist nicht enthalten.</li>
-<li>Ein Jahr sind zwölf gleiche Monate. Monatsbeträge sind auf Cent gerundet.</li>
-<li>„Pro Person“ teilt die Monatskosten durch die Zahl der Essen an einem durchschnittlichen Arbeitstag.</li>
-<li>Steuern, Sozialabgaben und einmalige Investitionen sind nicht berücksichtigt. Das ist keine Steuerberatung.</li>
+<li>{% t "Only costs of the company are compared. What employees pay themselves is not included." %}</li>
+<li>{% t "A year is twelve equal months. Monthly amounts are rounded to the cent." %}</li>
+<li>{% t "“Per person” divides the monthly cost by the number of meals on an average working day." %}</li>
+<li>{% t "Taxes, social security and one-time investments are not considered. This is not tax advice." %}</li>
 </ul>

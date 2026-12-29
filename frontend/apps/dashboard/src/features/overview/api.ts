@@ -1,5 +1,6 @@
 // GET /api/v1/overview/, as documented in backend/app/api/v1/campaigns.py.
 
+import type { Check } from "../../components/Checks";
 import type { Frame, Link } from "../staffApi";
 
 export interface Employer {
@@ -7,7 +8,7 @@ export interface Employer {
   name: string;
   rank: number;
   state: string;
-  fit: string;
+  checks: Check[];
   evidence: string;
   missing: string;
   url: string;

@@ -1,17 +1,18 @@
 import { Page } from "../components/layout/Page";
-import { savedAt } from "../components/savedAt";
+import { Source } from "../components/Source";
 import { Synthetic } from "../components/Synthetic";
-import type { DraftAnswer, Source } from "../features/outreach/api";
-import { draftName, statusName } from "../features/outreach/api";
+import type { DraftAnswer, Source as Fact } from "../features/outreach/api";
+import { draftName, statusName, timingName } from "../features/outreach/api";
 import { DraftList } from "../features/outreach/DraftList";
 import { Review } from "../features/outreach/Review";
 import { plain } from "../features/leads/plain";
+import { savedAt, t } from "../language";
 import { sequenceUrl } from "../routes/route";
 
 export function DraftPage({ draft: id }: { draft: string }) {
   return (
     <Page<DraftAnswer>
-      section="Outreach"
+      section="outreach"
       url={`/api/v1/outreach/${id}/`}
       list="draft"
       title={({ draft }) => `${draftName(draft)}, ${draft.employer}`}
@@ -19,60 +20,107 @@ export function DraftPage({ draft: id }: { draft: string }) {
       {({ draft, sequence, may_review, user }, reload) => (
         <>
           <p className="path">
-            <a href={sequenceUrl(draft.site, draft.persona)}>All drafts for this employer</a>
-            {draft.links.employer && <a href={draft.links.employer}>Research on this employer</a>}
+            <a href={sequenceUrl(draft.site, draft.persona)}>{t("All drafts for this employer")}</a>
+            {draft.links.employer && (
+              <a href={draft.links.employer}>{t("Research on this employer")}</a>
+            )}
           </p>
           <h1>
-            {draftName(draft)} to {draft.employer}
+            {t("{draft} to {employer}", { draft: draftName(draft), employer: draft.employer })}
           </h1>
           <p className="intro">
-            {draft.city}, {draft.persona}. {draft.timing}.
+            {draft.city}, {draft.persona}. {timingName(draft.timing)}.
           </p>
           {draft.synthetic && <Synthetic />}
           {draft.preview && (
-            <p className="note">Internal preview only: this company is not a qualified lead.</p>
+            <p className="note">
+              {t("Internal preview only: this company is not a qualified lead.")}
+            </p>
           )}
+          <p className="original">{t("Draft language: German")}</p>
           <article className="letter" lang="de">
             {draft.subject && <h2>{draft.subject}</h2>}
             <p>{draft.body}</p>
           </article>
+          <Unconfirmed sources={draft.sources} buyer={draft.verified_buyer} persona={draft.persona} />
           <p>
             <b data-review>{statusName(draft.status)}</b>
             {draft.reviewed_by &&
               draft.reviewed_at &&
-              ` by ${draft.reviewed_by}, ${savedAt(draft.reviewed_at)}`}
+              ` ${t("by {name}, {time}", {
+                name: draft.reviewed_by,
+                time: savedAt(draft.reviewed_at),
+              })}`}
           </p>
           {may_review ? (
             <Review draft={draft} user={user} reload={reload} />
           ) : (
-            <p>Your account may read drafts but not review them.</p>
+            <p>{t("Your account may read drafts but not review them.")}</p>
           )}
           <p>
-            <a href={draft.links.record}>Edit the text in the CRM tables</a>. A changed text needs a
-            new review.
+            <a href={draft.links.record}>{t("Edit the text in the CRM tables")}</a>.{" "}
+            {t("A changed text needs a new review.")}
           </p>
-          <h2>The whole sequence</h2>
-          <DraftList drafts={sequence} current={draft.id} />
-          <Sources sources={draft.sources} />
-          <p>
-            Verified buyer for {draft.persona}: {draft.verified_buyer ? "yes" : "no"}.
-          </p>
+          <details>
+            <summary>{t("The whole sequence")}</summary>
+            <DraftList drafts={sequence} current={draft.id} />
+          </details>
+          <details>
+            <summary>{t("Where each statement comes from")}</summary>
+            <Sources sources={draft.sources} />
+          </details>
         </>
       )}
     </Page>
   );
 }
 
-function Sources({ sources }: { sources: Source[] }) {
+/** Beside the decision, so that nobody approves a personal detail without knowing its state. */
+function Unconfirmed(props: { sources: Fact[]; buyer: boolean; persona: string }) {
+  const open = props.sources.filter(({ verified }) => !verified);
+  return (
+    <div className="unconfirmed" data-unconfirmed={open.length}>
+      <h2>{t("Before you decide")}</h2>
+      {open.length === 0 && <p>{t("Every recorded detail is confirmed.")}</p>}
+      {open.length > 0 && (
+        <>
+          <p>{t("No person has confirmed these details about the employer:")}</p>
+          <ul>
+            {open.map(({ field, value, certainty, source }, place) => (
+              <li key={place}>
+                {plain(field)}: <b>{plain(value)}</b> ({certainty}
+                {source && (
+                  <>
+                    , <Source address={source} />
+                  </>
+                )}
+                )
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p>{t("This covers the generated text. What somebody changed by hand needs your own check.")}</p>
+      <p>
+        {t("Verified buyer for {persona}: {answer}.", {
+          persona: props.persona,
+          answer: props.buyer ? t("yes") : t("no"),
+        })}
+      </p>
+    </div>
+  );
+}
+
+function Sources({ sources }: { sources: Fact[] }) {
   return (
     <table role="table">
-      <caption>Where each statement comes from</caption>
+      <caption className="hidden">{t("Where each statement comes from")}</caption>
       <thead role="rowgroup">
         <tr role="row">
-          <th role="columnheader" scope="col">Fact</th>
-          <th role="columnheader" scope="col">Statement</th>
-          <th role="columnheader" scope="col">Certainty</th>
-          <th role="columnheader" scope="col">Source</th>
+          <th role="columnheader" scope="col">{t("Fact")}</th>
+          <th role="columnheader" scope="col">{t("Statement")}</th>
+          <th role="columnheader" scope="col">{t("Certainty")}</th>
+          <th role="columnheader" scope="col">{t("Source")}</th>
         </tr>
       </thead>
       <tbody role="rowgroup">
@@ -82,17 +130,11 @@ function Sources({ sources }: { sources: Source[] }) {
               {plain(field)}
             </th>
             <td role="cell">{plain(value)}</td>
-            <td role="cell" data-label="Certainty">
+            <td role="cell" data-label={t("Certainty")}>
               {certainty}
             </td>
-            <td role="cell" data-label="Source">
-              {source ? (
-                <a href={source} target="_blank" rel="noopener noreferrer">
-                  {source}
-                </a>
-              ) : (
-                note || "No link on file"
-              )}
+            <td role="cell" data-label={t("Source")}>
+              {source ? <Source address={source} /> : note || t("No link on file")}
             </td>
           </tr>
         ))}

@@ -1,7 +1,7 @@
-{% if checked.errors %}
+{% load language %}{% if checked.errors %}
 <div class="problems" role="alert"{% if target %} id="{{ target }}" tabindex="-1"{% endif %}>
-<p><strong>Bitte prüft diese Angaben:</strong></p>
+<p><strong>{% t "Please check these entries:" %}</strong></p>
 {{ checked.non_field_errors }}
-<ul>{% for field in checked.visible_fields %}{% if field.errors %}<li><a href="#{{ field.id_for_label }}">{{ field.label }}</a>: {{ field.errors|join:" " }}</li>{% endif %}{% endfor %}</ul>
+<ul>{% for field in checked.visible_fields %}{% if field.errors %}<li><a href="#{{ field.id_for_label }}">{% if field.field.option %}{{ field.field.option }}, {% endif %}{{ field.label }}</a>: {{ field.errors|join:" " }}</li>{% endif %}{% endfor %}</ul>
 </div>
 {% endif %}

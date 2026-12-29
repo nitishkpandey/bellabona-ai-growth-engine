@@ -4,6 +4,10 @@ from django.urls import path
 
 from . import views
 
+# Read by crm/language.py. The numbers in an address are written in its language, so it stays.
+FIRST_LANGUAGE = "de"
+KEEPS_LANGUAGE_IN_ADDRESS = True
+
 urlpatterns = [
     path("", views.request_form, name="inbound-form"),
     path("bericht/", views.report, name="inbound-report"),

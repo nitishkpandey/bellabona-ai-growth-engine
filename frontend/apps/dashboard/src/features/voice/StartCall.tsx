@@ -1,23 +1,42 @@
+import { useState } from "react";
+
 import { StaffForm } from "../../components/StaffForm";
+import { t, useLanguage } from "../../language";
+import type { Language } from "../../language";
 import type { Start } from "./api";
 
+/** The spoken language follows that of the page until somebody chooses another one. */
 export function StartCall({ start }: { start: Start }) {
+  const page = useLanguage();
+  const [chosen, setChosen] = useState<Language | null>(null);
+  const radio = (language: Language) => (
+    <input
+      type="radio"
+      name="language"
+      value={language}
+      checked={(chosen ?? page) === language}
+      onChange={() => setChosen(language)}
+    />
+  );
   return (
     <StaffForm action={start.url}>
       <fieldset>
-        <legend>Practise a call as an invented prospect</legend>
+        <legend>{t("Practise a call as an invented prospect")}</legend>
         <p>
-          The page, the spoken replies and the summary on it are in the language you choose. Nobody
-          is called.
+          {t(
+            "The call page, the spoken replies and the summary on it are in the language you choose here. Nobody is called.",
+          )}
         </p>
-        <label>
-          <input type="radio" name="language" value="en" /> English
-        </label>
-        <label>
-          <input type="radio" name="language" value="de" defaultChecked /> Deutsch
-        </label>
+        <p>
+          <b>{t("Spoken language")}</b>
+        </p>
+        <label>{radio("en")} English</label>
+        <label>{radio("de")} Deutsch</label>
         <button className="main">
-          Start a simulated call for {start.city}, {start.persona}
+          {t("Start a simulated call for {city}, {persona}", {
+            city: start.city,
+            persona: start.persona,
+          })}
         </button>
       </fieldset>
     </StaffForm>

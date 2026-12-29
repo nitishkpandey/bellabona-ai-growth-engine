@@ -59,7 +59,17 @@
       "delete_failed": "Das Mikrofon ist aus, aber die Aufnahme wurde nicht gelöscht. Bitte erneut löschen.",
       "stop_failed": "Das Mikrofon ist aus, aber das Ende wurde nicht gespeichert. Bitte erneut beenden.",
       "bad_answer": "Unerwartete Antwort.",
-      "error": "Fehler"
+      "error": "Fehler",
+      "timing": "Zeiten"
+    },
+    "spoken": "Gesprochene Sprache: Deutsch. Sie gilt für das ganze Gespräch.",
+    "next_step": "Nächster Schritt:",
+    "next_steps": {
+      "none": "Keiner",
+      "prepare_demo": "Die simulierte Vorstellung vorbereiten",
+      "find_contact": "Die zuständige Person finden",
+      "agree_time": "Einen anderen Termin vereinbaren",
+      "review": "Eine Person sollte das Gespräch prüfen"
     }
   },
   "en": {
@@ -122,7 +132,17 @@
       "delete_failed": "The microphone is off, but the recording was not deleted. Please delete it again.",
       "stop_failed": "The microphone is off, but the end was not saved. Please end the call again.",
       "bad_answer": "Unexpected answer.",
-      "error": "Error"
+      "error": "Error",
+      "timing": "Timing"
+    },
+    "spoken": "Spoken language: English. It applies to the whole call.",
+    "next_step": "Next step:",
+    "next_steps": {
+      "none": "None",
+      "prepare_demo": "Prepare the simulated presentation",
+      "find_contact": "Find the responsible person",
+      "agree_time": "Agree on another time",
+      "review": "A person should review the call"
     }
   }
 }

@@ -19,18 +19,17 @@ function update(panel, campaign, time) {
     && (campaign.run_id || "") === run
     && places.every((place) => Number.isInteger(campaign[place.dataset.count]));
   if (!same) {
-    say(panel, "The city, persona, saved run or your access has changed since this page was "
-      + "opened. Reload the page.");
+    say(panel, overview.dataset.changed);
     return;
   }
   if (campaign.state === "no_saved_run") {
-    say(panel, `No saved run for ${city}, ${persona}. Checked at ${time}.`);
+    say(panel, overview.dataset.unsaved.replace("{target}", `${city}, ${persona}`).replace("{time}", time));
     return;
   }
   for (const place of places) {
     place.querySelector("b").textContent = campaign[place.dataset.count];
   }
-  say(panel, `Numbers checked at ${time}.`);
+  say(panel, overview.dataset.checked.replace("{time}", time));
 }
 
 async function check() {
@@ -51,8 +50,7 @@ async function check() {
   } catch {
     if (mine !== latest) return; // A newer request has taken over.
     for (const panel of panels) {
-      say(panel, "The numbers could not be checked. They are from when this page was opened "
-        + "or last checked. Reload the page to try again.");
+      say(panel, overview.dataset.failed);
     }
   } finally {
     clearTimeout(timer);

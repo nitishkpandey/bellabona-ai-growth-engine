@@ -1,17 +1,18 @@
+import { Source } from "../../components/Source";
+import { day, t } from "../../language";
 import type { Evidence } from "./api";
 import { plain } from "./plain";
 
 export function EvidenceTable({ evidence }: { evidence: Evidence[] }) {
   return (
     <table role="table">
-      <caption>Evidence used in this run</caption>
+      <caption>{t("Evidence used in this run")}</caption>
       <thead role="rowgroup">
         <tr role="row">
-          <th role="columnheader" scope="col">Fact</th>
-          <th role="columnheader" scope="col">Found</th>
-          <th role="columnheader" scope="col">Applies to</th>
-          <th role="columnheader" scope="col">Certainty</th>
-          <th role="columnheader" scope="col">Source</th>
+          <th role="columnheader" scope="col">{t("Fact")}</th>
+          <th role="columnheader" scope="col">{t("Found")}</th>
+          <th role="columnheader" scope="col">{t("Certainty")}</th>
+          <th role="columnheader" scope="col">{t("Source")}</th>
         </tr>
       </thead>
       <tbody role="rowgroup">
@@ -20,25 +21,30 @@ export function EvidenceTable({ evidence }: { evidence: Evidence[] }) {
             <th role="rowheader" scope="row">
               {item.field}
             </th>
-            <td role="cell" data-label="Found">
+            <td role="cell" data-label={t("Found")}>
               {plain(item.value)}
-              {item.event_date && <small>Dated {item.event_date}</small>}
+              {item.elsewhere && (
+                <small>
+                  {t("Applies to")}: {item.scope}
+                </small>
+              )}
             </td>
-            <td role="cell" data-label="Applies to">
-              {item.scope}
-            </td>
-            <td role="cell" data-label="Certainty">
+            <td role="cell" data-label={t("Certainty")}>
               {item.confidence}
             </td>
-            <td role="cell" data-label="Source">
-              {item.source ? (
-                <a href={item.source} target="_blank" rel="noopener noreferrer">
-                  {item.source}
-                </a>
-              ) : (
-                "No link on file"
-              )}
-              {item.checked_on && <small>Read on {item.checked_on}</small>}
+            <td role="cell" data-label={t("Source")}>
+              {item.source ? <Source address={item.source} /> : t("No link on file")}
+              <details>
+                <summary>{t("Details")}</summary>
+                <small>
+                  {t("Applies to")}: {item.scope}
+                </small>
+                {item.event_date && <small>{t("Dated {date}", { date: day(item.event_date) })}</small>}
+                {item.checked_on && (
+                  <small>{t("Read on {date}", { date: day(item.checked_on) })}</small>
+                )}
+                {item.source && <small className="address">{item.source}</small>}
+              </details>
             </td>
           </tr>
         ))}

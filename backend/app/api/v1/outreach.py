@@ -24,7 +24,8 @@ from django.http import HttpRequest, JsonResponse
 from django.urls import reverse
 
 from crm.coverage import same_place
-from crm.models import CampaignRun
+from crm.language import t, word
+from crm.models import CampaignRun, Evidence
 from engines.outreach_engine.approval import review_shown_text
 from engines.outreach_engine.personalisation import fact_status
 from outreach.models import Draft
@@ -44,7 +45,7 @@ def drafts(request: HttpRequest) -> JsonResponse:
     try:
         found = _narrowed(request)
     except ValueError:
-        return JsonResponse({"error": "This address makes no sense."}, status=404)
+        return JsonResponse({"error": t("This address makes no sense.")}, status=404)
     rows = found.select_related("result__run").order_by(
         "-result__run__created_at", "result__rank", "result", "persona", "step", "channel"
     )
@@ -106,24 +107,24 @@ def review(request: HttpRequest, draft: int) -> JsonResponse:
         if not found:
             return _missing()
         if decision is None:
-            return JsonResponse({"error": "Approve or reject."}, status=400)
+            return JsonResponse({"error": t("Approve or reject.")}, status=400)
         same = request.POST.get("seen") == found.updated_at.isoformat()
         if not (same and review_shown_text(found, request.user, approve=decision)):
             return JsonResponse(
-                {"error": "This draft was changed. Read the text again."}, status=409
+                {"error": t("This draft was changed. Read the text again.")}, status=409
             )
         LogEntry.objects.log_actions(
             str(request.user.pk),
             Draft.objects.filter(pk=draft),
             CHANGE,
-            f"{found.get_status_display()} on the dashboard",
+            f"{Draft.Status(found.status).label} on the dashboard",
             single_object=True,
         )
     return JsonResponse({"status": found.status})
 
 
 def _missing() -> JsonResponse:
-    return JsonResponse({"error": "This draft does not exist."}, status=404)
+    return JsonResponse({"error": t("This draft does not exist.")}, status=404)
 
 
 def _narrowed(request: HttpRequest) -> QuerySet[Draft]:
@@ -186,9 +187,12 @@ def _sequence(group: list[Draft]) -> dict:
 
 def _source(fact: dict) -> dict:
     return {
-        "field": fact["field"],
-        "value": fact["value"],
-        "certainty": fact_status(fact) if "confidence" in fact else "stated in the source",
+        "field": t(fact["field"]),
+        # The words of a source stay as they are. Without a source it is our own sentence.
+        "value": word(fact["value"]) if fact.get("source_url") else t(fact["value"]),
+        "certainty": t(fact_status(fact) if "confidence" in fact else "stated in the source"),
+        "verified": fact.get("confidence") == Evidence.Confidence.VERIFIED
+        or not (fact.get("confidence") or fact.get("source_url")),  # From the brief.
         "source": web_link(fact.get("source_url", "")),
-        "note": fact.get("source", ""),
+        "note": t(fact.get("source", "")),
     }

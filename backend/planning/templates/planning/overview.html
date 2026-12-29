@@ -1,5 +1,5 @@
 {% extends "admin/index.html" %}
-{% load plan_format static %}
+{% load language plan_format static %}
 {% block extrastyle %}{{ block.super }}
 <style>
 .overview { margin-bottom: 28px; }
@@ -14,38 +14,38 @@
 <script src="{% static "planning/overview.js" %}" defer></script>
 {% endblock %}
 {% block content %}
-<div class="overview" data-api="{% url "api-overview" %}">
+<div class="overview" data-api="{% url "api-overview" %}" data-changed="{% t "The city, persona, saved run or your access has changed since this page was opened. Reload the page." %}" data-unsaved="{% t "No saved run for {target}. Checked at {time}." %}" data-checked="{% t "Numbers checked at {time}." %}" data-failed="{% t "The numbers could not be checked. They are from when this page was opened or last checked. Reload the page to try again." %}">
 {% for item in overview.campaigns %}
 <section data-campaign="{{ item.campaign.pk|stringformat:"d" }}" data-city="{{ item.campaign.city }}" data-persona="{{ item.campaign.persona }}" data-run="{{ item.run.pk|default:"" }}">
 <h2>{{ item.campaign.city }}, {{ item.campaign.persona }} <small>({{ item.campaign.version }})</small></h2>
-<p class="numbers"><a href="{% url "admin:crm_campaign_change" item.campaign.pk %}">Change city or persona</a><a href="{% url "admin:campaign_launch_plan" item.campaign.pk %}">Launch plan</a><a href="{% url "admin:crm_campaignrun_changelist" %}">All saved runs</a></p>
-{% if overview.may_refresh %}<form method="post" action="{% url "admin:campaign_refresh" item.campaign.pk %}">{% csrf_token %}<button class="button">Rank and draft for {{ item.campaign.city }}, {{ item.campaign.persona }}</button> Uses the research on file. Reads no website and sends nothing.</form>{% endif %}
+<p class="numbers"><a href="{% url "admin:crm_campaign_change" item.campaign.pk %}">{% t "Change city or persona" %}</a><a href="{% url "admin:campaign_launch_plan" item.campaign.pk %}">{% t "Launch plan" %}</a><a href="{% url "admin:crm_campaignrun_changelist" %}">{% t "All saved runs" %}</a></p>
+{% if overview.may_refresh %}<form method="post" action="{% url "admin:campaign_refresh" item.campaign.pk %}">{% csrf_token %}<button class="button">{% t "Rank and draft for {city}, {persona}" city=item.campaign.city persona=item.campaign.persona %}</button> {% t "Uses the research on file. Reads no website and sends nothing." %}</form>{% endif %}
 {% if item.run %}
-<p>Showing the saved run <a href="{% url "admin:crm_campaignrun_change" item.run.pk %}">{{ item.run.pk }}</a> of {{ item.run.created_at|date:"j M Y H:i" }}.</p>
-{% if item.changed %}<p class="help">The campaign was changed after this run. Rank again to see results for its settings of today.</p>{% endif %}
-{% if item.order_from %}<p class="help">This run has no research order. The order comes from the earlier run <a href="{% url "admin:crm_campaignrun_change" item.order_from.pk %}">{{ item.order_from.pk }}</a> and its settings.</p>{% endif %}
-{% if item.run.coverage_warning %}<p class="errornote">{{ item.run.coverage_warning }}</p>{% endif %}
-<p class="numbers"><span data-count="companies"><b>{{ item.companies }}</b> companies researched</span><span data-count="ready"><b>{{ item.ready }}</b> ready for outreach research</span>{% if overview.may_see_drafts %}<span data-count="drafts"><a href="{% url "admin:outreach_draft_changelist" %}?{{ item.drafts_query }}"><b>{{ item.drafts }}</b> drafts on file for {{ item.campaign.persona }}</a></span>{% endif %}<span data-count="qualified"><b>{{ item.qualified }}</b> qualified leads</span>{% if item.forecast %}<span>Launch plan: <b>{{ item.forecast.companies }}</b> of {{ item.forecast.target }} forecast for {{ item.forecast.spend|euro }}, not a result</span>{% endif %}</p>
+<p>{% t "Showing the saved run" %} <a href="{% url "admin:crm_campaignrun_change" item.run.pk %}">{{ item.run.pk }}</a>, {{ item.run.created_at|date:"j M Y H:i" }}</p>
+{% if item.changed %}<p class="help">{% t "The campaign was changed after this run. Rank again to see results for its settings of today." %}</p>{% endif %}
+{% if item.order_from %}<p class="help">{% t "This run has no research order. The order comes from the earlier run {run} and its settings." run=item.order_from.pk %}</p>{% endif %}
+{% if item.run.coverage_warning %}<p class="errornote">{{ item.run.coverage_warning|t }}</p>{% endif %}
+<p class="numbers"><span data-count="companies"><b>{{ item.companies }}</b> {% t "companies researched" %}</span><span data-count="ready"><b>{{ item.ready }}</b> {% t "ready for outreach research" %}</span>{% if overview.may_see_drafts %}<span data-count="drafts"><a href="{% url "admin:outreach_draft_changelist" %}?{{ item.drafts_query }}"><b>{{ item.drafts }}</b> {% t "drafts on file for {persona}" persona=item.campaign.persona %}</a></span>{% endif %}<span data-count="qualified"><b>{{ item.qualified }}</b> {% t "qualified leads" %}</span>{% if item.forecast %}<span>{% t "Launch plan: {companies} of {target} forecast for {spend}, not a result" companies=item.forecast.companies target=item.forecast.target spend=item.forecast.spend|euros %}</span>{% endif %}</p>
 {% if item.top %}
 <table>
-<caption>Best {{ item.top|length }} by estimated research order, not verified</caption>
-<thead><tr><th scope="col">Rank</th><th scope="col">Company</th><th scope="col">Points</th><th scope="col">Same estimate</th><th scope="col">Fit</th><th scope="col">Evidence</th></tr></thead>
-<tbody>{% for rank in item.top %}<tr><td>{{ rank.rank }}</td><td><a href="{% url "admin:crm_scoreresult_change" rank.result_id %}">{{ rank.result.company_name }}</a></td><td>{{ rank.points }}</td><td>{{ rank.tied }}</td><td>{{ rank.fit|default:"Not recorded in this run" }}</td><td>{{ rank.evidence_quality|default:"Not recorded in this run" }}</td></tr>{% endfor %}</tbody>
+<caption>{% t "Best {number} by estimated research order, not verified" number=item.top|length %}</caption>
+<thead><tr><th scope="col">{% t "Rank" %}</th><th scope="col">{% t "Company" %}</th><th scope="col">{% t "Points" %}</th><th scope="col">{% t "Same estimate" %}</th><th scope="col">{% t "Fit" %}</th><th scope="col">{% t "Evidence" %}</th></tr></thead>
+<tbody>{% for rank in item.top %}<tr><td>{{ rank.rank }}</td><td><a href="{% url "admin:crm_scoreresult_change" rank.result_id %}">{{ rank.result.company_name }}</a></td><td>{{ rank.points }}</td><td>{{ rank.tied }}</td><td>{{ rank.fit|default:"Not recorded in this run"|t }}</td><td>{{ rank.evidence_quality|default:"Not recorded in this run"|t }}</td></tr>{% endfor %}</tbody>
 </table>
-{% else %}<p>No company is ready yet. Research the city with <code>manage.py run_city</code>, then open this page again.</p>{% endif %}
+{% else %}<p>{% t "No company is ready yet. Research the city first:" %} <code>manage.py run_city</code></p>{% endif %}
 {% if item.open %}
 <table>
-<caption>Next {{ item.open|length }}, not ready</caption>
-<thead><tr><th scope="col">Rank</th><th scope="col">Company</th><th scope="col">State</th><th scope="col">Missing facts</th></tr></thead>
-<tbody>{% for rank in item.open %}<tr><td>{{ rank.rank }}</td><td><a href="{% url "admin:crm_scoreresult_change" rank.result_id %}">{{ rank.result.company_name }}</a></td><td>{{ rank.group }}</td><td>{{ rank.missing }}</td></tr>{% endfor %}</tbody>
+<caption>{% t "Next {number}, not ready" number=item.open|length %}</caption>
+<thead><tr><th scope="col">{% t "Rank" %}</th><th scope="col">{% t "Company" %}</th><th scope="col">{% t "State" %}</th><th scope="col">{% t "Missing facts" %}</th></tr></thead>
+<tbody>{% for rank in item.open %}<tr><td>{{ rank.rank }}</td><td><a href="{% url "admin:crm_scoreresult_change" rank.result_id %}">{{ rank.result.company_name }}</a></td><td>{{ rank.group|t }}</td><td>{{ rank.missing|t }}</td></tr>{% endfor %}</tbody>
 </table>
 {% endif %}
-{% else %}<p>No research for this city and persona yet. If facts are on file, use the button above. Otherwise research the city with <code>manage.py run_city --campaign {{ item.campaign.version }}</code>.</p>{% endif %}
+{% else %}<p>{% t "No research for this city and persona yet. If facts are on file, use the button above. Otherwise research the city first:" %} <code>manage.py run_city --campaign {{ item.campaign.version }}</code></p>{% endif %}
 <p class="help" data-status role="status"></p>
 </section>
 {% endfor %}
 <div class="cards">
-{% for card in overview.cards %}<section><h2><a href="{{ card.url }}">{{ card.title }}</a></h2><ul>{% for name, number in card.facts %}<li>{{ name }}: <b>{{ number }}</b></li>{% endfor %}{% for name, url in card.links %}<li><a href="{{ url }}">{{ name }}</a></li>{% endfor %}</ul></section>{% endfor %}
+{% for card in overview.cards %}<section><h2><a href="{{ card.url }}">{{ card.title|t }}</a></h2><ul>{% for name, number in card.facts %}<li>{{ name|t }}: <b>{{ number }}</b></li>{% endfor %}{% for name, url in card.links %}<li><a href="{{ url }}">{{ name|t }}</a></li>{% endfor %}</ul></section>{% endfor %}
 </div>
 </div>
 {{ block.super }}

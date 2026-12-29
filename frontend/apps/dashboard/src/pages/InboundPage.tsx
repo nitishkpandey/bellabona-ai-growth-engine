@@ -1,47 +1,46 @@
 import { Page } from "../components/layout/Page";
-import { savedAt } from "../components/savedAt";
 import type { InboundAnswer } from "../features/inbound/api";
 import { FollowUp } from "../features/inbound/FollowUp";
-
-const day = (date: string) =>
-  new Date(`${date}T12:00:00`).toLocaleDateString("en-GB", { dateStyle: "long" });
+import { current, day, number, savedAt, t } from "../language";
 
 export function InboundPage() {
   return (
     <Page<InboundAnswer>
-      section="Inbound"
+      section="inbound"
       url="/api/v1/inbound/"
       list="requests"
-      title={() => "Calculator requests"}
+      title={() => t("Calculator requests")}
     >
       {({ requests, total, user, ...answer }, reload) => (
         <>
-          <h1>Calculator requests</h1>
+          <h1>{t("Calculator requests")}</h1>
           <p className="intro">
-            Visitors compare lunch costs on a separate public page and can leave a request. Each
-            request gets one follow-up task here. Nobody is written to.
+            {t(
+              "Visitors compare lunch costs on a separate public page and can leave a request. Each request gets one follow-up task here. Nobody is written to.",
+            )}
           </p>
           <p className="actions">
             {answer.calculator_url ? (
-              <a className="main" href={answer.calculator_url}>
-                Open the calculator page
+              <a className="main" href={`${answer.calculator_url}?lang=${current()}`}>
+                {t("Open the calculator page")}
               </a>
             ) : (
-              <span>The calculator page is not running. Start the app with ./dev demo.</span>
+              <span>{t("The calculator page is not running. Start the app with ./dev demo.")}</span>
             )}
           </p>
           {requests.length === 0 ? (
-            <p className="empty">No requests yet. Test one with invented contact details.</p>
+            <p className="empty">
+              {t("No requests yet. Test one with invented contact details.")}
+            </p>
           ) : (
             <table role="table">
-              <caption>Test requests</caption>
+              <caption>{t("Test requests")}</caption>
               <thead role="rowgroup">
                 <tr role="row">
-                  <th role="columnheader" scope="col">Company</th>
-                  <th role="columnheader" scope="col">Contact</th>
-                  <th role="columnheader" scope="col">Staff, as entered</th>
-                  <th role="columnheader" scope="col">Came from ad</th>
-                  <th role="columnheader" scope="col">Follow-up</th>
+                  <th role="columnheader" scope="col">{t("Company")}</th>
+                  <th role="columnheader" scope="col">{t("Staff, as entered")}</th>
+                  <th role="columnheader" scope="col">{t("Submitted")}</th>
+                  <th role="columnheader" scope="col">{t("Follow-up")}</th>
                 </tr>
               </thead>
               <tbody role="rowgroup">
@@ -49,20 +48,27 @@ export function InboundPage() {
                   <tr role="row" key={lead.id}>
                     <th role="rowheader" scope="row">
                       <a href={lead.record}>{lead.company}</a>
-                      <small>{savedAt(lead.created_at)}</small>
-                      <small>Shown until {day(lead.delete_on)}, then deleted</small>
+                      <details>
+                        <summary>{t("Contact and origin")}</summary>
+                        <p className="contact">
+                          {lead.name}
+                          <small>{lead.email}</small>
+                          <small>
+                            {t("Came from ad")}: {lead.creative_id || t("Unknown")}
+                          </small>
+                          <small>
+                            {t("Shown until {date}, then deleted", { date: day(lead.delete_on) })}
+                          </small>
+                        </p>
+                      </details>
                     </th>
-                    <td role="cell" className="contact">
-                      {lead.name}
-                      <small>{lead.email}</small>
+                    <td role="cell" data-label={t("Staff, as entered")}>
+                      {number(lead.headcount)}
                     </td>
-                    <td role="cell" data-label="Staff, as entered">
-                      {lead.headcount}
+                    <td role="cell" data-label={t("Submitted")}>
+                      {savedAt(lead.created_at)}
                     </td>
-                    <td role="cell" data-label="Came from ad">
-                      {lead.creative_id || "Unknown"}
-                    </td>
-                    <td role="cell" data-label="Follow-up">
+                    <td role="cell" data-label={t("Follow-up")}>
                       {lead.task ? (
                         <FollowUp
                           task={lead.task}
@@ -72,9 +78,9 @@ export function InboundPage() {
                           reload={reload}
                         />
                       ) : answer.may_see_tasks ? (
-                        "No follow-up on file"
+                        t("No follow-up on file")
                       ) : (
-                        "Not visible to your account"
+                        t("Not visible to your account")
                       )}
                     </td>
                   </tr>
@@ -84,8 +90,11 @@ export function InboundPage() {
           )}
           {total > requests.length && (
             <p>
-              These are the newest {requests.length} of {total} requests.{" "}
-              <a href={answer.all_records}>All requests in the CRM tables</a>
+              {t("These are the newest {shown} of {total} requests.", {
+                shown: requests.length,
+                total,
+              })}{" "}
+              <a href={answer.all_records}>{t("All requests in the CRM tables")}</a>
             </p>
           )}
         </>

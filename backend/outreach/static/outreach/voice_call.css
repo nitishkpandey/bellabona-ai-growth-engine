@@ -6,6 +6,6 @@ button { font: inherit; padding: .6rem 1.2rem; margin: 0 .5rem .5rem 0; }
 #log { list-style: none; padding: 0; }
 #log li { margin: .75rem 0; padding: .5rem .75rem; border-left: 4px solid #1f5fa8; }
 #log li.prospect { border-color: #2c7a3f; }
-#log small { color: #555; display: block; }
+#log details { color: #555; font-size: .875rem; }
 #summary { white-space: pre-line; }
 :focus-visible { outline: 3px solid #1f5fa8; outline-offset: 2px; }

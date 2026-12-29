@@ -2,7 +2,8 @@
 
 interface Message {
   level: string;
-  text: string;
+  en: string;
+  de: string;
 }
 
 const written = document.getElementById("messages")?.textContent;

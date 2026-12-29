@@ -247,7 +247,7 @@ class Operator:
         return [
             (
                 row.locator("h2").inner_text(),
-                *row.locator("p").inner_text().split(".")[0].split(", "),
+                *row.locator("p").first.inner_text().split(".")[0].split(", "),
             )
             for row in self.page.locator(".sequence").all()
         ]
@@ -299,9 +299,10 @@ def test_leads_show_why_an_employer_is_ready_or_not(operator):
     operator.follow(page.get_by_role("link", name="Demo Ahorn Software GmbH").first)
     page.locator("[data-status]").wait_for()
     seen = operator.text()
-    for part in ("Nürnberg, HR", "Research-ready", "contact for the persona: yes", "Testweg 1"):
+    for part in ("Nürnberg, HR", "Research-ready", "Testweg 1"):
         assert part in seen
-    assert "https://example.com/demo-ahorn/site_staff" in seen
+    assert "contact for the persona" in page.locator("[data-answer=yes]").inner_text()
+    assert page.locator("a[href='https://example.com/demo-ahorn/site_staff']").count() == 1
     assert "reported" in seen and "Staff at this site is unknown" in seen
     operator.note("03-ranked-employer", "ready, with sources and official reasons")
     assert page.locator(".verdict").all_inner_texts() == ["Research-ready", "No"]
@@ -310,7 +311,7 @@ def test_leads_show_why_an_employer_is_ready_or_not(operator):
     page.locator("[data-status]").wait_for()
     seen = operator.text()
     assert page.locator(".verdict").all_inner_texts() == ["Facts missing", "No"]
-    assert "site headcount" in page.locator("section[data-state] ul").first.inner_text()
+    assert "site headcount" in page.locator("section[data-state] ul").nth(1).inner_text()
     operator.note("04-incomplete-employer", "incomplete, site headcount missing")
 
 
@@ -375,6 +376,8 @@ def test_an_ad_shows_its_own_recommendation(operator):
     seen = operator.text()
     assert "HR, static on meta" in seen and "Needs review" in seen
     assert "Der Obstkorb steht schon in jeder Stellenanzeige." in seen
+    assert "SIMULATED" in seen and "the comparison" not in seen
+    page.get_by_text("Results and recommendation for DEMO-HR-2").click()
     result = page.locator(".result").inner_text()
     assert "SIMULATED" in result and "the comparison" in result
     assert not re.search("DEMO-HR-[134]", seen)
@@ -418,6 +421,7 @@ def test_a_calculator_request_reaches_the_crm(operator):
     operator.follow(operator.home().get_by_role("link", name="Lunch calculator requests"))
     page.locator("[data-status]").wait_for()
     row = page.locator("tbody tr", has_text="Testfirma Walkthrough")
+    row.get_by_text("Contact and origin").click()
     assert "DEMO-HR-2" in row.inner_text() and "120" in row.inner_text()
     operator.note("13-request", row.inner_text())
     assert row.count() == 1 and row.locator("[data-task]").inner_text() == "Open"
@@ -495,6 +499,7 @@ def test_a_restart_keeps_everything_and_explains_a_missing_voice(app, operator, 
     page.locator("[data-status]").wait_for()
     assert "Testfirma Walkthrough" in operator.text()
     operator.follow(operator.home().get_by_role("link", name="Simulated voice calls"))
+    page.get_by_role("radio", name="Deutsch").check()
     operator.follow(page.get_by_role("button", name="Start a simulated call for Nürnberg, HR"))
     page.wait_for_selector("#missing:visible")
     assert "Sprechen ist gerade nicht möglich" in page.locator("#missing").inner_text()

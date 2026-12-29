@@ -8,6 +8,7 @@ from django.urls import reverse
 
 @dataclass(frozen=True)
 class Section:
+    key: str  # Never shown and never translated.
     label: str
     page: str
     permission: str
@@ -16,8 +17,9 @@ class Section:
 
 
 SECTIONS = (
-    Section("Overview", "index", "", ("campaign/", "crm/campaign/")),
+    Section("overview", "Overview", "index", "", ("campaign/", "crm/campaign/")),
     Section(
+        "leads",
         "Leads",
         "crm_campaignrun_changelist",
         "crm.view_campaignrun",
@@ -25,6 +27,7 @@ SECTIONS = (
         "dashboard-leads",
     ),
     Section(
+        "outreach",
         "Outreach",
         "outreach_draft_changelist",
         "outreach.view_draft",
@@ -32,6 +35,7 @@ SECTIONS = (
         "dashboard-outreach",
     ),
     Section(
+        "voice",
         "Voice",
         "outreach_voicecall_changelist",
         "outreach.view_voicecall",
@@ -39,6 +43,7 @@ SECTIONS = (
         "dashboard-voice",
     ),
     Section(
+        "creatives",
         "Creatives",
         "creative_creativeversion_changelist",
         "creative.view_creativeversion",
@@ -46,6 +51,7 @@ SECTIONS = (
         "dashboard-creatives",
     ),
     Section(
+        "inbound",
         "Inbound",
         "inbound_lead_changelist",
         "inbound.view_lead",

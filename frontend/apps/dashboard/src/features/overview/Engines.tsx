@@ -1,3 +1,4 @@
+import { t } from "../../language";
 import type { Engine } from "./api";
 
 /** The open work of the other engines, over all campaigns. */
@@ -5,8 +6,8 @@ export function Engines({ engines }: { engines: Engine[] }) {
   if (engines.length === 0) return null;
   return (
     <section className="engines" aria-labelledby="engines">
-      <h2 id="engines">Work in the other engines</h2>
-      <p>All campaigns together.</p>
+      <h2 id="engines">{t("Work in the other engines")}</h2>
+      <p>{t("All campaigns together.")}</p>
       <div>
         {engines.map(({ title, url, facts, links }) => (
           <article key={title}>

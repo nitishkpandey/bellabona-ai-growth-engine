@@ -1,4 +1,6 @@
 // GET /api/v1/outreach/ and below, as documented in backend/app/api/v1/outreach.py.
+import { t } from "../../language";
+import type { Text } from "../../language";
 import type { Frame } from "../staffApi";
 
 export interface DraftRow {
@@ -23,6 +25,8 @@ export interface Source {
   field: string;
   value: string;
   certainty: string;
+  /** False for a fact about the employer that no person has confirmed. */
+  verified: boolean;
   source: string | null;
   note: string;
 }
@@ -55,12 +59,19 @@ export interface DraftAnswer extends Frame {
   draft: Draft;
 }
 
-const CHANNELS: Record<string, string> = { email: "Email", linkedin: "LinkedIn message" };
-const STATUSES: Record<string, string> = {
+const CHANNELS: Record<string, Text> = { email: "Email", linkedin: "LinkedIn message" };
+const STATUSES: Record<string, Text> = {
   pending: "Needs review",
   approved: "Approved (not sent)",
   rejected: "Rejected",
 };
 
-export const draftName = ({ channel, step }: DraftRow) => `${CHANNELS[channel] ?? channel} ${step}`;
-export const statusName = (status: string) => STATUSES[status] ?? status;
+export const draftName = ({ channel, step }: DraftRow) => `${CHANNELS[channel] ? t(CHANNELS[channel]) : channel} ${step}`;
+export const statusName = (status: string) => (STATUSES[status] ? t(STATUSES[status]) : status);
+
+/** The approved copy names its days in German: "Tag 5, nur ohne Antwort". */
+export function timingName(timing: string): string {
+  const [, day, unanswered] = /^Tag (\d+)(, nur ohne Antwort)?$/.exec(timing) ?? [];
+  if (!day) return timing;
+  return unanswered ? t("Day {day}, only without a reply", { day }) : t("Day {day}", { day });
+}

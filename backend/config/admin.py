@@ -5,10 +5,12 @@ from django.contrib.admin.apps import AdminConfig
 from django.shortcuts import redirect
 from django.urls import path, reverse
 
+from crm.language import t_lazy, translate_admin_names, translate_model_names
+
 
 class OverviewSite(admin.AdminSite):
-    site_header = "Growth engine CRM (simulation only)"
-    site_title = "Growth engine CRM"
+    site_header = t_lazy("Growth engine CRM (simulation only)")
+    site_title = t_lazy("Growth engine CRM")
     index_template = "planning/overview.html"
     enable_nav_sidebar = False  # Every page has the six sections instead. The start page has all.
 
@@ -46,3 +48,8 @@ class OverviewSite(admin.AdminSite):
 
 class OverviewConfig(AdminConfig):
     default_site = "config.admin.OverviewSite"
+
+    def ready(self):
+        translate_model_names()  # Before the admin builds its forms from the models.
+        super().ready()
+        translate_admin_names(admin.site._registry.values())

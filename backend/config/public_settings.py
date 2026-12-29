@@ -66,6 +66,7 @@ INSTALLED_APPS = ["crm", "inbound"]
 MIDDLEWARE = [
     "inbound.middleware.PublicPageMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "crm.language.LanguageMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -78,7 +79,7 @@ TEMPLATES = [
             "context_processors": [
                 "django.template.context_processors.request",
                 "inbound.context.hosting",
-            ]
+            ],
         },
     }
 ]

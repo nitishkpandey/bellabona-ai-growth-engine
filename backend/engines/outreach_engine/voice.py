@@ -128,9 +128,14 @@ def summarise(call: VoiceCall, state: State, language: str) -> str:
 
 def spoken_summary(call: VoiceCall) -> str:
     """The result of an ended call in the language it was held in, for the call page."""
+    return summary_in(call, language_of(call))
+
+
+def summary_in(call: VoiceCall, language: str) -> str:
+    """The same categories and numbers in another language. The CRM keeps the saved text."""
     if not call.ended_at:
         return ""
-    return summarise(call, State(**{**call.state, "outcome": call.outcome}), language_of(call))
+    return summarise(call, State(**{**call.state, "outcome": call.outcome}), language)
 
 
 def _save(call: VoiceCall, state: State, script: Script) -> None:

@@ -1,56 +1,58 @@
 {% extends "inbound/base.html" %}
+{% load language %}
 {% block content %}
 <section class="lime">
 <div class="hero">
-<h1>Was kostet Mittagessen {% if city %}für euer Büro in {{ city }}{% else %}für euer Büro{% endif %}?</h1>
+<h1>{% if city %}{% t "What does lunch cost for your office in {city}?" city=city %}{% else %}{% t "What does lunch cost for your office?" %}{% endif %}</h1>
 <div>
-<p class="lead">Eigene Kantine, geliefertes Office Lunch oder Essenszuschuss: Seht mit euren eigenen Zahlen, was das Unternehmen im Monat zahlt und ab wann sich der Vergleich dreht. Sofort und ohne Anmeldung.</p>
-<a class="button" href="#rechner">Zum Rechner</a>
+<p class="lead">{% t "Own canteen, delivered office lunch or meal allowance: see with your own numbers what the company pays per month, and where the comparison turns. At once and without signing up." %}</p>
+<a class="button" href="#rechner">{% t "Go to the calculator" %}</a>
 </div>
 </div>
 
 <div class="panel" id="rechner">
-<h2>Rechnet mit euren Zahlen</h2>
+<h2>{% t "Calculate with your numbers" %}</h2>
 <form method="get" action="{% url 'inbound-form' %}#ergebnis" novalidate>
+{% if english %}<input type="hidden" name="lang" value="en">{% endif %}
 {% if creative_id %}<input type="hidden" name="creative_id" value="{{ creative_id }}" id="calc_creative_id">{% endif %}
 {% include "inbound/_errors.html" with checked=calculator target="ergebnis" %}
-<fieldset><legend>Euer Team</legend>
+<fieldset><legend>{% t "Your team" %}</legend>
 <div class="fields team">{% for field in calculator.people_fields %}{% include "inbound/_field.html" %}{% endfor %}</div>
 </fieldset>
-<h3 class="step">Drei Optionen</h3>
-{% if not calculator.is_bound %}<p class="examples">Alle Felder sind mit Beispielwerten gefüllt. Die Kosten sind keine Marktpreise, bitte ersetzt sie durch eure eigenen.</p>{% endif %}
+<h3 class="step">{% t "Three options" %}</h3>
+{% if not calculator.is_bound %}<p class="examples">{% t "All fields hold example values. The costs are not market prices, so please replace them with your own." %}</p>{% endif %}
 <div class="options">{% for name, fields in calculator.option_fields %}
 <div class="option" role="group" aria-labelledby="option_{{ forloop.counter }}"><h4 id="option_{{ forloop.counter }}">{{ name }}</h4>{% for field in fields %}{% include "inbound/_field.html" %}{% endfor %}</div>{% endfor %}
 </div>
-<button type="submit">{{ cta|default:"Kosten vergleichen" }}</button>
+<button type="submit">{% if cta and not english %}{{ cta }}{% else %}{% t "Compare costs" %}{% endif %}</button>
 </form>
 </div>
 </section>
 
 {% if result %}
 <section class="results" id="ergebnis" tabindex="-1">
-<h2>Euer Vergleich</h2>
-<p class="lead">Das zahlt das Unternehmen, ohne Steuern und einmalige Investitionen.</p>
+<h2>{% t "Your comparison" %}</h2>
+<p class="lead">{% t "This is what the company pays, without taxes and one-time investments." %}</p>
 {% include "inbound/_cards.html" %}
 {% include "inbound/_examples.html" %}
-<h3>Im Detail</h3>
+<h3>{% t "In detail" %}</h3>
 {% include "inbound/_table.html" %}
-<h3>Ab wann kippt der Vergleich?</h3>
+<h3>{% t "Where does the comparison turn?" %}</h3>
 {% include "inbound/_break_even.html" %}
 <details>
-<summary>So wurde gerechnet, mit allen Annahmen</summary>
+<summary>{% t "How this was calculated, with all assumptions" %}</summary>
 {% include "inbound/_calculation.html" %}
 </details>
-<p class="actions"><a class="button" href="{% url 'inbound-report' %}?{{ query }}">Bericht zum Drucken öffnen</a> <a href="#rechner">Zahlen anpassen</a></p>
+<p class="actions"><a class="button" href="{% url 'inbound-report' %}?{{ query }}">{% t "Open the report for printing" %}</a> <a href="#rechner">{% t "Adjust the numbers" %}</a></p>
 </section>
 {% endif %}
 
 <section class="pink" id="anfrage">
 <div class="request">
 <div>
-<h2>Den Business Case besprechen</h2>
-<p class="lead">Hinterlasst eure Angaben, wenn ihr den Vergleich mit jemandem durchgehen möchtet.</p>
-<h3>Was mit den Angaben passiert</h3>
+<h2>{% t "Talk about the business case" %}</h2>
+<p class="lead">{% t "Leave your details if you would like to go through the comparison with somebody." %}</p>
+<h3>{% t "What happens with your details" %}</h3>
 {% include "inbound/_privacy.html" %}
 </div>
 <form class="panel" method="post" action="{% url 'inbound-form' %}{% if query %}?{{ query }}{% endif %}#anfrage" novalidate>
@@ -58,13 +60,13 @@
 {% include "inbound/_errors.html" with checked=form target="" %}
 {{ form.submission_key }}{{ form.submission_key.errors }}
 {{ form.creative_id }}{{ form.creative_id.errors }}
-<p class="help">Alle vier Angaben werden gebraucht.</p>
+<p class="help">{% t "All four details are needed." %}</p>
 {% include "inbound/_field.html" with field=form.name %}
 {% include "inbound/_field.html" with field=form.company %}
 {% include "inbound/_field.html" with field=form.email %}
 {% include "inbound/_field.html" with field=form.headcount %}
 <div class="trap" aria-hidden="true">{{ form.website.label_tag }}<input type="text" name="website" id="id_website" tabindex="-1" autocomplete="off"></div>
-<button type="submit">Anfrage speichern</button>
+<button type="submit">{% t "Save the request" %}</button>
 </form>
 </div>
 </section>

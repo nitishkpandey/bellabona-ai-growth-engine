@@ -11,11 +11,19 @@ from django.http import HttpRequest, HttpResponse
 from django.http.response import HttpResponseBase
 from django.shortcuts import redirect
 from django.urls import reverse
+from django.utils import translation
 from django.utils.html import json_script
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_safe
 from django.views.static import serve
+
+from crm.language import current, t
+
+
+def _in_german(text: str) -> str:
+    with translation.override("de"):
+        return t(text)
 
 
 def _to_login(destination: str) -> HttpResponse:
@@ -33,8 +41,12 @@ def page(request: HttpRequest, **_names) -> HttpResponse:
         html = (settings.DASHBOARD_DIST / "index.html").read_text(encoding="utf-8")
     except FileNotFoundError:
         return redirect("admin:index")  # Not built. The admin's start page has the same numbers.
-    told = [{"level": m.level_tag, "text": str(m)} for m in get_messages(request)]
+    told = [
+        {"level": m.level_tag, "en": str(m), "de": _in_german(str(m))}
+        for m in get_messages(request)
+    ]
     data = json_script(told, "messages")  # What the last action reported.
+    html = html.replace('<html lang="en">', f'<html lang="{current()}">', 1)
     return HttpResponse(html.replace("</head>", f"{data}</head>", 1))
 
 

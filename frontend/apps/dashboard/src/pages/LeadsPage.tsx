@@ -1,54 +1,66 @@
 import { Page } from "../components/layout/Page";
 import type { RunsAnswer } from "../features/leads/api";
 import { RunsTable } from "../features/leads/RunsTable";
+import { t } from "../language";
 
 export function LeadsPage() {
   return (
     <Page<RunsAnswer>
-      section="Leads"
+      section="leads"
       url="/api/v1/leads/"
       list="runs"
-      title={() => "Saved runs"}
+      title={() => t("Saved runs")}
     >
       {({ runs, total }) => (
         <>
-          <h1>Saved runs</h1>
+          <h1>{t("Saved runs")}</h1>
           <p className="intro">
-            Each run is one city and one persona, ranked and saved at one moment. Open a run to see
-            its employers. Older runs never change.
+            {t(
+              "Each run is one city and one persona, ranked and saved at one moment. Open a run to see its employers. Older runs never change.",
+            )}
           </p>
           <dl className="terms">
             <div>
-              <dt>Research-ready</dt>
-              <dd>Offices with enough facts on file to prepare outreach. Not a lead yet.</dd>
-            </div>
-            <div>
-              <dt>Qualified</dt>
+              <dt>{t("Research-ready")}</dt>
               <dd>
-                Confirmed fit, a verified buyer and real interest. Research alone never reaches
-                this.
+                {t("Offices with enough facts on file to prepare outreach. Not a lead yet.")}
               </dd>
             </div>
             <div>
-              <dt>Drafts</dt>
-              <dd>First written by this run. A repeated run keeps the earlier drafts, which count there.</dd>
+              <dt>{t("Qualified")}</dt>
+              <dd>
+                {t(
+                  "Confirmed fit, a verified buyer and real interest. Research alone never reaches this.",
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>{t("Drafts")}</dt>
+              <dd>
+                {t(
+                  "First written by this run. A repeated run keeps the earlier drafts, which count there.",
+                )}
+              </dd>
             </div>
           </dl>
           {runs.length > 0 ? (
             <RunsTable runs={runs} />
           ) : (
             <p className="empty">
-              No run is saved yet. On the <a href="/dashboard/">overview</a>, choose “Rank and
-              draft” for your city and persona.
+              {t("No run is saved yet. Open the overview and choose “Rank and draft” for your city and persona.")}{" "}
+              <a href="/dashboard/">{t("Open the overview")}</a>
             </p>
           )}
           {total > runs.length && (
             <p>
-              These are the newest {runs.length} of {total} runs. The CRM table has all of them.
+              {t("These are the newest {shown} of {total} runs. The CRM table has all of them.", {
+                shown: runs.length,
+                total,
+              })}
             </p>
           )}
           <p>
-            <a href="/admin/crm/campaignrun/">Export a run as CSV</a>
+            <a href="/admin/crm/campaignrun/">{t("Export a run as CSV")}</a>
           </p>
         </>
       )}

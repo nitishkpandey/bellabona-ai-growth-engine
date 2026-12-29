@@ -259,7 +259,7 @@ def test_nothing_is_cut_off_at_any_width(dashboard, width):
 def test_the_keyboard_reaches_everything_in_order_and_shows_where_it_is(dashboard):
     dashboard.open()
     seen = []
-    for _ in range(12):
+    for _ in range(14):
         dashboard.page.keyboard.press("Tab")
         seen.append(
             dashboard.page.evaluate(
@@ -268,7 +268,7 @@ def test_the_keyboard_reaches_everything_in_order_and_shows_where_it_is(dashboar
             )
         )
     assert [name for name, _ in seen] == [
-        *("Skip to the content", "Sign out"),
+        *("Skip to the content", "English", "Deutsch", "Sign out"),
         *("Overview", "Leads", "Outreach", "Voice", "Creatives", "Inbound"),
         *("Open this saved run", "Change city or persona", "Launch plan", "All saved runs"),
     ]

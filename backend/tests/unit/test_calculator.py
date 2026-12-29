@@ -3,9 +3,10 @@
 from decimal import Decimal as D
 
 import pytest
+from django.utils import translation
 
 from engines.inbound_engine.calculator import Option, Workplace, compare, find_break_even
-from inbound.templatetags.german_numbers import euro, number
+from inbound.templatetags.page_numbers import euro, number
 
 OFFICE = Workplace(200, D(60), D(50), 20)
 CANTEEN = Option("canteen", D(3000), D(1))
@@ -119,6 +120,11 @@ def test_negative_costs_are_refused():
 
 
 def test_german_numbers():
+    with translation.override("de"):
+        german_numbers()
+
+
+def german_numbers():
     assert euro(D("1234567.5")) == "1.234.567,50\u00a0€"
     assert [number(n) for n in (D("1500"), D("75.50"), D("0.125"), D("0"), 100)] == [
         "1.500",

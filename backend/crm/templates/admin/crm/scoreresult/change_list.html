@@ -1,5 +1,6 @@
 {% extends "admin/change_list.html" %}
+{% load language %}
 {% block content %}
-<p class="help">Two numbers, two questions. The <b>verified score</b> here counts only facts a person has confirmed, so it stays near 0 until somebody checks them. The <b>research points</b> on the overview and on each employer's page are an estimate from public sources. They only decide whom to research first.</p>
+<p class="help">{% t "Two numbers, two questions. The verified score here counts only facts a person has confirmed, so it stays near 0 until somebody checks them. The research points on the overview and on each employer's page are an estimate from public sources. They only decide whom to research first." %}</p>
 {{ block.super }}
 {% endblock %}

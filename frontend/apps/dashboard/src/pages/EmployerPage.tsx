@@ -1,16 +1,18 @@
+import { Checks } from "../components/Checks";
 import { Page } from "../components/layout/Page";
-import { savedAt } from "../components/savedAt";
 import { Synthetic } from "../components/Synthetic";
 import type { EmployerAnswer, EmployerFacts, Run } from "../features/leads/api";
 import { EvidenceTable } from "../features/leads/EvidenceTable";
 import { stateName } from "../features/leads/states";
 import { plain } from "../features/leads/plain";
+import { number, savedAt, t } from "../language";
+import type { Text } from "../language";
 import { runUrl } from "../routes/route";
 
 export function EmployerPage({ run: runId, employer: id }: { run: string; employer: string }) {
   return (
     <Page<EmployerAnswer>
-      section="Leads"
+      section="leads"
       url={`/api/v1/leads/${runId}/${id}/`}
       list="employer"
       title={({ employer }) => employer.name}
@@ -19,29 +21,35 @@ export function EmployerPage({ run: runId, employer: id }: { run: string; employ
         <>
           <p className="path">
             <a href={runUrl(run.id)}>
-              Back to {run.city}, {run.persona}
+              {t("Back to {target}", { target: `${run.city}, ${run.persona}` })}
             </a>
           </p>
           <h1>{employer.name}</h1>
           <p className="intro">
-            {[employer.address, employer.industry].filter(Boolean).join(", ")}. As saved on{" "}
-            {savedAt(run.saved_at)}.
+            {[employer.address, employer.industry].filter(Boolean).join(", ")}.{" "}
+            {t("As saved on {time}.", { time: savedAt(run.saved_at) })}
           </p>
           {run.synthetic && <Synthetic />}
           <p className="actions">
             {employer.links.drafts && employer.drafts !== null && employer.drafts > 0 && (
               <a className="main" href={employer.links.drafts}>
-                Open the drafts for {run.persona} ({employer.drafts})
+                {t("Open the drafts for {persona} ({number})", {
+                  persona: run.persona,
+                  number: employer.drafts,
+                })}
               </a>
             )}
-            {employer.drafts === 0 && <span>No drafts for {run.persona}.</span>}
+            {employer.drafts === 0 && (
+              <span>{t("No drafts for {persona}.", { persona: run.persona })}</span>
+            )}
             {employer.links.company && (
               <a href={employer.links.company}>
-                Company record
-                {employer.contacts !== null && ` (contacts on file: ${employer.contacts})`}
+                {t("Company record")}
+                {employer.contacts !== null &&
+                  ` (${t("contacts on file: {number}", { number: employer.contacts })})`}
               </a>
             )}
-            <a href={employer.links.record}>This result in the CRM tables</a>
+            <a href={employer.links.record}>{t("This result in the CRM tables")}</a>
           </p>
           <div className="questions">
             <Research employer={employer} run={run} />
@@ -58,21 +66,26 @@ function Research({ employer, run }: { employer: EmployerFacts; run: Run }) {
   const { research, state, missing } = employer;
   return (
     <section data-state={state}>
-      <h2>Ready to prepare outreach?</h2>
+      <h2>{t("Ready to prepare outreach?")}</h2>
       <p className="verdict state">{stateName(state, run.ranked)}</p>
-      <p>An estimate from public sources. It only decides whom to research first.</p>
+      <p>{t("An estimate from public sources. It only decides whom to research first.")}</p>
       {research && (
         <>
-          <h3>Missing facts</h3>
-          <Parts text={missing ?? ""} none="None" />
-          <h3>Fit for {run.persona}</h3>
-          <Parts text={research.fit} none="Not recorded in this run" />
-          <h3>Why it is in place {research.rank}</h3>
+          <h3>{t("Why it is in place {rank}", { rank: research.rank })}</h3>
           <Parts text={research.reasons} none="No reason recorded" />
-          <p>
-            {research.points} research points
-            {research.tied > 1 && `, the same as ${research.tied - 1} others`}. {research.evidence}
-          </p>
+          <h3>{t("Missing facts")}</h3>
+          <Parts text={missing ?? ""} none="None" />
+          <h3>{t("Fit for {persona}", { persona: run.persona })}</h3>
+          <Checks checks={research.checks} />
+          <details>
+            <summary>{t("How the place was estimated")}</summary>
+            <p>
+              {t("{points} research points", { points: number(research.points) })}
+              {research.tied > 1 &&
+                `, ${t("the same as {number} others", { number: research.tied - 1 })}`}
+              . {research.evidence}
+            </p>
+          </details>
         </>
       )}
     </section>
@@ -80,7 +93,7 @@ function Research({ employer, run }: { employer: EmployerFacts; run: Run }) {
 }
 
 // What the reasons mean depends on the official rules: backend/engines/lead_engine/scoring.py.
-const REASONS: Record<string, string> = {
+const REASONS: Record<string, Text> = {
   eligible: "The place fits",
   review: "Open questions",
   exclude: "Why it is excluded",
@@ -89,15 +102,17 @@ const REASONS: Record<string, string> = {
 function Qualification({ employer }: { employer: EmployerFacts }) {
   return (
     <section>
-      <h2>A qualified lead?</h2>
-      <p className="verdict">{employer.qualified ? "Yes" : "No"}</p>
+      <h2>{t("A qualified lead?")}</h2>
+      <p className="verdict">{employer.qualified ? t("Yes") : t("No")}</p>
       <p>
-        Counts only facts that a person has confirmed, a verified buyer and real interest. Score:{" "}
-        {employer.score} of 100.
+        {t(
+          "Counts only facts that a person has confirmed, a verified buyer and real interest. Score: {score} of 100.",
+          { score: number(employer.score) },
+        )}
       </p>
       {employer.eligibility_reasons.length > 0 && (
         <>
-          <h3>{REASONS[employer.eligibility] ?? "Reasons"}</h3>
+          <h3>{t(REASONS[employer.eligibility] ?? "Reasons")}</h3>
           <ul>
             {employer.eligibility_reasons.map((reason) => (
               <li key={reason}>{plain(reason)}</li>
@@ -105,25 +120,28 @@ function Qualification({ employer }: { employer: EmployerFacts }) {
           </ul>
         </>
       )}
-      <h3>Points and reasons</h3>
-      <ul>
-        {employer.factors.map(({ factor, points, max, reason }) => (
-          <li key={factor}>
-            <b>
-              {plain(factor)}: {points} of {max}
-            </b>{" "}
-            {plain(reason)}
-          </li>
-        ))}
-      </ul>
+      <details>
+        <summary>{t("Points and reasons")}</summary>
+        <ul>
+          {employer.factors.map(({ factor, points, max, reason }) => (
+            <li key={factor}>
+              <b>
+                {plain(factor)}:{" "}
+                {t("{points} of {max}", { points: number(points), max: number(max) })}
+              </b>{" "}
+              {plain(reason)}
+            </li>
+          ))}
+        </ul>
+      </details>
     </section>
   );
 }
 
 /** The backend joins such lists with semicolons. */
-function Parts({ text, none }: { text: string; none: string }) {
+function Parts({ text, none }: { text: string; none: Text }) {
   const parts = text.split("; ").filter(Boolean);
-  if (parts.length === 0) return <p>{none}</p>;
+  if (parts.length === 0) return <p>{t(none)}</p>;
   return (
     <ul>
       {parts.map((part) => (

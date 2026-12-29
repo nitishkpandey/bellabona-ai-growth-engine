@@ -1,5 +1,6 @@
 // GET /api/v1/leads/ and below, as documented in backend/app/api/v1/leads.py. A value is null
 // where this person may not see it, or where the run has none.
+import type { Check } from "../../components/Checks";
 import type { Frame } from "../staffApi";
 
 export interface Run {
@@ -31,6 +32,8 @@ export interface Evidence {
   field: string;
   value: string;
   scope: string;
+  /** True for a fact about the city or the company, not about this place. */
+  elsewhere: boolean;
   confidence: string;
   source: string | null;
   checked_on: string | null;
@@ -48,7 +51,7 @@ export interface EmployerFacts extends EmployerRow {
     rank: number;
     points: number;
     tied: number;
-    fit: string;
+    checks: Check[];
     evidence: string;
     reasons: string;
   } | null;

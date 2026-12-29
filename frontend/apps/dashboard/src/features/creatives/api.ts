@@ -5,6 +5,9 @@ export interface AdRow {
   id: number;
   creative_id: string;
   hook: string;
+  angle: string;
+  /** One of the invented examples of the demo, not of the launch batch. */
+  demo: boolean;
   persona: string;
   format: string;
   platform: string;

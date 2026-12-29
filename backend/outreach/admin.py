@@ -1,3 +1,5 @@
+import re
+
 from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -5,8 +7,9 @@ from django.http import HttpResponseRedirect
 from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
 
-from crm.admin import link
+from crm.admin import TranslatedValues, link, shown
 from crm.coverage import main_name, same_place
+from crm.language import t, t_lazy, word
 from crm.models import Campaign, CampaignRun
 from engines.outreach_engine.approval import can_review, review_shown_text
 from engines.outreach_engine.personalisation import fact_status
@@ -32,14 +35,14 @@ class DraftForm(forms.ModelForm):
     def clean(self):
         current = Draft.objects.get(pk=self.instance.pk).updated_at.isoformat()
         if self.cleaned_data.get("seen") != current:
-            raise ValidationError("This draft was changed in the meantime. Reload the page.")
+            raise ValidationError(t("This draft was changed in the meantime. Reload the page."))
         return super().clean()
 
 
 class RunCityFilter(admin.SimpleListFilter):
     """The city a draft was made for, as saved with its run."""
 
-    title = "city of the run"
+    title = t_lazy("city of the run")
     parameter_name = "run_city"
 
     def lookups(self, request, model_admin):
@@ -65,7 +68,7 @@ class DraftAdmin(admin.ModelAdmin):
         "result",
         "city",
         "persona",
-        "channel",
+        "channel_name",
         "step",
         "status",
         "preview",
@@ -75,7 +78,7 @@ class DraftAdmin(admin.ModelAdmin):
         "status",
         RunCityFilter,
         "persona",
-        "channel",
+        ("channel", TranslatedValues),
         "step",
         "result__run__campaign",
         "result__run",
@@ -83,6 +86,7 @@ class DraftAdmin(admin.ModelAdmin):
     search_fields = ("result__company_name", "=result__site_ref")
     list_select_related = ("result__run", "reviewed_by")
     form = DraftForm
+    channel_name = shown("channel")
     fields = (
         "seen",
         "preview",
@@ -93,9 +97,9 @@ class DraftAdmin(admin.ModelAdmin):
         "reviewed_at",
         "persona",
         "buyer",
-        "channel",
+        "channel_name",
         "step",
-        "timing",
+        "when",
         "result",
         "run",
         "template_version",
@@ -105,6 +109,14 @@ class DraftAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False  # Drafts come from the generator, so they always carry their sources.
+
+    @admin.display(description="timing")
+    def when(self, obj):
+        """The approved copy names its days in German."""
+        found = re.fullmatch(r"Tag (\d+)(, nur ohne Antwort)?", obj.timing)
+        if not found:
+            return obj.timing
+        return t(f"Day {found[1]}" + (", only without a reply" if found[2] else ""))
 
     @admin.display(description="Company", ordering="result__company_name")
     def company(self, obj):
@@ -117,8 +129,8 @@ class DraftAdmin(admin.ModelAdmin):
     @admin.display(description="Use")
     def preview(self, obj):
         if obj.is_internal_preview:
-            return "Internal preview only: this company is not a qualified lead"
-        return "Qualified lead. Sending is still not possible"
+            return t("Internal preview only: this company is not a qualified lead")
+        return t("Qualified lead. Sending is still not possible")
 
     @admin.display(description="Verified buyer for this persona", boolean=True)
     def buyer(self, obj):
@@ -135,10 +147,10 @@ class DraftAdmin(admin.ModelAdmin):
             "<p>{}: {} ({})<br>{}</p>",
             (
                 (
-                    f["field"],
-                    f["value"],
-                    fact_status(f) if "confidence" in f else "from the brief",
-                    link(f["source_url"]) if "source_url" in f else f["source"],
+                    t(f["field"]),
+                    word(f["value"]) if "source_url" in f else t(f["value"]),
+                    t(fact_status(f) if "confidence" in f else "from the brief"),
+                    link(f["source_url"]) if "source_url" in f else t(f["source"]),
                 )
                 for f in obj.provenance
             ),
@@ -161,7 +173,7 @@ class DraftAdmin(admin.ModelAdmin):
 
     def response_change(self, request, obj):
         if {"_approve", "_reject"} & set(request.POST):
-            messages.info(request, f"{obj}: {obj.get_status_display()}. Nothing was sent.")
+            messages.info(request, f"{obj}: {Draft.Status(obj.status).label}. Nothing was sent.")
             return HttpResponseRedirect(request.get_full_path())
         return super().response_change(request, obj)
 
@@ -228,7 +240,7 @@ class VoiceCallAdmin(admin.ModelAdmin):
         if obj.ended_at and not obj.may_have_recording:
             return "-"
         url = reverse("admin:outreach_voicecall_talk", args=[obj.pk])
-        return format_html('<a href="{}">Open the call page</a>', url)
+        return format_html('<a href="{}">{}</a>', url, t("Open the call page"))
 
     def get_urls(self):
         views = [

@@ -55,6 +55,9 @@ a { color: var(--color-brand-600); text-underline-offset: .2em; }
 .hero, .panel, .results, .request { max-width: var(--container-width); margin-inline: auto; }
 .top { display: flex; flex-wrap: wrap; gap: .25rem 2rem; justify-content: space-between; align-items: center; padding: .75rem var(--edge); }
 .product { font-weight: 600; font-size: 1.125rem; letter-spacing: -.02em; color: var(--color-brand); margin: 0; }
+.language { display: flex; align-items: center; gap: .25rem; order: 1; }
+.language a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 .75rem; border-radius: var(--radius-button); }
+.language a[aria-current] { font-weight: 600; text-decoration: none; background: var(--color-brand); color: var(--color-white); }
 .test { font-size: .875rem; line-height: 1.4; margin: 0; color: var(--color-ink); max-width: 38rem; }
 .lime { background: var(--color-lime); padding: clamp(1.75rem, 4vw, 3.5rem) var(--side) var(--space); }
 .pink { background: var(--color-pink-soft); padding: var(--space) var(--side); }
@@ -149,7 +152,7 @@ summary { cursor: pointer; font-weight: 600; color: var(--color-brand); padding:
   @page { size: A4; margin: 11mm 13mm; }
   body, main { display: block; min-height: 0; }
   body, .report { background: none; font-size: 9pt; line-height: 1.35; }
-  .screen, .skip, .bottom, .product { display: none !important; }
+  .screen, .skip, .bottom, .product, .language { display: none !important; }
   .top, .sheet { padding: 0; max-width: none; } .test { max-width: none; font-size: 8pt; }
   p, li { max-width: none; } p, ul { margin: 0 0 .3rem; }
   .sheet h1 { font-size: 20pt; margin: .8rem 0 .2rem; }

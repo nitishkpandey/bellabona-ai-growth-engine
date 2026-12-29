@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { t } from "../../language";
 import { change } from "../staffApi";
 import type { Ad } from "./api";
 
@@ -20,24 +21,24 @@ export function Release({ ad, user, reload }: Props) {
     setBusy(true);
     setTold("");
     const { problem, signedOut } = await change(`/api/v1/creatives/${ad.id}/release/`, { user });
-    setTold(problem);
     setSaved(!problem);
     if (!signedOut) await reload();
+    setTold(problem); // It refers to the state above, so that has to be current.
     setBusy(false);
   }
 
   // Said here too, in case the page cannot be loaded again.
-  if (saved) return <p role="status">Released. Nothing was published.</p>;
+  if (saved) return <p role="status">{t("Released. Nothing was published.")}</p>;
   return (
     <div className="release">
       <label>
         <input type="checkbox" checked={read} onChange={(event) => setRead(event.target.checked)} />
-        I read every text of {ad.creative_id} and every claim is true.
+        {t("I read every text of {name} and every claim is true.", { name: ad.creative_id })}
       </label>
       <button type="button" className="main" disabled={!read || busy} onClick={release}>
-        Release this ad
+        {t("Release this ad")}
       </button>
-      <p role="status">{told || "This cannot be taken back. Nothing is published."}</p>
+      <p role="status">{told || t("This cannot be taken back. Nothing is published.")}</p>
     </div>
   );
 }

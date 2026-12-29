@@ -1,6 +1,9 @@
+from collections.abc import Iterator
+from typing import Any
 from urllib.parse import urlencode
 
 from django.contrib import admin, messages
+from django.contrib.admin.views.main import ChangeList
 from django.contrib.auth.models import PermissionsMixin
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -15,6 +18,7 @@ from engines.lead_engine.verification import run_campaign
 
 from .coverage import same_place
 from .history import with_counts
+from .language import t, word
 from .models import (
     Campaign,
     CampaignRun,
@@ -33,6 +37,24 @@ def link(url):
     if not url:
         return "-"
     return format_html('<a href="{}" target="_blank" rel="noopener noreferrer">{}</a>', url, url)
+
+
+def shown(name: str):
+    """A column for a value that is saved as an English word, in the language of the page."""
+
+    @admin.display(description=name, ordering=name)
+    def column(self, obj):
+        return t(str(getattr(obj, name) or "")) or "-"
+
+    return column
+
+
+class TranslatedValues(admin.AllValuesFieldListFilter):
+    """The filter for such a value."""
+
+    def choices(self, changelist: ChangeList) -> Iterator[Any]:
+        for choice in super().choices(changelist):
+            yield {**choice, "display": t(str(choice["display"]))}
 
 
 def _score(request, queryset, data_class):
@@ -107,8 +129,9 @@ class EvidenceInline(admin.StackedInline):
 
 @admin.register(Company)
 class CompanyAdmin(admin.ModelAdmin):
-    list_display = ("name", "industry", "company_staff", "global_staff", "data_class")
-    list_filter = ("data_class", "industry")
+    list_display = ("name", "industry_name", "company_staff", "global_staff", "data_class")
+    list_filter = ("data_class", ("industry", TranslatedValues))
+    industry_name = shown("industry")
     search_fields = ("name", "company_id")
     inlines = (ContactInline,)
 
@@ -116,7 +139,13 @@ class CompanyAdmin(admin.ModelAdmin):
 @admin.register(Site)
 class SiteAdmin(admin.ModelAdmin):
     list_display = ("site_id", "company", "city", "site_staff", "canteen", "data_class")
-    list_filter = ("data_class", "city", "company__industry", "canteen", "agency_listing")
+    list_filter = (
+        "data_class",
+        "city",
+        ("company__industry", TranslatedValues),
+        "canteen",
+        "agency_listing",
+    )
     search_fields = ("site_id", "company__name", "address")
     list_select_related = ("company",)
     inlines = (EvidenceInline,)
@@ -212,10 +241,10 @@ class CampaignRunAdmin(ReadOnlyAdmin):
         "coverage_warning",
         "campaign_version",
         "data_class",
-        "notes",
+        "remarks",
         "settings",
     )
-    technical = ("campaign_version", "data_class", "notes", "settings")
+    technical = ("campaign_version", "data_class", "remarks", "settings")
     readonly_fields = fields
     related = {
         "sites": "crm.view_scoreresult",
@@ -229,6 +258,10 @@ class CampaignRunAdmin(ReadOnlyAdmin):
     }
     actions = ("export_csv",)
 
+    @admin.display(description="notes")
+    def remarks(self, obj):
+        return "; ".join(t(note) for note in obj.notes) or "-"
+
     def get_queryset(self, request):
         return with_counts(super().get_queryset(request))
 
@@ -237,7 +270,7 @@ class CampaignRunAdmin(ReadOnlyAdmin):
 
     def render_change_form(self, request, context, *args, obj=None, **kwargs):
         if obj:
-            context |= {"title": f"{self.campaign_name(obj)}, saved {self.saved(obj)}"}
+            context |= {"title": t(f"{self.campaign_name(obj)}, saved {self.saved(obj)}")}
             context["subtitle"] = None
         return super().render_change_form(request, context, *args, obj=obj, **kwargs)
 
@@ -246,7 +279,7 @@ class CampaignRunAdmin(ReadOnlyAdmin):
         return [
             (None, {"fields": [name for name in names if name not in self.technical]}),
             (
-                "Technical details",
+                t("Technical details"),
                 {"classes": ["collapse"], "fields": [n for n in names if n in self.technical]},
             ),
         ]
@@ -265,13 +298,13 @@ class CampaignRunAdmin(ReadOnlyAdmin):
 
     @admin.display(description="Employers of this run")
     def sites(self, obj):
-        return _run_link("crm_scoreresult", "run", obj, f"{obj.results.count()} sites")
+        return _run_link("crm_scoreresult", "run", obj, t(f"{obj.results.count()} sites"))
 
     @admin.display(description="Drafts of this run")
     def drafts(self, obj):
         # Ranking the same target again keeps a draft with the run that first wrote it.
         written = obj.results.filter(drafts__isnull=False).count()
-        text = f"{written} drafts first written in this run"
+        text = t(f"{written} drafts first written in this run")
         return _run_link("outreach_draft", "result__run", obj, text)
 
     @admin.display(description="Campaign")
@@ -284,11 +317,11 @@ class CampaignRunAdmin(ReadOnlyAdmin):
 
     @admin.display(description="Employers", ordering="employer_count")
     def employers(self, obj):
-        return obj.employer_count or "None on file"
+        return obj.employer_count or t("None on file")
 
     @admin.display(description="Research-ready", ordering="ready_count")
     def ready(self, obj):
-        return obj.ready_count if obj.ranked or not obj.employer_count else "Not ranked"
+        return obj.ready_count if obj.ranked or not obj.employer_count else t("Not ranked")
 
     @admin.display(description="Qualified", ordering="qualified_count")
     def qualified(self, obj):
@@ -305,13 +338,13 @@ class CampaignRunAdmin(ReadOnlyAdmin):
     @admin.display(description="Records")
     def records(self, obj):
         if obj.invented or obj.data_class == DataClass.SYNTHETIC:
-            return "Simulated, invented employers"
-        return "Public research" if obj.employer_count else "No data for this city"
+            return t("Simulated, invented employers")
+        return t("Public research" if obj.employer_count else "No data for this city")
 
     @admin.display(description="Next step")
     def open_run(self, obj):
         which = f"{self.campaign_name(obj)}, {self.saved(obj)}"
-        return format_html('Open run<span class="visually-hidden">: {}</span>', which)
+        return format_html('{}<span class="visually-hidden">: {}</span>', t("Open run"), which)
 
     @admin.action(description="Export one run as ranked CSV", permissions=["export"])
     def export_csv(self, request, queryset):
@@ -333,15 +366,24 @@ class ScoreResultAdmin(ReadOnlyAdmin):
         "company_name",
         "site_ref",
         "city",
-        "industry",
+        "industry_name",
         "verified_score",
-        "eligibility",
+        "eligibility_name",
         "why",
         "low_priority",
         "qualified",
         "run",
     )
-    list_filter = ("eligibility", "industry", "city", "run__data_class", "run")
+    list_filter = (
+        ("eligibility", TranslatedValues),
+        ("industry", TranslatedValues),
+        "city",
+        "run__data_class",
+        "run",
+    )
+    industry_name = shown("industry")
+    eligibility_name = shown("eligibility")
+    canteen_name = shown("canteen")
     search_fields = ("company_name", "site_ref", "address")
     list_select_related = ("run",)
     fields = (
@@ -351,10 +393,10 @@ class ScoreResultAdmin(ReadOnlyAdmin):
         "site_ref",
         "address",
         "city",
-        "industry",
+        "industry_name",
         "site_staff",
-        "canteen",
-        "eligibility",
+        "canteen_name",
+        "eligibility_name",
         "why",
         "verified_score",
         "score_reasons",
@@ -376,7 +418,7 @@ class ScoreResultAdmin(ReadOnlyAdmin):
 
     @admin.display(description="Verified score", ordering="score")
     def verified_score(self, obj):
-        return f"{obj.score} of 100, from confirmed facts only"
+        return t(f"{obj.score} of 100, from confirmed facts only")
 
     @admin.display(description="City and persona of this run")
     def target(self, obj):
@@ -386,10 +428,10 @@ class ScoreResultAdmin(ReadOnlyAdmin):
     def research_order(self, obj):
         rank = getattr(obj, "research_rank", None)
         if not rank:
-            return "This run has none."
+            return t("This run has none.")
         names = ("rank", "group", "points", "fit", "evidence_quality", "reasons", "missing")
         return format_html_join(
-            "", "<p>{}: {}</p>", ((n.replace("_", " "), getattr(rank, n) or "none") for n in names)
+            "", "<p>{}: {}</p>", ((t(n), t(str(getattr(rank, n) or "none"))) for n in names)
         )
 
     @admin.display(description="Contacts on file today")
@@ -397,24 +439,24 @@ class ScoreResultAdmin(ReadOnlyAdmin):
         """From the live company record, because a run never keeps names."""
         page = reverse("admin:crm_company_change", args=[obj.site.company_id])
         people = obj.site.company.contacts
-        return format_html('<a href="{}">{} on the company page</a>', page, people.count())
+        return format_html('<a href="{}">{}</a>', page, t(f"{people.count()} on the company page"))
 
     @admin.display(description="Drafts for this place and persona")
     def drafts(self, obj):
         query = urlencode({"q": obj.site_ref, "persona": obj.run.settings["persona"]})
         page = reverse("admin:outreach_draft_changelist")
-        return format_html('<a href="{}?{}">Open the drafts</a>', page, query)
+        return format_html('<a href="{}?{}">{}</a>', page, query, t("Open the drafts"))
 
     @admin.display(description="Eligibility reasons")
     def why(self, obj):
-        return "; ".join(obj.eligibility_reasons)
+        return "; ".join(t(reason) for reason in obj.eligibility_reasons)
 
     @admin.display(description="Points and reasons")
     def score_reasons(self, obj):
         return format_html_join(
             "",
             "<p>{}: {} of {}. {}</p>",
-            ((f["factor"], f["points"], f["max"], f["reason"]) for f in obj.factors),
+            ((t(f["factor"]), f["points"], f["max"], t(f["reason"])) for f in obj.factors),
         )
 
     @admin.display(description="Evidence used in this run")
@@ -423,7 +465,10 @@ class ScoreResultAdmin(ReadOnlyAdmin):
             "",
             "<p>{} ({}, {}): {}<br>{}</p>",
             (
-                (e["field"], e["scope"], e["confidence"], e["value"], link(e["source_url"]))
+                (
+                    *(word(e[k]) for k in ("field", "scope", "confidence", "value")),
+                    link(e["source_url"]),
+                )
                 for e in obj.evidence
             ),
         )

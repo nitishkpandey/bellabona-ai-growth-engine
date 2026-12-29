@@ -1,12 +1,13 @@
 {% extends "inbound/base.html" %}
-{% block title %}Gespeichert (Test){% endblock %}
+{% load language %}
+{% block title %}{% t "Saved" %} (Test){% endblock %}
 {% block content %}
 <section class="lime thanks">
 <div class="panel">
-<h1>Gespeichert</h1>
-<p class="lead">Die Testanfrage wurde {% if not hosting %}lokal {% endif %}gespeichert. Es wurde keine Nachricht verschickt.</p>
-<p>Es gibt dazu eine interne Aufgabe, sie anzusehen.</p>
-<a class="button" href="{% url 'inbound-form' %}">Neuen Vergleich starten</a>
+<h1>{% t "Saved" %}</h1>
+<p class="lead">{% if hosting %}{% t "The test request was saved. No message was sent." %}{% else %}{% t "The test request was saved on this computer. No message was sent." %}{% endif %}</p>
+<p>{% t "There is now an internal task to look at it." %}</p>
+<a class="button" href="{% url 'inbound-form' %}">{% t "Start a new comparison" %}</a>
 </div>
 </section>
 {% endblock %}

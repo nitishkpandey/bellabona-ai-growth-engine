@@ -1,9 +1,11 @@
 import { useState } from "react";
 
+import { t } from "../../language";
+import type { Text } from "../../language";
 import { change } from "../staffApi";
 import type { Draft } from "./api";
 
-const RESULTS: Record<string, string> = {
+const RESULTS: Record<string, Text> = {
   approved: "Approved. Nothing was sent.",
   rejected: "Rejected.",
 };
@@ -29,29 +31,30 @@ export function Review({ draft, user, reload }: Props) {
     setProblem("");
     const url = `/api/v1/outreach/${draft.id}/review/`;
     const answer = await change(url, { decision, seen: draft.seen, user });
-    setProblem(answer.problem);
     if (!answer.problem) setSaved(decision === "approve" ? "approved" : "rejected");
     // Signed out: asking again would take this page, and the message, away.
     if (!answer.signedOut) await reload();
+    setProblem(answer.problem); // It refers to the state above, so that has to be current.
     setBusy(false);
   }
 
   // A saved decision is only reported while the draft still stands that way.
-  const told = saved === draft.status ? RESULTS[saved] : problem;
+  const result = saved === draft.status ? RESULTS[saved] : undefined;
+  const told = result ? t(result) : problem;
 
   return (
     <div className="review">
       {draft.status !== "approved" && (
         <button type="button" className="main" disabled={busy} onClick={() => decide("approve")}>
-          Approve this text
+          {t("Approve this text")}
         </button>
       )}
       {draft.status !== "rejected" && (
         <button type="button" disabled={busy} onClick={() => decide("reject")}>
-          Reject this text
+          {t("Reject this text")}
         </button>
       )}
-      <p role="status">{told || "Approving marks the text as read. It sends nothing."}</p>
+      <p role="status">{told || t("Approving marks the text as read. It sends nothing.")}</p>
     </div>
   );
 }

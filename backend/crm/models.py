@@ -243,7 +243,8 @@ class Site(ValidatedModel):
         ]
 
     def __str__(self):
-        return f"{self.site_id} ({self.get_data_class_display()})"
+        # The history of the admin keeps this text, so it is always in English.
+        return f"{self.site_id} ({DataClass(self.data_class).label})"
 
     def clean(self):
         if self.company_id and self.company.data_class != self.data_class:
@@ -357,7 +358,8 @@ class Evidence(ValidatedModel):
         ]
 
     def __str__(self):
-        return f"{self.get_field_display()}: {self.value}"
+        # In English like the text of a site.
+        return f"{self.Field(self.field).label}: {self.value}"
 
     def clean(self):
         self.value = self.value.strip()

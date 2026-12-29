@@ -1,5 +1,5 @@
-<!doctype html>
-<html lang="de">
+{% load language %}<!doctype html>
+<html lang="{% page_language %}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,17 +14,18 @@
 </style>
 </head>
 <body class="{% block page %}{% endblock %}">
-<a class="skip" href="#inhalt">Zum Inhalt</a>
+<a class="skip" href="#inhalt">{% t "Skip to the content" %}</a>
 <header class="top">
 <p class="product">Office Lunch Business Case</p>
-<p class="test"><strong>Test.</strong> Unabhängiger Prototyp für eine Fallstudie, keine Seite von Bella&amp;Bona. Bitte nur erfundene Daten eingeben.{% if not hosting %} Sie bleiben auf diesem Rechner.{% endif %}</p>
+{% language_switch query other_query %}
+<p class="test"><strong>{% t "Test." %}</strong> {% t "Independent prototype for a case study, not a page of Bella&Bona. Please enter invented data only." %}{% if not hosting %} {% t "It stays on this computer." %}{% endif %}</p>
 </header>
 <main id="inhalt" tabindex="-1">
 {% block content %}{% endblock %}
 </main>
 <footer class="bottom">
-<p>Unabhängiger Prototyp für eine Fallstudie, keine Seite von Bella&amp;Bona.</p>
-<p>Schrift: Figtree, <a href="{% url 'inbound-font' 'figtree-lizenz.txt' %}">Lizenz</a></p>
+<p>{% t "Independent prototype for a case study, not a page of Bella&Bona." %}</p>
+<p>{% t "Typeface: Figtree," %} <a href="{% url 'inbound-font' 'figtree-lizenz.txt' %}">{% t "licence" %}</a></p>
 </footer>
 </body>
 </html>

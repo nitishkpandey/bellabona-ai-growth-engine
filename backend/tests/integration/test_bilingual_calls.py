@@ -224,7 +224,11 @@ def start(client, campaign, **values):
 
 def test_the_language_is_chosen_before_the_call(admin_client, campaign, speech_tools):  # noqa: F811
     listed = admin_client.get(reverse("admin:outreach_voicecall_changelist")).content.decode()
+    assert 'value="en" checked> English' in listed and 'value="de"> Deutsch' in listed
+    admin_client.cookies["lang"] = "de"  # The spoken language starts as that of the page.
+    listed = admin_client.get(reverse("admin:outreach_voicecall_changelist")).content.decode()
     assert 'value="en"> English' in listed and 'value="de" checked> Deutsch' in listed
+    admin_client.cookies["lang"] = "en"
     page = admin_client.get(start(admin_client, campaign, language="en")["Location"])
     text = page.content.decode()
     assert '<html lang="en">' in text and "Yes, I agree to the recording" in text

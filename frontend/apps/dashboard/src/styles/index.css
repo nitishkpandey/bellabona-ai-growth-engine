@@ -45,6 +45,11 @@ button:hover { background: var(--lime); }
 .bar button { background: none; border-color: transparent; color: #fff; text-decoration: underline; text-underline-offset: .2em; padding-inline: .25rem; }
 .bar :focus-visible { outline-color: var(--lime); }
 
+.language { display: flex; margin-left: auto; }
+.bar .language button { text-decoration: none; padding-inline: .75rem; font-weight: 400; }
+.bar .language button[aria-pressed=true] { font-weight: 700; text-decoration: underline; }
+.bar button:hover { background: var(--brand-600); }
+
 nav { padding: 0 var(--edge); border-bottom: 1px solid var(--line); min-height: 48px; }
 nav ul { display: flex; flex-wrap: wrap; gap: 0 1.75rem; }
 nav a { display: block; padding: .8rem 0 .55rem; color: var(--ink); text-decoration: none; border-bottom: 3px solid transparent; }
@@ -81,6 +86,19 @@ small { display: block; font-size: .875rem; color: var(--muted); }
 .state { display: inline-block; white-space: nowrap; font-size: .9375rem; }
 [data-state=ready] .state { font-weight: 700; color: var(--brand-600); }
 
+details { margin: .5rem 0 1rem; }
+summary { cursor: pointer; min-height: 44px; padding: .6rem 0; font-weight: 600; color: var(--brand-600); }
+td details, th details { margin: 0; font-weight: 400; }
+td summary, th summary { font-size: .9375rem; }
+.address { overflow-wrap: anywhere; }
+.checks b { font-weight: 600; }
+.original { font-size: .9375rem; color: var(--muted); }
+.unconfirmed { max-width: 44rem; margin: 1.5rem 0; padding: 1rem 1.25rem; background: var(--pink-soft); border-radius: 16px; }
+.unconfirmed h2 { font-size: 1.125rem; margin-bottom: .5rem; }
+.unconfirmed ul { list-style: disc; padding-left: 1.2rem; margin: .5rem 0; }
+.unconfirmed[data-unconfirmed="0"] { background: #f2f4f1; }
+.group { margin-top: 2rem; }
+
 .rest { margin: -.75rem 0 1.5rem; }
 .again { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; align-items: center; margin-bottom: 1rem; }
 .forecast { margin-bottom: 1rem; }
@@ -113,7 +131,7 @@ td a, th a, .contact { overflow-wrap: anywhere; }
 
 .ads { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 2.5rem 1.5rem; margin-top: 2rem; }
 .ads img, .no-picture { display: grid; place-items: center; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: contain; background: #f2f4f1; border-radius: 12px; margin-bottom: .75rem; }
-.ads h2 { font-size: 1.125rem; }
+.ads h3 { font-size: 1.125rem; }
 .ads b { font-weight: 400; }
 .ads [data-released=true] { font-weight: 700; color: var(--brand-600); }
 .ad { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem 3rem; margin: 1.5rem 0 2.5rem; }

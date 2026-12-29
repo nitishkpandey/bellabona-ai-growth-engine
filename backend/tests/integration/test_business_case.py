@@ -6,7 +6,7 @@ from decimal import Decimal
 
 import pytest
 from django.conf import settings as project
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from crm.models import Company, Contact
 from engines.inbound_engine.lead_capture import save_submission
@@ -138,7 +138,8 @@ def test_acceptance_a09_participation_above_100(calculate, cases):
     ],
 )
 def test_german_and_english_numbers(typed, meant):
-    assert forms.GermanNumberField(decimal_places=2).clean(typed) == Decimal(meant)
+    with translation.override("de"):
+        assert forms.NumberField(decimal_places=2).clean(typed) == Decimal(meant)
 
 
 @pytest.mark.parametrize("typed", ["0.500", "0,500", "0.500,50", "00.500", "-0.500"])

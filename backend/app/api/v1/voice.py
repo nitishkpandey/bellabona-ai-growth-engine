@@ -8,8 +8,9 @@ talk. 401 without a login, 403 without the right to see calls.
 from django.http import HttpRequest, JsonResponse
 from django.urls import reverse
 
+from crm.language import is_german, t
 from crm.models import Campaign
-from engines.outreach_engine.voice import language_of
+from engines.outreach_engine.voice import language_of, summary_in
 from outreach.models import VoiceCall
 from outreach.voice_views import may_talk
 
@@ -51,9 +52,9 @@ def _call(call: VoiceCall, user) -> dict:
         "id": call.pk,
         "company": call.site.company.name,
         "language": language_of(call),
-        "outcome": VoiceCall.Outcome(call.outcome).label,
-        "next_action": VoiceCall.NextAction(call.next_action).label,
-        "summary": call.summary,
+        "outcome": t(str(VoiceCall.Outcome(call.outcome).label)),
+        "next_action": t(str(VoiceCall.NextAction(call.next_action).label)),
+        "summary": summary_in(call, "de") if is_german() else call.summary,
         "created_at": call.created_at.isoformat(),
         "booked_for": booking.starts_at.isoformat() if booking else None,
         "links": {

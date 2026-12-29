@@ -75,11 +75,13 @@ def request_on_file(inbound):
 def test_an_empty_list_says_how_to_begin(inbound):
     assert "No requests yet" in inbound.open()
     link = inbound.page.get_by_role("link", name="Open the calculator page")
-    assert link.get_attribute("href") == FORM
+    assert link.get_attribute("href") == f"{FORM}?lang=en"
 
 
 def test_a_request_is_followed_up_and_opened_again(inbound, request_on_file):
-    seen = inbound.open()
+    inbound.open()
+    inbound.page.get_by_text("Contact and origin").click()
+    seen = inbound.page.locator("main").inner_text()
     for part in (COMPANY, "Test Person", "test@example.com", "80", "DEMO-HR-1", "Shown until"):
         assert part in seen
     due = date.fromisoformat(inbound.answer()["requests"][0]["delete_on"])
@@ -115,7 +117,9 @@ def test_what_a_visitor_typed_is_shown_as_text(inbound, request_on_file):
     answer["requests"][0].update(company=text, name=text, creative_id=text)
     answer["may_follow_up"] = False
     inbound.page.route(API, lambda route: route.fulfill(body=json.dumps(answer)))
-    assert inbound.open().count(text) == 3
+    inbound.open()
+    inbound.page.get_by_text("Contact and origin").click()
+    assert inbound.page.locator("main").inner_text().count(text) == 3
     assert inbound.page.get_by_role("button", name="Mark as done").count() == 0
 
 

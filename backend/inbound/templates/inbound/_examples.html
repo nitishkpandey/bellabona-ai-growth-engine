@@ -1,1 +1,1 @@
-{% if examples %}<p class="examples"><strong>Noch Beispielwerte, keine Marktpreise:</strong> {{ examples|join:"; " }}. Mit euren eigenen Zahlen kann das Ergebnis anders aussehen.</p>{% endif %}
+{% load language %}{% if examples %}<p class="examples"><strong>{% t "Still example values, not market prices:" %}</strong> {{ examples|join:"; " }}. {% t "With your own numbers the result can look different." %}</p>{% endif %}

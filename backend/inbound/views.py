@@ -1,6 +1,5 @@
 import logging
 import uuid
-from functools import wraps
 from urllib.parse import urlencode
 
 from django.conf import settings
@@ -8,11 +7,13 @@ from django.core.exceptions import ValidationError
 from django.db import DatabaseError
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import redirect, render
-from django.utils import timezone, translation
+from django.utils import timezone
+from django.utils.formats import date_format
 from django.views.decorators.cache import cache_control, never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_GET, require_http_methods
 
+from crm.language import asked_for, is_german, t
 from crm.models import Campaign
 from engines.inbound_engine.lead_capture import (
     KeyReused,
@@ -21,7 +22,7 @@ from engines.inbound_engine.lead_capture import (
     save_submission,
 )
 
-from .forms import SETTINGS, CalculatorForm, RequestForm
+from .forms import SETTINGS, CalculatorForm, RequestForm, swap_marks
 from .models import MAX_ID, Lead, identifier
 from .visitors import count_request
 
@@ -32,17 +33,6 @@ FONT_FILES = {
     "figtree.ttf": ("Figtree.ttf", "font/ttf"),
     "figtree-lizenz.txt": ("Figtree-OFL.txt", "text/plain; charset=utf-8"),
 }
-
-
-def in_german(view):
-    """Error messages of the public pages. The CRM keeps its own language."""
-
-    @wraps(view)
-    def wrapped(request, *args, **kwargs):
-        with translation.override("de"):
-            return view(request, *args, **kwargs)
-
-    return wrapped
 
 
 def _creative_from_link(request) -> str:
@@ -60,17 +50,30 @@ def _creative_from_link(request) -> str:
 def _calculation(request) -> dict:
     """The calculator and, once its numbers are valid, the comparison. Both come from the link."""
     entered = any(name in request.GET for name in CalculatorForm.base_fields)
-    form = CalculatorForm(request.GET if entered else None)
-    context = {"calculator": form, "creative_id": _creative_from_link(request), "query": ""}
-    if entered:
-        values = {name: request.GET.get(name, "") for name in form.fields}
-        if context["creative_id"]:
-            values["creative_id"] = context["creative_id"]
-        context["query"] = urlencode(values)
-        if form.is_valid():
-            context["result"] = form.comparison()
-            context["examples"] = form.unchanged_examples()
+    values = {name: request.GET.get(name, "") for name in CalculatorForm.base_fields if entered}
+    if not _written_as_shown(request):
+        values = {name: swap_marks(text) for name, text in values.items()}
+    form = CalculatorForm(values if entered else None)
+    creative = _creative_from_link(request)
+    extra = {"creative_id": creative} if creative else {}
+    here = {} if is_german() else {"lang": "en"}
+    other = {name: swap_marks(text) for name, text in values.items()}
+    context = {
+        "calculator": form,
+        "creative_id": creative,
+        "english": not is_german(),
+        "query": urlencode({**values, **extra, **here}),
+        "other_query": urlencode({**other, **extra}),
+    }
+    if entered and form.is_valid():
+        context["result"] = form.comparison()
+        context["examples"] = form.unchanged_examples()
     return context
+
+
+def _written_as_shown(request) -> bool:
+    """An address or form without "lang" has German numbers, also when it is shown in English."""
+    return is_german() or bool(asked_for(request))
 
 
 def _campaign_words() -> dict:
@@ -88,12 +91,14 @@ def _campaign_words() -> dict:
 @never_cache
 @sensitive_post_parameters()
 @require_http_methods(["GET", "HEAD", "POST"])
-@in_german
 def request_form(request):
     context = {**_calculation(request), **_campaign_words()}
     form, status = None, 200
     if request.method == "POST":
-        form, status = RequestForm(request.POST), 400
+        entries = request.POST.copy()
+        if not _written_as_shown(request):
+            entries["headcount"] = swap_marks(entries.get("headcount", ""))
+        form, status = RequestForm(entries), 400
         if form.is_valid():
             if form.cleaned_data["website"]:
                 return redirect("inbound-thanks")  # A program gets no hint that nothing was saved.
@@ -109,11 +114,11 @@ def request_form(request):
                 )
                 return redirect("inbound-thanks")
             except KeyReused:
-                form.add_error(None, "Diese Anfrage wurde schon gespeichert. Bitte neu laden.")
+                form.add_error(None, t("This request was saved already. Please reload the page."))
                 status = 409
             except TooManyRequests:
                 form.add_error(
-                    None, "Gerade kommen zu viele Anfragen an. Bitte später noch einmal versuchen."
+                    None, t("Too many requests are coming in right now. Please try again later.")
                 )
                 status = 429
     elif context["calculator"].is_bound and "result" not in context:
@@ -128,13 +133,12 @@ def request_form(request):
 
 @never_cache
 @require_GET
-@in_german
 def report(request):
     """The comparison on one printable page. Without valid numbers, back to the calculator."""
     context = _calculation(request)
     if "result" not in context:
         return redirect("inbound-form")
-    context["today"] = timezone.localdate()
+    context["today"] = date_format(timezone.localdate(), "d.m.Y" if is_german() else "j F Y")
     return render(request, "inbound/report.html", context)
 
 
@@ -157,6 +161,7 @@ def health(request):
     return HttpResponse(state, content_type="text/plain")
 
 
+@never_cache
 @require_GET
 def thanks(request):
     return render(request, "inbound/thanks.html")

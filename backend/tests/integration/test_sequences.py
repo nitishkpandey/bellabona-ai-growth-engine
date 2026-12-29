@@ -343,7 +343,8 @@ def test_linkedin_draft_is_reviewed_in_the_admin(employers, draft_run, client, a
     url = reverse("admin:outreach_draft_change", args=[draft.pk])
     form = {"subject": "", "body": draft.body, "seen": draft.updated_at.isoformat()}
     page = admin_client.get(url).content.decode()
-    assert draft.timing in page
+    days = draft.timing.removeprefix("Tag ").split(",")[0]
+    assert f"Day {days}, only without a reply" in page  # The CRM is in English here.
     assert "reported, checked 2026-12-27" in page
     response = admin_client.post(url, {**form, "_approve": "1"}, follow=True)
     assert "Nothing was sent" in response.content.decode()

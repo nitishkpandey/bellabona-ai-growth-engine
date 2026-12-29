@@ -1,19 +1,20 @@
 {% extends "inbound/base.html" %}
-{% block title %}Mittagessen im Büro: Kostenvergleich (Test){% endblock %}
+{% load language %}
+{% block title %}{% t "Lunch at the office: cost comparison" %} (Test){% endblock %}
 {% block page %}report{% endblock %}
 {% block content %}
 <div class="sheet">
-<p class="screen actions"><button type="button" id="drucken" hidden>Drucken oder als PDF sichern</button> <a href="{% url 'inbound-form' %}?{{ query }}#rechner">Zahlen ändern</a></p>
-<noscript><p class="screen help">Zum Drucken bitte die Druckfunktion des Browsers verwenden.</p></noscript>
-<h1>Mittagessen im Büro: Kostenvergleich</h1>
-<p class="help">Stand {{ today|date:"d.m.Y" }}, berechnet aus den eingegebenen Zahlen.</p>
+<p class="screen actions"><button type="button" id="drucken" hidden>{% t "Print or save as PDF" %}</button> <a href="{% url 'inbound-form' %}?{{ query }}#rechner">{% t "Change the numbers" %}</a></p>
+<noscript><p class="screen help">{% t "Please use the print function of your browser." %}</p></noscript>
+<h1>{% t "Lunch at the office: cost comparison" %}</h1>
+<p class="help">{% t "As of {date}, calculated from the numbers entered." date=today %}</p>
 {% include "inbound/_cards.html" %}
 {% include "inbound/_examples.html" %}
-<h2>Im Detail</h2>
+<h2>{% t "In detail" %}</h2>
 {% include "inbound/_table.html" %}
-<h2>Ab wann kippt der Vergleich?</h2>
+<h2>{% t "Where does the comparison turn?" %}</h2>
 {% include "inbound/_break_even.html" %}
-<h2>So wurde gerechnet</h2>
+<h2>{% t "How this was calculated" %}</h2>
 {% include "inbound/_calculation.html" %}
 </div>
 <script nonce="{{ request.csp_nonce }}">

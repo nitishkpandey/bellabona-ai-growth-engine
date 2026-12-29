@@ -30,19 +30,21 @@ def ad(config):
     return version
 
 
-def release(client, ad):
+def test_the_list_cannot_release_ads_without_opening_each_one(admin_client, ad):
+    assert "Release" not in admin_client.get(reverse(PAGE)).content.decode()
     data = {"action": "release", "_selected_action": [ad.pk]}
-    return client.post(reverse(PAGE), data, follow=True)
+    admin_client.post(reverse(PAGE), data, follow=True)
+    assert not CreativeRelease.objects.exists()
 
 
-def test_a_person_releases_an_ad_once_and_for_good(admin_client, admin_user, ad):
+def test_a_release_names_the_person_and_is_for_good(admin_client, admin_user, ad):
     assert "Needs review" in admin_client.get(reverse(PAGE)).content.decode()
     page = reverse("admin:creative_creativeversion_change", args=[ad.pk])
     assert ad.content["hook"] in admin_client.get(page).content.decode()
-    for _ in range(2):
-        release(admin_client, ad)
-    done = CreativeRelease.objects.get()
-    assert (done.version, done.released_by) == (ad, admin_user)
+    done = CreativeRelease(version=ad, released_by=admin_user)
+    done.save()
+    with pytest.raises(ValidationError):
+        CreativeRelease(version=ad, released_by=admin_user).save()
     assert "Released by" in admin_client.get(reverse(PAGE)).content.decode()
     with pytest.raises(ValidationError):
         done.delete()
@@ -52,7 +54,8 @@ def test_looking_is_not_a_right_to_release(client, ad):
     viewer = User.objects.create_user("viewer", is_staff=True)
     viewer.user_permissions.add(Permission.objects.get(codename="view_creativeversion"))
     client.force_login(viewer)
-    release(client, ad)
+    address = reverse("api-release", args=[ad.pk])
+    assert client.post(address, {"user": "viewer"}).status_code == 403
     assert not CreativeRelease.objects.exists()
 
 

@@ -2,7 +2,9 @@
 
 from django import template
 from django.urls import reverse
+from django.utils import translation
 
+from crm.language import t
 from planning.navigation import SECTIONS, Section, overview_url, section_url, sections_for
 
 register = template.Library()
@@ -18,8 +20,12 @@ def _active(place: str) -> Section | None:
 
 
 @register.inclusion_tag("planning/worknav.html", takes_context=True)
-def worknav(context) -> dict:
-    """Only the sections this person may open. Nothing without a staff login."""
+def worknav(context, switch: str = "", note: str = "") -> dict:
+    """Only the sections this person may open. Nothing without a staff login.
+
+    `switch` adds the choice of language on pages without the admin's header: "page" or, while a
+    call is running, "in place".
+    """
     request = context.get("request")
     user = getattr(request, "user", None)
     if not (user and user.is_active and user.is_staff):
@@ -30,5 +36,14 @@ def worknav(context) -> dict:
         url = section_url(section)
         # "page" is this very page, "true" a page inside the section.
         current = "" if section is not active else "page" if url == request.path else "true"
-        links.append({"label": section.label, "url": url, "current": current})
-    return {"links": links}
+        with translation.override("de"):
+            german = t(section.label)
+        names = {"label": t(section.label), "english": section.label, "german": german}
+        links.append({**names, "url": url, "current": current})
+    return {
+        "links": links,
+        "switch": switch,
+        "note": note,
+        "in_place": switch == "in place",
+        "request": request,
+    }

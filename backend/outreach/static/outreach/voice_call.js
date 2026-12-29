@@ -17,7 +17,11 @@ function log(who, text, note = "") {
   const item = document.createElement("li");
   item.className = who;
   item.textContent = (who === "prospect" ? words.you : words.assistant) + text;
-  if (note) item.append(Object.assign(document.createElement("small"), { textContent: note }));
+  if (note) {
+    const details = document.createElement("details");
+    details.append(Object.assign(document.createElement("summary"), { textContent: words.timing }), note);
+    item.append(details);
+  }
   byId("log").append(item);
 }
 
@@ -74,7 +78,9 @@ function hangUp() {
   show(words.ended);
 }
 
-function showResult(summary) {
+function showResult({ summary, outcome, next_step }) {
+  byId("outcome").textContent = outcome ? `: ${outcome}` : "";
+  byId("next-step").textContent = next_step;
   byId("summary").textContent = summary;
   byId("result").hidden = !summary;
 }
@@ -86,7 +92,7 @@ async function answer(data) {
   log("assistant", data.text, note);
   if (data.ended) {
     hangUp();
-    showResult(data.summary);
+    showResult(data);
   } else show(words.speaking);
   // The text is on the page, so a sound that cannot be played ends nothing.
   await play(data.sound).catch(() => {});
@@ -192,7 +198,7 @@ async function end(message, remove = false) {
   try {
     const data = await send("stop/", new URLSearchParams({ delete: remove ? "yes" : "no" }));
     log("assistant", data.text);
-    showResult(data.summary);
+    showResult(data);
     show(message);
     byId("deletion").hidden = remove;  // After a normal end the recording can still be deleted.
   } catch (error) {

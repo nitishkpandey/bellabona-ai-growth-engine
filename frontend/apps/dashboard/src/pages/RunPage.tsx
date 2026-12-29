@@ -1,14 +1,14 @@
 import { Page } from "../components/layout/Page";
-import { savedAt } from "../components/savedAt";
 import { Synthetic } from "../components/Synthetic";
 import type { RunAnswer } from "../features/leads/api";
 import { RunEmployers } from "../features/leads/RunEmployers";
+import { savedAt, t } from "../language";
 import { leadsUrl, overviewUrl } from "../routes/route";
 
 export function RunPage({ run: id }: { run: string }) {
   return (
     <Page<RunAnswer>
-      section="Leads"
+      section="leads"
       url={`/api/v1/leads/${id}/`}
       list="employers"
       title={({ run }) => `${run.city}, ${run.persona}`}
@@ -18,51 +18,56 @@ export function RunPage({ run: id }: { run: string }) {
         return (
           <>
             <p className="path">
-              <a href={leadsUrl}>All saved runs</a>
-              <a href={overviewUrl(run.campaign)}>Overview of this campaign</a>
+              <a href={leadsUrl}>{t("All saved runs")}</a>
+              <a href={overviewUrl(run.campaign)}>{t("Overview of this campaign")}</a>
             </p>
             <h1>
               {run.city}, {run.persona}
             </h1>
-            <p className="intro">Saved run of {savedAt(run.saved_at)}. It never changes.</p>
+            <p className="intro">
+              {t("Saved run of {time}. It never changes.", { time: savedAt(run.saved_at) })}
+            </p>
             {run.synthetic && <Synthetic />}
             {warning && <p className="note">{warning}</p>}
             {run.ranked === false && employers.length > 0 && (
               <p className="note">
-                This run was scored but never put in research order, so it names no research-ready
-                employers.
+                {t(
+                  "This run was scored but never put in research order, so it names no research-ready employers.",
+                )}
               </p>
             )}
             <p className="facts">
               <span>
-                <b>{run.companies}</b> employers
+                <b>{run.companies}</b> {t("employers")}
               </span>
               {several && (
                 <span>
-                  <b>{employers.length}</b> offices
+                  <b>{employers.length}</b> {t("offices")}
                 </span>
               )}
               {run.ready !== null && run.ranked && (
                 <span>
-                  <b>{run.ready}</b> {several && "offices "}research-ready
+                  <b>{run.ready}</b> {several ? t("offices research-ready") : t("research-ready")}
                 </span>
               )}
               <span>
-                <b>{run.qualified}</b> qualified leads
+                <b>{run.qualified}</b> {t("qualified leads")}
               </span>
               {run.links.drafts && (
                 <a href={run.links.drafts}>
-                  <b>{run.drafts}</b> drafts first written in this run
+                  <b>{run.drafts}</b> {t("drafts first written in this run")}
                 </a>
               )}
             </p>
             {employers.length > 0 ? (
               <RunEmployers run={run} employers={employers} />
             ) : (
-              <p>This run is complete, but no employer in {run.city} is on file.</p>
+              <p>
+                {t("This run is complete, but no employer in {city} is on file.", { city: run.city })}
+              </p>
             )}
             <p>
-              <a href={run.links.record}>Settings of this run in the CRM tables</a>
+              <a href={run.links.record}>{t("Settings of this run in the CRM tables")}</a>
             </p>
           </>
         );

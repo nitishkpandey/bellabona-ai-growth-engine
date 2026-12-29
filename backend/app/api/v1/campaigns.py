@@ -1,7 +1,7 @@
 """GET /api/v1/overview/: what the dashboard shows, as JSON. It only reads.
 
 {"user": "founder",
- "sections": [{"label": "Overview", "url": "/dashboard/"}],   the ones this person may open
+ "sections": [{"key": "overview", "label": "Overview", "url": "/dashboard/"}],   what may be opened
  "logout_url": "/admin/logout/",
  "may_see_campaigns": true,
  "campaigns": [{
@@ -37,6 +37,7 @@ from urllib.parse import urlencode
 from django.http import HttpRequest, JsonResponse
 from django.urls import reverse
 
+from crm.language import euros, t
 from crm.models import Campaign
 from discovery.models import ResearchRank
 from planning.navigation import SECTIONS, section_url
@@ -49,9 +50,8 @@ from planning.overview import (
     panel,
     visible_campaigns,
 )
-from planning.templatetags.plan_format import euro
 
-from .staff import frame, staff_reads
+from .staff import answers, frame, staff_reads
 
 
 @staff_reads()
@@ -84,9 +84,9 @@ def _campaign(campaign: Campaign, user) -> dict:
         "qualified": shown["qualified"] if run else None,
         "saved_at": run.created_at.isoformat() if run else None,
         "synthetic": is_invented(run) if run else None,
-        "notes": _notes(shown) if run else [],
+        "notes": [t(note) for note in _notes(shown)] if run else [],
         "employers": [_employer(rank, user) for rank in ranks],
-        "forecast": forecast and {**forecast, "spend": euro(forecast["spend"])},
+        "forecast": forecast and {**forecast, "spend": euros(forecast["spend"])},
         "links": _links(shown, user),
     }
 
@@ -122,9 +122,10 @@ def _employer(rank: ResearchRank, user) -> dict:
         "name": rank.result.company_name,
         "rank": rank.rank,
         "state": rank.group,
-        "fit": rank.fit,
-        "evidence": rank.evidence_quality,
-        "missing": rank.missing,
+        "checks": answers(rank.fit),
+        "fit": t(rank.fit),
+        "evidence": t(rank.evidence_quality),
+        "missing": t(rank.missing),
         "url": page,
     }
 
@@ -155,8 +156,8 @@ def _page(url: str) -> str:
 
 def _engine(card: dict) -> dict:
     return {
-        "title": card["title"],
+        "title": t(card["title"]),
         "url": _page(card["url"]),
-        "facts": [{"label": label, "count": count} for label, count in card["facts"]],
-        "links": [{"label": label, "url": _page(url)} for label, url in card["links"]],
+        "facts": [{"label": t(label), "count": count} for label, count in card["facts"]],
+        "links": [{"label": t(label), "url": _page(url)} for label, url in card["links"]],
     }

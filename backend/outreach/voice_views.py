@@ -43,17 +43,27 @@ def _sound(data: bytes | None) -> str | None:
     return base64.b64encode(data).decode() if data else None
 
 
+def _result(call: VoiceCall) -> dict:
+    """What came out and what is next, in the language of the call. Empty while it is open."""
+    words, ended = _words(call), bool(call.ended_at)
+    return {
+        "outcome": words["outcomes"].get(call.outcome, "") if ended else "",
+        "next_step": words["next_steps"][call.next_action] if ended else "",
+        "summary": voice.spoken_summary(call),
+    }
+
+
 def _reply(call: VoiceCall, result: voice_audio.SpokenReply) -> JsonResponse:
     call.refresh_from_db()
     return JsonResponse(
         {
+            **_result(call),
             "heard": result.heard,
             "text": result.reply.text,
             "turn": result.reply.turn,
             "ended": result.reply.ended,
             "sound": _sound(result.sound),
             "seconds": result.seconds,
-            "summary": voice.spoken_summary(call),
         }
     )
 
@@ -98,8 +108,7 @@ def page(request: HttpRequest, pk: int) -> HttpResponse:
         "call": call,
         "language": voice.language_of(call),
         "words": words,
-        "outcome": words["outcomes"].get(call.outcome, ""),
-        "summary": voice.spoken_summary(call),
+        **_result(call),
     }
     return render(request, "outreach/voice_call.html", context)
 

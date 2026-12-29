@@ -1,36 +1,41 @@
 import { Page } from "../components/layout/Page";
-import { savedAt } from "../components/savedAt";
 import type { Call, CallsAnswer } from "../features/voice/api";
 import { StartCall } from "../features/voice/StartCall";
-
-const LANGUAGES = { de: "Deutsch", en: "English" };
+import { savedAt, t } from "../language";
 
 export function VoicePage() {
   return (
     <Page<CallsAnswer>
-      section="Voice"
+      section="voice"
       url="/api/v1/voice/"
       list="calls"
-      title={() => "Voice calls"}
+      title={() => t("Voice calls")}
     >
       {({ calls, start, total, all_records }) => (
         <>
-          <h1>Voice calls</h1>
+          <h1>{t("Voice calls")}</h1>
           <p className="intro">
-            You speak as the prospect, and the agent runs on this computer. Every company, person
-            and booking in these calls is invented.
+            {t(
+              "You speak as the prospect, and the agent runs on this computer. Every company, person and booking in these calls is invented.",
+            )}
           </p>
           {start.map((campaign) => (
             <StartCall key={campaign.id} start={campaign} />
           ))}
           {start.length === 0 && (
-            <p className="note">No call can be started: there is no campaign, or your account may not.</p>
+            <p className="note">
+              {t("No call can be started: there is no campaign, or your account may not.")}
+            </p>
           )}
-          {calls.length > 0 ? <Calls calls={calls} /> : <p className="empty">No call yet.</p>}
+          {calls.length > 0 ? (
+            <Calls calls={calls} />
+          ) : (
+            <p className="empty">{t("No call yet.")}</p>
+          )}
           {total > calls.length && (
             <p>
-              These are the newest {calls.length} of {total} calls.{" "}
-              <a href={all_records}>All calls in the CRM tables</a>
+              {t("These are the newest {shown} of {total} calls.", { shown: calls.length, total })}{" "}
+              <a href={all_records}>{t("All calls in the CRM tables")}</a>
             </p>
           )}
         </>
@@ -42,39 +47,48 @@ export function VoicePage() {
 function Calls({ calls }: { calls: Call[] }) {
   return (
     <table role="table">
-      <caption>Results in the CRM</caption>
+      <caption>{t("Results in the CRM")}</caption>
       <thead role="rowgroup">
         <tr role="row">
-          <th role="columnheader" scope="col">Call</th>
-          <th role="columnheader" scope="col">Result</th>
-          <th role="columnheader" scope="col">Summary</th>
-          <th role="columnheader" scope="col">Next step</th>
+          <th role="columnheader" scope="col">{t("Call")}</th>
+          <th role="columnheader" scope="col">{t("Result")}</th>
+          <th role="columnheader" scope="col">{t("Next step")}</th>
+          <th role="columnheader" scope="col">{t("Summary")}</th>
         </tr>
       </thead>
       <tbody role="rowgroup">
         {calls.map((call) => (
           <tr role="row" key={call.id}>
             <th role="rowheader" scope="row">
-              <a href={call.links.record}>
-                {call.company}, call {call.id}
-              </a>
-              <small>
-                {LANGUAGES[call.language]}, {savedAt(call.created_at)}
-              </small>
+              {t("{company}, call {number}", { company: call.company, number: call.id })}
+              <small>{call.language === "de" ? t("Spoken: German") : t("Spoken: English")}</small>
+              <small>{savedAt(call.created_at)}</small>
             </th>
-            <td role="cell">
+            <td role="cell" data-label={t("Result")}>
               {call.outcome}
-              {call.booked_for && <small>Invented time: {savedAt(call.booked_for)}</small>}
+              {call.booked_for && (
+                <small>{t("Invented time: {time}", { time: savedAt(call.booked_for) })}</small>
+              )}
             </td>
-            <td role="cell" className="lines">
-              {call.summary || "No summary yet"}
-            </td>
-            <td role="cell" data-label="Next step">
+            <td role="cell" data-label={t("Next step")}>
               {call.next_action}
+              <small>
+                <a href={call.links.record}>{t("CRM record of call {number}", { number: call.id })}</a>
+              </small>
               {call.links.talk && (
                 <small>
-                  <a href={call.links.talk}>Open the call page</a>
+                  <a href={call.links.talk}>{t("Open the call page")}</a>
                 </small>
+              )}
+            </td>
+            <td role="cell">
+              {call.summary ? (
+                <details>
+                  <summary>{t("Read the summary")}</summary>
+                  <p className="lines">{call.summary}</p>
+                </details>
+              ) : (
+                t("No summary yet")
               )}
             </td>
           </tr>

@@ -1,6 +1,6 @@
 import { draftUrl } from "../../routes/route";
 import type { DraftRow } from "./api";
-import { draftName, statusName } from "./api";
+import { draftName, statusName, timingName } from "./api";
 
 /** The messages of one sequence. `current` is the one that is open. */
 export function DraftList({ drafts, current }: { drafts: DraftRow[]; current?: number }) {
@@ -11,8 +11,8 @@ export function DraftList({ drafts, current }: { drafts: DraftRow[]; current?: n
           <a href={draftUrl(draft.id)} aria-current={draft.id === current ? "page" : undefined}>
             {draftName(draft)}
           </a>
-          <span>{draft.timing}</span>
-          <span>{draft.subject}</span>
+          <span>{timingName(draft.timing)}</span>
+          <span lang="de">{draft.subject}</span>
           <b>{statusName(draft.status)}</b>
         </li>
       ))}

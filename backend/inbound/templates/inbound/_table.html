@@ -1,13 +1,13 @@
-{% load german_numbers %}
+{% load page_numbers language %}
 <div class="wide">
 <table role="table">
-<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Kosten für das Unternehmen</th><th scope="col" role="columnheader">Pro Monat</th><th scope="col" role="columnheader">Pro Jahr</th><th scope="col" role="columnheader">Pro Person, die mitisst, im Monat</th><th scope="col" role="columnheader">Mehr als die niedrigste Option, im Monat</th></tr></thead>
+<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">{% t "Cost for the company" %}</th><th scope="col" role="columnheader">{% t "Per month" %}</th><th scope="col" role="columnheader">{% t "Per year" %}</th><th scope="col" role="columnheader">{% t "Per person who eats, per month" %}</th><th scope="col" role="columnheader">{% t "More than the lowest option, per month" %}</th></tr></thead>
 <tbody role="rowgroup">{% for cost in result.costs %}
 <tr role="row"{% if cost.lowest %} class="lowest"{% endif %}><th scope="row" role="rowheader">{{ cost.option.name }}</th>
-<td role="cell" data-label="Pro Monat"><strong>{{ cost.monthly|euro }}</strong></td>
-<td role="cell" data-label="Pro Jahr">{{ cost.annual|euro }}</td>
-<td role="cell" data-label="Pro Person, die mitisst, im Monat">{% if cost.per_participant is None %}nicht berechenbar{% else %}{{ cost.per_participant|euro }}{% endif %}</td>
-<td role="cell" data-label="Mehr als die niedrigste Option, im Monat">{% if cost.lowest %}niedrigste Kosten{% else %}{{ cost.more_than_lowest|euro }}{% endif %}</td></tr>{% endfor %}
+<td role="cell" data-label="{% t "Per month" %}"><strong>{{ cost.monthly|euro }}</strong></td>
+<td role="cell" data-label="{% t "Per year" %}">{{ cost.annual|euro }}</td>
+<td role="cell" data-label="{% t "Per person who eats, per month" %}">{% if cost.per_participant is None %}{% t "cannot be calculated" %}{% else %}{{ cost.per_participant|euro }}{% endif %}</td>
+<td role="cell" data-label="{% t "More than the lowest option, per month" %}">{% if cost.lowest %}{% t "lowest cost" %}{% else %}{{ cost.more_than_lowest|euro }}{% endif %}</td></tr>{% endfor %}
 </tbody>
 </table>
 </div>

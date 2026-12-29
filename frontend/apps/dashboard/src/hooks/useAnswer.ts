@@ -13,9 +13,10 @@ export interface AnswerState<T> {
 
 /**
  * Loads one address, and again when the person comes back to the tab. One answer replaces
- * everything at once, so facts of two selections are never on the page together.
+ * everything at once, so facts of two selections are never on the page together. Another
+ * `language` asks again and leaves the page, with all that was typed, as it is.
  */
-export function useAnswer<T extends Frame>(url: string, list: keyof T) {
+export function useAnswer<T extends Frame>(url: string, list: keyof T, language: string) {
   const [state, setState] = useState<AnswerState<T>>({
     answer: null,
     checkedAt: null,
@@ -41,7 +42,7 @@ export function useAnswer<T extends Frame>(url: string, list: keyof T) {
     } finally {
       clearTimeout(timer);
     }
-  }, [url, list]);
+  }, [url, list, language]);
 
   useEffect(() => {
     const whenVisible = () => {

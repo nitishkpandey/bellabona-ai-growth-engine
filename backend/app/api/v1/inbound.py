@@ -18,6 +18,7 @@ from django.http import HttpRequest, JsonResponse
 from django.urls import reverse
 from django.utils import timezone
 
+from crm.language import t
 from engines.inbound_engine.lead_capture import current_leads, keep_days, remove_expired
 from inbound.models import FollowUpTask, Lead
 
@@ -53,9 +54,9 @@ def follow_up(request: HttpRequest, task: int) -> JsonResponse:
     with transaction.atomic():
         found = FollowUpTask.objects.filter(pk=task, lead__in=current_leads()).first()
         if not found:
-            return JsonResponse({"error": "This follow-up does not exist any more."}, status=404)
+            return JsonResponse({"error": t("This follow-up does not exist any more.")}, status=404)
         if status not in FollowUpTask.Status.values:
-            return JsonResponse({"error": "A follow-up is open or done."}, status=400)
+            return JsonResponse({"error": t("A follow-up is open or done.")}, status=400)
         found.status = status
         found.save()
         LogEntry.objects.log_actions(
@@ -80,6 +81,6 @@ def _request(lead: Lead, see_tasks: bool) -> dict:
         "creative_id": lead.creative_id,
         "created_at": lead.created_at.isoformat(),
         "delete_on": delete_on.isoformat(),
-        "task": {"id": task.pk, "title": task.title, "status": task.status} if task else None,
+        "task": {"id": task.pk, "title": t(task.title), "status": task.status} if task else None,
         "record": reverse("admin:inbound_lead_change", args=[lead.pk]),
     }

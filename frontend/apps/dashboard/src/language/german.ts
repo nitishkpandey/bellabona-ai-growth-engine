@@ -1,0 +1,334 @@
+// Every text of the dashboard, English and German. Texts of the server, such as reasons and
+// states, are translated there: backend/crm/german/staff.json.
+export const german = {
+  // Frame
+  "Growth engine CRM": "Growth-Engine-CRM",
+  "Growth engine": "Growth Engine",
+  "simulation only": "nur Simulation",
+  Language: "Sprache",
+  "Skip to the content": "Zum Inhalt springen",
+  "Sign out": "Abmelden",
+  "Sign in": "Anmelden",
+  Overview: "Übersicht",
+  Leads: "Leads",
+  Outreach: "Ansprache",
+  Voice: "Telefonate",
+  Creatives: "Anzeigen",
+  Inbound: "Anfragen",
+  "Result of your last action": "Ergebnis der letzten Aktion",
+  "(opens in a new tab)": "(öffnet in einem neuen Tab)",
+
+  // Loading and errors
+  "Loading…": "Wird geladen …",
+  "Try again": "Erneut versuchen",
+  "Open the overview": "Übersicht öffnen",
+  "Checked at {time}.": "Geprüft um {time}.",
+  "This page could not be checked. It shows what was there at {time} and may have changed.":
+    "Diese Seite konnte nicht geprüft werden. Sie zeigt den Stand von {time} und kann veraltet sein.",
+  "This page could not be loaded": "Diese Seite konnte nicht geladen werden",
+  "Check that the app is still running in your terminal, then try again.":
+    "Bitte prüfen, ob die App im Terminal noch läuft, und dann erneut versuchen.",
+  "This does not exist": "Das gibt es nicht",
+  "The address may be incomplete, or belong to another database.":
+    "Die Adresse ist vielleicht unvollständig oder gehört zu einer anderen Datenbank.",
+  "You are signed out": "Du bist abgemeldet",
+  "Sign in again to see this page.": "Bitte neu anmelden, um diese Seite zu sehen.",
+  "Your account may not open this page": "Dein Konto darf diese Seite nicht öffnen",
+  "Ask an administrator for the right, or sign out and use another account.":
+    "Bitte die Administration um das Recht oder melde dich mit einem anderen Konto an.",
+  "Nothing was saved.": "Es wurde nichts gespeichert.",
+  "No clear answer came back. Check the state above before you decide again.":
+    "Es kam keine klare Antwort. Bitte den Stand oben prüfen, bevor du neu entscheidest.",
+  "Not visible to you": "Für dich nicht sichtbar",
+
+  // Words used on several pages
+  Yes: "Ja",
+  No: "Nein",
+  yes: "ja",
+  no: "nein",
+  Unknown: "Unbekannt",
+  unknown: "unbekannt",
+  Contradictory: "Widersprüchlich",
+  None: "Keine",
+  Details: "Details",
+  "Technical details": "Technische Angaben",
+  Employer: "Arbeitgeber",
+  Employers: "Arbeitgeber",
+  State: "Stand",
+  Fit: "Passung",
+  "Missing facts": "Fehlende Angaben",
+  "Needs review": "Zu prüfen",
+  "Next step": "Nächster Schritt",
+  Fact: "Angabe",
+  Certainty: "Sicherheit",
+  Source: "Quelle",
+  "No link on file": "Kein Link vorhanden",
+  "Not recorded in this run": "In diesem Lauf nicht gespeichert",
+  "Demo data: these employers are invented.": "Demodaten: Diese Arbeitgeber sind erfunden.",
+
+  // Overview
+  Campaign: "Kampagne",
+  "no. {id}": "Nr. {id}",
+  "The campaign in this address does not exist. This is {name} instead.":
+    "Die Kampagne in dieser Adresse gibt es nicht. Hier ist stattdessen {name}.",
+  "There is no campaign yet. Import one with the command manage.py import_campaign.":
+    "Es gibt noch keine Kampagne. Importiere eine mit dem Befehl manage.py import_campaign.",
+  "Your account may not open campaigns. Ask an administrator for the right to view them.":
+    "Dein Konto darf keine Kampagnen öffnen. Bitte die Administration um das Recht.",
+  "Change city or persona": "Stadt oder Zielperson ändern",
+  "Launch plan": "Startplan",
+  "All saved runs": "Alle gespeicherten Läufe",
+  "Saved run of {time}": "Gespeicherter Lauf vom {time}",
+  "Open this saved run": "Diesen Lauf öffnen",
+  "No saved run for this city and persona yet.":
+    "Für diese Stadt und Zielperson gibt es noch keinen gespeicherten Lauf.",
+  "Uses the research on file. Reads no website and sends nothing.":
+    "Nutzt die gespeicherte Recherche. Liest keine Website und sendet nichts.",
+  "Your account may not start one. Ask an administrator.":
+    "Dein Konto darf keinen starten. Bitte die Administration fragen.",
+  "Rank and draft for {city}, {persona}": "Sortieren und entwerfen für {city}, {persona}",
+  "Ranks the research on file and writes drafts. Reads no website and sends nothing.":
+    "Sortiert die gespeicherte Recherche und schreibt Entwürfe. Liest keine Website und sendet nichts.",
+  "This run is complete, but no employer in {city} is on file.":
+    "Dieser Lauf ist fertig, aber für {city} ist kein Arbeitgeber gespeichert.",
+  "Employers in estimated research order, not verified":
+    "Arbeitgeber in geschätzter Reihenfolge, nicht bestätigt",
+  "These are at most the first ten that are research-ready and the next ten that are not. The saved run holds all {number} employers.":
+    "Hier stehen höchstens die ersten zehn fertig recherchierten und die nächsten zehn übrigen. Der gespeicherte Lauf enthält alle {number} Arbeitgeber.",
+  "The launch plan for {city} expects {companies} of {target} qualified leads for {spend}. That is a forecast, not a result.":
+    "Der Startplan für {city} erwartet {companies} von {target} qualifizierten Leads für {spend}. Das ist eine Prognose, kein Ergebnis.",
+  "employers researched": "Arbeitgeber recherchiert",
+  "In this saved run.": "In diesem gespeicherten Lauf.",
+  "research-ready": "fertig recherchiert",
+  "Offices with enough facts on file to prepare outreach. Not a lead yet.":
+    "Büros mit genug Angaben, um eine Ansprache vorzubereiten. Noch kein Lead.",
+  "qualified leads": "qualifizierte Leads",
+  "Confirmed fit, a verified buyer and real interest. Research alone never reaches this.":
+    "Bestätigte Passung, bestätigte zuständige Person und echtes Interesse. Recherche allein reicht nie.",
+  "drafts on file for {persona}": "Entwürfe für {persona}",
+  "drafts on file": "Entwürfe",
+  "Messages from this campaign’s runs for this city. Nothing is sent.":
+    "Nachrichten aus den Läufen dieser Kampagne für diese Stadt. Es wird nichts gesendet.",
+  "Work in the other engines": "Arbeit in den anderen Bereichen",
+  "All campaigns together.": "Alle Kampagnen zusammen.",
+
+  // Leads
+  "Saved runs": "Gespeicherte Läufe",
+  "Saved runs, newest first": "Gespeicherte Läufe, neueste zuerst",
+  "Each run is one city and one persona, ranked and saved at one moment. Open a run to see its employers. Older runs never change.":
+    "Jeder Lauf ist eine Stadt und eine Zielperson, zu einem Zeitpunkt sortiert und gespeichert. In einem Lauf stehen seine Arbeitgeber. Ältere Läufe ändern sich nie.",
+  "First written by this run. A repeated run keeps the earlier drafts, which count there.":
+    "Zuerst in diesem Lauf geschrieben. Ein wiederholter Lauf behält die früheren Entwürfe, sie zählen dort.",
+  "No run is saved yet. Open the overview and choose “Rank and draft” for your city and persona.":
+    "Noch kein Lauf gespeichert. In der Übersicht „Sortieren und entwerfen“ für Stadt und Zielperson wählen.",
+  "These are the newest {shown} of {total} runs. The CRM table has all of them.":
+    "Das sind die neuesten {shown} von {total} Läufen. In der CRM-Tabelle stehen alle.",
+  "Export a run as CSV": "Einen Lauf als CSV exportieren",
+  "City and persona": "Stadt und Zielperson",
+  Saved: "Gespeichert",
+  "Research-ready": "Fertig recherchiert",
+  Qualified: "Qualifiziert",
+  Drafts: "Entwürfe",
+  "Invented demo data": "Erfundene Demodaten",
+  "None on file": "Keine vorhanden",
+  "Not ranked": "Nicht sortiert",
+  "{number} approved": "{number} freigegeben",
+  "Facts missing": "Angaben fehlen",
+  "Needs a check": "Zu prüfen",
+  "Does not fit": "Passt nicht",
+  "Overview of this campaign": "Übersicht dieser Kampagne",
+  "Saved run of {time}. It never changes.":
+    "Gespeicherter Lauf vom {time}. Er ändert sich nie.",
+  "This run was scored but never put in research order, so it names no research-ready employers.":
+    "Dieser Lauf wurde bewertet, aber nie sortiert. Deshalb nennt er keine fertig recherchierten Arbeitgeber.",
+  employers: "Arbeitgeber",
+  offices: "Büros",
+  "offices research-ready": "Büros fertig recherchiert",
+  "drafts first written in this run": "Entwürfe, zuerst in diesem Lauf geschrieben",
+  "Settings of this run in the CRM tables": "Einstellungen dieses Laufs in den CRM-Tabellen",
+  "Employers of this run": "Arbeitgeber dieses Laufs",
+  Research: "Recherche",
+  "Qualified lead": "Qualifizierter Lead",
+  "Back to {target}": "Zurück zu {target}",
+  "As saved on {time}.": "Gespeichert am {time}.",
+  "Open the drafts for {persona} ({number})": "Entwürfe für {persona} öffnen ({number})",
+  "No drafts for {persona}.": "Keine Entwürfe für {persona}.",
+  "Company record": "Unternehmen im CRM",
+  "contacts on file: {number}": "Kontakte: {number}",
+  "This result in the CRM tables": "Dieses Ergebnis in den CRM-Tabellen",
+  "Ready to prepare outreach?": "Bereit für eine Ansprache?",
+  "An estimate from public sources. It only decides whom to research first.":
+    "Eine Schätzung aus öffentlichen Quellen. Sie entscheidet nur, wen man zuerst recherchiert.",
+  "Why it is in place {rank}": "Warum Platz {rank}",
+  "No reason recorded": "Kein Grund gespeichert",
+  "Fit for {persona}": "Passung für {persona}",
+  "How the place was estimated": "So wurde der Platz geschätzt",
+  "{points} research points": "{points} Recherchepunkte",
+  "the same as {number} others": "gleich viele wie {number} weitere",
+  "A qualified lead?": "Ein qualifizierter Lead?",
+  "Counts only facts that a person has confirmed, a verified buyer and real interest. Score: {score} of 100.":
+    "Es zählen nur Angaben, die eine Person bestätigt hat, eine bestätigte zuständige Person und echtes Interesse. Punkte: {score} von 100.",
+  "The place fits": "Der Standort passt",
+  "Open questions": "Offene Fragen",
+  "Why it is excluded": "Warum er ausgeschlossen ist",
+  Reasons: "Gründe",
+  "Points and reasons": "Punkte und Gründe",
+  "{points} of {max}": "{points} von {max}",
+  "Evidence used in this run": "Belege in diesem Lauf",
+  Found: "Gefunden",
+  "Applies to": "Gilt für",
+  "Dated {date}": "Vom {date}",
+  "Read on {date}": "Gelesen am {date}",
+
+  // Outreach
+  "Outreach drafts": "Entwürfe",
+  "One sequence per employer: three emails and three LinkedIn messages. A person reads and approves each one. Nothing is ever sent.":
+    "Eine Folge pro Arbeitgeber: drei E-Mails und drei LinkedIn-Nachrichten. Eine Person liest jede und gibt sie frei. Es wird nie etwas gesendet.",
+  "for {target}": "für {target}",
+  "for one employer": "für einen Arbeitgeber",
+  "first written in one saved run": "zuerst in einem gespeicherten Lauf geschrieben",
+  "Only drafts {selection}.": "Nur Entwürfe {selection}.",
+  "Show all drafts": "Alle Entwürfe zeigen",
+  "No drafts here. Open the overview and choose “Rank and draft” for your city and persona.":
+    "Hier gibt es keine Entwürfe. In der Übersicht „Sortieren und entwerfen“ für Stadt und Zielperson wählen.",
+  "These are {shown} of {total} sequences.": "Das sind {shown} von {total} Folgen.",
+  "All drafts in the CRM tables": "Alle Entwürfe in den CRM-Tabellen",
+  "Invented demo employer.": "Erfundener Demo-Arbeitgeber.",
+  "Internal preview: not a qualified lead.": "Interne Vorschau: kein qualifizierter Lead.",
+  "{approved} approved, {rejected} rejected, {open} to review":
+    "{approved} freigegeben, {rejected} abgelehnt, {open} zu prüfen",
+  "The other {number} steps": "Die anderen {number} Schritte",
+  Email: "E-Mail",
+  "LinkedIn message": "LinkedIn-Nachricht",
+  "Approved (not sent)": "Freigegeben (nicht gesendet)",
+  Rejected: "Abgelehnt",
+  "Day {day}": "Tag {day}",
+  "Day {day}, only without a reply": "Tag {day}, nur ohne Antwort",
+  "All drafts for this employer": "Alle Entwürfe für diesen Arbeitgeber",
+  "Research on this employer": "Recherche zu diesem Arbeitgeber",
+  "{draft} to {employer}": "{draft} an {employer}",
+  "Internal preview only: this company is not a qualified lead.":
+    "Nur interne Vorschau: Dieses Unternehmen ist kein qualifizierter Lead.",
+  "Draft language: German": "Sprache des Entwurfs: Deutsch",
+  "Before you decide": "Vor der Entscheidung",
+  "Every recorded detail is confirmed.": "Alle gespeicherten Angaben sind bestätigt.",
+  "This covers the generated text. What somebody changed by hand needs your own check.":
+    "Das gilt für den erzeugten Text. Was jemand von Hand geändert hat, musst du selbst prüfen.",
+  "No person has confirmed these details about the employer:":
+    "Diese Angaben zum Arbeitgeber hat noch keine Person bestätigt:",
+  "Verified buyer for {persona}: {answer}.":
+    "Bestätigte zuständige Person für {persona}: {answer}.",
+  "by {name}, {time}": "von {name}, {time}",
+  "Your account may read drafts but not review them.":
+    "Dein Konto darf Entwürfe lesen, aber nicht freigeben oder ablehnen.",
+  "Edit the text in the CRM tables": "Text in den CRM-Tabellen ändern",
+  "A changed text needs a new review.": "Ein geänderter Text muss neu geprüft werden.",
+  "The whole sequence": "Die ganze Folge",
+  "Where each statement comes from": "Woher jede Aussage stammt",
+  Statement: "Aussage",
+  "Approve this text": "Diesen Text freigeben",
+  "Reject this text": "Diesen Text ablehnen",
+  "Approved. Nothing was sent.": "Freigegeben. Es wurde nichts gesendet.",
+  "Rejected.": "Abgelehnt.",
+  "Approving marks the text as read. It sends nothing.":
+    "Freigeben heißt: gelesen. Es wird nichts gesendet.",
+
+  // Voice
+  "Voice calls": "Telefonate",
+  "You speak as the prospect, and the agent runs on this computer. Every company, person and booking in these calls is invented.":
+    "Du sprichst als Kundschaft, der Agent läuft auf diesem Computer. Alle Unternehmen, Personen und Termine in diesen Gesprächen sind erfunden.",
+  "Practise a call as an invented prospect": "Ein Gespräch als erfundene Kundschaft üben",
+  "The call page, the spoken replies and the summary on it are in the language you choose here. Nobody is called.":
+    "Die Gesprächsseite, die gesprochenen Antworten und die Zusammenfassung dort sind in der hier gewählten Sprache. Es wird niemand angerufen.",
+  "Spoken language": "Gesprochene Sprache",
+  "Start a simulated call for {city}, {persona}":
+    "Simuliertes Gespräch für {city}, {persona} starten",
+  "No call can be started: there is no campaign, or your account may not.":
+    "Es kann kein Gespräch gestartet werden: Es gibt keine Kampagne, oder dein Konto darf es nicht.",
+  "No call yet.": "Noch kein Gespräch.",
+  "These are the newest {shown} of {total} calls.":
+    "Das sind die neuesten {shown} von {total} Gesprächen.",
+  "All calls in the CRM tables": "Alle Gespräche in den CRM-Tabellen",
+  "Results in the CRM": "Ergebnisse im CRM",
+  Call: "Gespräch",
+  Result: "Ergebnis",
+  Summary: "Zusammenfassung",
+  "{company}, call {number}": "{company}, Gespräch {number}",
+  "Spoken: German": "Gesprochen: Deutsch",
+  "Spoken: English": "Gesprochen: Englisch",
+  "Invented time: {time}": "Erfundener Termin: {time}",
+  "CRM record of call {number}": "Gespräch {number} im CRM",
+  "Open the call page": "Gesprächsseite öffnen",
+  "Read the summary": "Zusammenfassung lesen",
+  "No summary yet": "Noch keine Zusammenfassung",
+
+  // Creatives
+  "Finished ads. A person reads each one before it is released. No ad is published from here.":
+    "Fertige Anzeigen. Eine Person liest jede, bevor sie freigegeben wird. Von hier wird keine veröffentlicht.",
+  "Creative language: German": "Sprache der Anzeige: Deutsch",
+  "No ads yet. The demo brings four. The README describes how to render a batch.":
+    "Noch keine Anzeigen. Die Demo bringt vier mit. Die README beschreibt, wie man eine Reihe erzeugt.",
+  "Launch batch: {ads} ads, {angles} angles, {formats} formats":
+    "Startreihe: {ads} Anzeigen, {angles} Ansätze, {formats} Formate",
+  "Demo examples: {ads} ads": "Demobeispiele: {ads} Anzeigen",
+  "Examples of the demo, not part of the launch batch.":
+    "Beispiele der Demo, nicht Teil der Startreihe.",
+  "Examples of the demo. The launch batch is not registered in this database.":
+    "Beispiele der Demo. Die Startreihe ist in dieser Datenbank nicht eingetragen.",
+  "Demo example, not part of the launch batch": "Demobeispiel, nicht Teil der Startreihe",
+  "{format} on {platform}": "{format} auf {platform}",
+  "Released by {name}": "Freigegeben von {name}",
+  "Picture not available": "Bild nicht verfügbar",
+  "Video only": "Nur Video",
+  "All creatives": "Alle Anzeigen",
+  "Made from {name}": "Entstanden aus {name}",
+  Hook: "Aufhänger",
+  Angle: "Ansatz",
+  "Texts a person must vouch for": "Texte, für die eine Person einstehen muss",
+  "No source on file proves these.": "Dafür gibt es keinen gespeicherten Beleg.",
+  Released: "Freigegeben",
+  "Your account may not release ads.": "Dein Konto darf keine Anzeigen freigeben.",
+  "I read every text of {name} and every claim is true.":
+    "Ich habe jeden Text von {name} gelesen, und jede Aussage stimmt.",
+  "Release this ad": "Diese Anzeige freigeben",
+  "Released. Nothing was published.": "Freigegeben. Es wurde nichts veröffentlicht.",
+  "This cannot be taken back. Nothing is published.":
+    "Das lässt sich nicht zurücknehmen. Es wird nichts veröffentlicht.",
+  "What this variant tests": "Was diese Variante prüft",
+  Brief: "Briefing",
+  "Variant {number}": "Variante {number}",
+  "This ad in the CRM tables": "Diese Anzeige in den CRM-Tabellen",
+  "Files of this ad are missing or were changed since it was registered, so they are not shown and it cannot be released here. Render the batch again.":
+    "Dateien dieser Anzeige fehlen oder wurden seit dem Eintragen geändert. Sie werden deshalb nicht gezeigt, und die Anzeige kann hier nicht freigegeben werden. Bitte die Reihe neu erzeugen.",
+  "Results and recommendation for {name}": "Ergebnisse und Empfehlung für {name}",
+  "No results yet.": "Noch keine Ergebnisse.",
+  "{impressions} impressions, {clicks} clicks, {leads} leads. Source: {source}":
+    "{impressions} Einblendungen, {clicks} Klicks, {leads} Leads. Quelle: {source}",
+
+  // Inbound
+  "Calculator requests": "Anfragen aus dem Rechner",
+  "Visitors compare lunch costs on a separate public page and can leave a request. Each request gets one follow-up task here. Nobody is written to.":
+    "Auf einer eigenen öffentlichen Seite vergleicht man Kosten fürs Mittagessen und kann eine Anfrage hinterlassen. Zu jeder Anfrage entsteht hier eine Aufgabe. Niemand wird angeschrieben.",
+  "Open the calculator page": "Rechner öffnen",
+  "The calculator page is not running. Start the app with ./dev demo.":
+    "Die Seite mit dem Rechner läuft nicht. Starte die App mit ./dev demo.",
+  "No requests yet. Test one with invented contact details.":
+    "Noch keine Anfragen. Teste eine mit erfundenen Kontaktdaten.",
+  "Test requests": "Testanfragen",
+  Company: "Unternehmen",
+  "Staff, as entered": "Mitarbeitende, wie eingegeben",
+  Submitted: "Eingegangen",
+  "Follow-up": "Nächste Aufgabe",
+  "Contact and origin": "Kontakt und Herkunft",
+  "Came from ad": "Kam über Anzeige",
+  "Shown until {date}, then deleted": "Sichtbar bis {date}, dann gelöscht",
+  "No follow-up on file": "Keine Aufgabe vorhanden",
+  "Not visible to your account": "Für dein Konto nicht sichtbar",
+  "These are the newest {shown} of {total} requests.":
+    "Das sind die neuesten {shown} von {total} Anfragen.",
+  "All requests in the CRM tables": "Alle Anfragen in den CRM-Tabellen",
+  Done: "Erledigt",
+  Open: "Offen",
+  "Mark as done": "Als erledigt markieren",
+  "Open again": "Wieder öffnen",
+} as const;

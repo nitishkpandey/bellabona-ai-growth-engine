@@ -37,6 +37,8 @@ All employers, people, ads and results in it are invented. Names start with "Dem
 4. **Inbound:** choose "Open the calculator page", compare costs, open the report and send invented contact details. The request and its one follow-up task are under "Inbound", where you can mark it as done.
 5. **Change the target:** choose "Change city or persona", set the persona to `CFO` and save. Then choose "Rank and draft for Nürnberg, CFO". Try the city `Bremen` with `HR` too. Older runs keep their results under "Leads".
 
+Every page has a choice of English or Deutsch at the top right. It changes only what is shown. The staff pages start in English and the calculator in German. Drafts, ads, company names and calls keep their own language, and the launch plan exists only in English. German wording is in `backend/crm/german/` and `frontend/apps/dashboard/src/language/german.ts`.
+
 Which tools are used, which steps are simulated and what is only proposed: [docs/tools_used.md](docs/tools_used.md).
 
 ## Reproduce the baseline

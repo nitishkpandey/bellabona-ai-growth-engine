@@ -1,14 +1,16 @@
 import { useEffect } from "react";
 import type { ReactNode } from "react";
 
-import type { Frame, Problem } from "../../features/staffApi";
+import type { Frame, Problem, Section } from "../../features/staffApi";
 import { useAnswer } from "../../hooks/useAnswer";
+import { clock, t, useLanguage } from "../../language";
+import type { Text } from "../../language";
 import { StaffForm } from "../StaffForm";
 import { Messages } from "./Messages";
 import { Shell } from "./Shell";
 
 interface Props<T> {
-  section: string;
+  section: Section;
   url: string;
   list: keyof T;
   title: (answer: T) => string;
@@ -17,48 +19,55 @@ interface Props<T> {
 
 /** One page around one answer: loading, failure, missing access, and how old the facts are. */
 export function Page<T extends Frame>({ section, url, list, title, children }: Props<T>) {
-  const { answer, checkedAt, problem, reload } = useAnswer<T>(url, list);
-  const name = answer ? title(answer) : section;
+  const language = useLanguage();
+  const { answer, checkedAt, problem, reload } = useAnswer<T>(url, list, language);
+  const name = answer ? title(answer) : t(NAMES[section]);
 
   useEffect(() => {
-    document.title = `${name} | Growth engine CRM`;
-  }, [name]);
+    document.title = `${name} | ${t("Growth engine CRM")}`;
+  }, [name, language]);
 
   return (
     <Shell frame={answer} section={section}>
       <Messages />
       {!answer && !problem && (
         <p className="empty" role="status">
-          Loading…
+          {t("Loading…")}
         </p>
       )}
       {!answer && problem && <NoAnswer problem={problem} reload={reload} />}
       {answer && problem && (
         <div className="problem" role="alert">
           <p>
-            This page could not be checked. It shows what was there at {clock(checkedAt)} and may
-            have changed.
+            {t("This page could not be checked. It shows what was there at {time} and may have changed.", {
+              time: clock(checkedAt),
+            })}
           </p>
           <button type="button" onClick={reload}>
-            Try again
+            {t("Try again")}
           </button>
         </div>
       )}
       {answer && children(answer, reload)}
       {answer && !problem && (
         <p className="checked" role="status" data-status>
-          Checked at {clock(checkedAt)}.
+          {t("Checked at {time}.", { time: clock(checkedAt) })}
         </p>
       )}
     </Shell>
   );
 }
 
-function clock(time: Date | null) {
-  return time?.toLocaleTimeString("en-GB");
-}
+const NAMES: Record<Section, Text> = {
+  overview: "Overview",
+  leads: "Leads",
+  outreach: "Outreach",
+  voice: "Voice",
+  creatives: "Creatives",
+  inbound: "Inbound",
+};
 
-const TEXTS: Record<Problem, [string, string]> = {
+const TEXTS: Record<Problem, [Text, Text]> = {
   failed: [
     "This page could not be loaded",
     "Check that the app is still running in your terminal, then try again.",
@@ -76,26 +85,26 @@ function NoAnswer({ problem, reload }: { problem: Problem; reload: () => void })
   const back = encodeURIComponent(window.location.pathname + window.location.search);
   return (
     <section className="empty" role="alert">
-      <h1>{heading}</h1>
-      <p>{advice}</p>
+      <h1>{t(heading)}</h1>
+      <p>{t(advice)}</p>
       {problem === "failed" && (
         <button type="button" className="main" onClick={reload}>
-          Try again
+          {t("Try again")}
         </button>
       )}
       {problem === "not_found" && (
         <a className="main" href="/dashboard/">
-          Open the overview
+          {t("Open the overview")}
         </a>
       )}
       {problem === "not_allowed" && (
         <StaffForm action="/admin/logout/">
-          <button className="main">Sign out</button>
+          <button className="main">{t("Sign out")}</button>
         </StaffForm>
       )}
       {problem === "signed_out" && (
         <a className="main" href={`/admin/login/?next=${back}`}>
-          Sign in
+          {t("Sign in")}
         </a>
       )}
     </section>

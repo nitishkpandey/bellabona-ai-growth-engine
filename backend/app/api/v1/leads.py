@@ -17,10 +17,11 @@ from django.http import HttpRequest, JsonResponse
 from django.urls import reverse
 
 from crm.history import with_counts
+from crm.language import t, word
 from crm.models import CampaignRun, DataClass, ScoreResult
 from discovery.models import ResearchRank
 
-from .staff import frame, may, staff_reads, web_link
+from .staff import answers, frame, may, staff_reads, web_link
 
 NEWEST = 100
 SEE_RUNS = "crm.view_campaignrun"
@@ -55,7 +56,7 @@ def run_detail(request: HttpRequest, run: UUID) -> JsonResponse:
         {
             **frame(request.user),
             "run": _run(saved, request.user),
-            "warning": saved.coverage_warning,
+            "warning": t(saved.coverage_warning),
             "employers": [_row(result, may_see_order) for result in results],
         }
     )
@@ -75,14 +76,19 @@ def employer(request: HttpRequest, run: UUID, result: int) -> JsonResponse:
             "run": _run(saved, user),
             "employer": {
                 **_row(found, may_see_order),
-                "industry": found.industry,
+                "industry": t(found.industry),
                 "site_staff": found.site_staff,
                 "canteen": found.canteen,
                 "eligibility": found.eligibility,
-                "eligibility_reasons": found.eligibility_reasons,
+                "eligibility_reasons": [t(reason) for reason in found.eligibility_reasons],
                 "score": float(found.score),
                 "factors": [
-                    {name: factor[name] for name in ("factor", "points", "max", "reason")}
+                    {
+                        "factor": t(factor["factor"]),
+                        "points": factor["points"],
+                        "max": factor["max"],
+                        "reason": t(factor["reason"]),
+                    }
                     for factor in found.factors
                 ],
                 "evidence": [_evidence(item) for item in found.evidence],
@@ -102,7 +108,7 @@ def employer(request: HttpRequest, run: UUID, result: int) -> JsonResponse:
 
 
 def _missing(text: str) -> JsonResponse:
-    return JsonResponse({"error": text}, status=404)
+    return JsonResponse({"error": t(text)}, status=404)
 
 
 def _rank(result: ScoreResult) -> ResearchRank | None:
@@ -141,7 +147,7 @@ def _row(result: ScoreResult, may_see_order: bool) -> dict:
         "name": result.company_name,
         "address": ", ".join(part for part in (result.address, result.city) if part),
         "state": rank.group if rank else None,
-        "missing": rank.missing if rank else None,
+        "missing": t(rank.missing) if rank else None,
         "qualified": result.qualified,
     }
 
@@ -158,18 +164,20 @@ def _research(result: ScoreResult) -> dict | None:
         "rank": rank.rank,
         "points": float(rank.points),
         "tied": rank.tied,
-        "fit": rank.fit,
-        "evidence": rank.evidence_quality,
-        "reasons": rank.reasons,
+        "checks": answers(rank.fit),
+        "fit": t(rank.fit),
+        "evidence": t(rank.evidence_quality),
+        "reasons": t(rank.reasons),
     }
 
 
 def _evidence(item: dict) -> dict:
     return {
-        "field": item["field"].replace("_", " "),
-        "value": item["value"],
-        "scope": item["scope"],
-        "confidence": item["confidence"],
+        "field": t(item["field"].replace("_", " ")),
+        "value": word(item["value"]),
+        "scope": t(item["scope"]),
+        "elsewhere": item["scope"] != "site",
+        "confidence": t(item["confidence"]),
         "source": web_link(item["source_url"]),
         "checked_on": item.get("checked_on"),
         "event_date": item.get("event_date"),

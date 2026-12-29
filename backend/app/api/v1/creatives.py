@@ -10,11 +10,13 @@ such ad, 409 if it is released already, if its files are missing or changed, or 
 is signed in than the page shows.
 """
 
+from django.contrib.admin.models import CHANGE, LogEntry
 from django.db import transaction
 from django.http import HttpRequest, JsonResponse
 from django.urls import reverse
 
 from creative.models import CreativeRelease, CreativeVersion
+from crm.language import t
 from engines.creative_engine.copywriter import registered_texts_without_source
 from engines.creative_engine.export import find_file
 from engines.creative_engine.feedback import SettingsProblem
@@ -52,7 +54,7 @@ def creative_detail(request: HttpRequest, creative: int) -> JsonResponse:
     problem, results = "", None
     if may(request.user, "creative.view_performanceresult"):
         try:
-            results = judged(ad)
+            results = [_result(item) for item in judged(ad)]
         except SettingsProblem as error:
             problem = str(error)
     return JsonResponse(
@@ -86,16 +88,27 @@ def release(request: HttpRequest, creative: int) -> JsonResponse:
         if not ad:
             return _missing()
         if ad.is_released:
-            return JsonResponse({"error": "This ad was released already."}, status=409)
+            return JsonResponse({"error": t("This ad was released already.")}, status=409)
         if len(_shown(ad)) < len(ad.files):
-            error = "The files of this ad are missing or changed, so nobody can check it here."
+            error = t("The files of this ad are missing or changed, so nobody can check it here.")
             return JsonResponse({"error": error}, status=409)
         CreativeRelease(version=ad, released_by=request.user).save()
+        LogEntry.objects.log_actions(
+            str(request.user.pk),
+            CreativeVersion.objects.filter(pk=ad.pk),
+            CHANGE,
+            "Released on the dashboard",
+            single_object=True,
+        )
     return JsonResponse({"status": "released"})
 
 
+def _result(item: dict) -> dict:
+    return {**item, **{name: t(item[name]) for name in ("note", "recommendation", "reason")}}
+
+
 def _missing() -> JsonResponse:
-    return JsonResponse({"error": "This ad does not exist."}, status=404)
+    return JsonResponse({"error": t("This ad does not exist.")}, status=404)
 
 
 def _shown(ad: CreativeVersion) -> list[str]:
@@ -120,7 +133,7 @@ def _brief(ad: CreativeVersion) -> dict:
 
 def _rows(parts: dict) -> list[dict]:
     return [
-        {"name": name, "texts": [str(text) for text in (v if isinstance(v, list) else [v])]}
+        {"name": t(name), "texts": [str(text) for text in (v if isinstance(v, list) else [v])]}
         for name, v in parts.items()
         if v
     ]
@@ -132,9 +145,11 @@ def _short(ad: CreativeVersion) -> dict:
         "id": ad.pk,
         "creative_id": ad.creative_id,
         "hook": ad.content["hook"],
+        "angle": ad.content.get("angle", ""),
+        "demo": ad.creative_id.startswith("DEMO-"),
         "persona": ad.persona,
-        "format": ad.format,
-        "platform": ad.platform,
+        "format": t(ad.format),
+        "platform": t(ad.platform),
         "released": {
             "by": done.released_by.get_username(),
             "at": done.created_at.isoformat(),

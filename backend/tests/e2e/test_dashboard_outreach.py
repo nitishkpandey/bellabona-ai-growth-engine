@@ -165,8 +165,12 @@ def test_a_reader_gets_no_buttons(outreach):
 def test_the_voice_page_starts_a_call_in_the_chosen_language(outreach):
     seen = outreach.open("voice/")
     assert "Nobody is called" in seen and "invented" in seen
-    assert outreach.page.get_by_label("Deutsch").is_checked()
-    outreach.page.get_by_label("English").check()
+    # The spoken language starts as that of the page and can be another one.
+    assert outreach.page.get_by_role("radio", name="English").is_checked()
+    outreach.page.get_by_role("button", name="Deutsch").click()
+    assert outreach.page.get_by_role("radio", name="Deutsch").is_checked()
+    outreach.page.get_by_role("radio", name="English").check()
+    outreach.page.get_by_role("button", name="English").click()
     outreach.page.get_by_role("button", name="Start a simulated call for Nürnberg, HR").click()
     outreach.page.wait_for_url("**/talk/")
     assert outreach.page.locator("html").get_attribute("lang") == "en"

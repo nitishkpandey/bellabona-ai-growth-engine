@@ -10,6 +10,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST, require_safe
 
+from crm.language import t
 from planning.navigation import section_url, sections_for
 
 
@@ -24,11 +25,11 @@ def staff_reads(*permissions: str) -> Callable:
         @wraps(view)
         def checked(request: HttpRequest, *args, **kwargs) -> JsonResponse:
             if not request.user.is_authenticated:
-                return JsonResponse({"error": "Sign in first."}, status=401)
+                return JsonResponse({"error": t("Sign in first.")}, status=401)
             if not admin.site.has_permission(request):
-                return JsonResponse({"error": "Only staff can read this."}, status=403)
+                return JsonResponse({"error": t("Only staff can read this.")}, status=403)
             if not all(may(request.user, name) for name in permissions):
-                return JsonResponse({"error": "Your account may not read this."}, status=403)
+                return JsonResponse({"error": t("Your account may not read this.")}, status=403)
             return answer(request, *args, **kwargs)
 
         return checked
@@ -49,12 +50,12 @@ def staff_writes(*permissions: str) -> Callable:
         @wraps(view)
         def checked(request: HttpRequest, *args, **kwargs) -> JsonResponse:
             if not request.user.is_authenticated:
-                return JsonResponse({"error": "Sign in first."}, status=401)
+                return JsonResponse({"error": t("Sign in first.")}, status=401)
             staff = admin.site.has_permission(request)
             if not (staff and all(may(request.user, name) for name in permissions)):
-                return JsonResponse({"error": "Your account may not do this."}, status=403)
+                return JsonResponse({"error": t("Your account may not do this.")}, status=403)
             if request.POST.get("user") != request.user.get_username():
-                error = "Another account is signed in now. Reload the page."
+                error = t("Another account is signed in now. Reload the page.")
                 return JsonResponse({"error": error}, status=409)
             return view(request, *args, **kwargs)
 
@@ -72,11 +73,18 @@ def web_link(address: str) -> str | None:
     return address if address.lower().startswith(("https://", "http://")) else None
 
 
+def answers(fit: str) -> list[dict]:
+    """The questions about a place, saved as "size: yes; office days: unknown"."""
+    pairs = [part.rpartition(": ") for part in fit.split("; ") if part]
+    return [{"name": t(name), "answer": answer} for name, _, answer in pairs]
+
+
 def frame(user) -> dict:
     return {
         "user": user.get_username(),
         "sections": [
-            {"label": section.label, "url": section_url(section)} for section in sections_for(user)
+            {"key": section.key, "label": t(section.label), "url": section_url(section)}
+            for section in sections_for(user)
         ],
         "logout_url": reverse("admin:logout"),
     }

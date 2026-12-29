@@ -1,14 +1,15 @@
 {% extends "admin/change_list.html" %}
-{% block content_title %}<h1>Voice calls</h1>{% endblock %}
+{% load language %}
+{% block content_title %}<h1>{% t "Voice calls" %}</h1>{% endblock %}
 {% block content %}
-{% for campaign in campaigns %}
+{% page_language as spoken %}{% for campaign in campaigns %}
 <form method="post" action="{% url "admin:outreach_voicecall_simulate" campaign.pk %}" class="startcall">{% csrf_token %}
 <fieldset>
-<legend>Practise a call as an invented prospect</legend>
-<p>The page, the spoken replies and the summary on it are in the language you choose. Nobody is called.</p>
-<label><input type="radio" name="language" value="en"> English</label>
-<label><input type="radio" name="language" value="de" checked> Deutsch</label>
-<button class="button">Start a simulated call for {{ campaign.city }}, {{ campaign.persona }}</button>
+<legend>{% t "Practise a call as an invented prospect" %}</legend>
+<p>{% t "The page, the spoken replies and the summary on it are in the language you choose. Nobody is called." %}</p>
+<label><input type="radio" name="language" value="en"{% if spoken == "en" %} checked{% endif %}> English</label>
+<label><input type="radio" name="language" value="de"{% if spoken == "de" %} checked{% endif %}> Deutsch</label>
+<button class="button">{% t "Start a simulated call for {city}, {persona}" city=campaign.city persona=campaign.persona %}</button>
 </fieldset>
 </form>
 {% endfor %}

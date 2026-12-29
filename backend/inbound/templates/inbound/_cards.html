@@ -1,10 +1,10 @@
-{% load german_numbers %}
+{% load page_numbers language %}
 <ul class="costs">{% for cost in result.costs %}
 <li class="cost{% if cost.lowest %} lowest{% endif %}">
 <h3>{{ cost.option.name }}</h3>
 <p class="amount">{{ cost.monthly|euro }}</p>
-<p>pro Monat</p>
-<p class="year">{{ cost.annual|euro }} pro Jahr</p>
-<p class="rank">{% if cost.lowest %}{% if result.tied %}Gleichauf am niedrigsten{% else %}Niedrigste Kosten{% endif %}{% else %}{{ cost.more_than_lowest|euro }} mehr pro Monat als die niedrigste Option{% endif %}</p>
+<p>{% t "per month" %}</p>
+<p class="year">{% t "{amount} per year" amount=cost.annual|euro %}</p>
+<p class="rank">{% if cost.lowest %}{% if result.tied %}{% t "Shared lowest cost" %}{% else %}{% t "Lowest cost" %}{% endif %}{% else %}{% t "{amount} more per month than the lowest option" amount=cost.more_than_lowest|euro %}{% endif %}</p>
 </li>{% endfor %}
 </ul>
