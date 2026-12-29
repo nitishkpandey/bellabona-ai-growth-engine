@@ -4,8 +4,6 @@ from django.contrib import admin, messages
 from django.contrib.auth.models import PermissionsMixin
 from django.core.exceptions import ValidationError
 from django.db import models
-from django.db.models import Count, Exists, OuterRef, Subquery
-from django.db.models.functions import Coalesce
 from django.http import HttpResponse
 from django.urls import reverse
 from django.utils import timezone
@@ -16,6 +14,7 @@ from engines.lead_engine.export import run_to_csv
 from engines.lead_engine.verification import run_campaign
 
 from .coverage import same_place
+from .history import with_counts
 from .models import (
     Campaign,
     CampaignRun,
@@ -158,12 +157,6 @@ class EvidenceAdmin(admin.ModelAdmin):
         return link(obj.source_url)
 
 
-def _number(rows, of: str) -> Coalesce:
-    """How many different values the rows of one run have, counted inside the query."""
-    counted = rows.order_by().values("run").annotate(number=Count(of, distinct=True))
-    return Coalesce(Subquery(counted.values("number")), 0)
-
-
 def _run_link(page: str, field: str, run, text: str):
     url = f"{reverse(f'admin:{page}_changelist')}?{field}__id__exact={run.pk}"
     return format_html('<a class="runlink" href="{}">{}</a>', url, text)
@@ -237,22 +230,7 @@ class CampaignRunAdmin(ReadOnlyAdmin):
     actions = ("export_csv",)
 
     def get_queryset(self, request):
-        """With what each run produced. A company with several offices counts once."""
-        results = ScoreResult.objects.filter(run=OuterRef("pk"))
-        drafts = results.filter(drafts__isnull=False)
-        return (
-            super()
-            .get_queryset(request)
-            .annotate(
-                employer_count=_number(results, "site__company"),
-                ready_count=_number(results.filter(research_rank__group="ready"), "pk"),
-                qualified_count=_number(results.filter(qualified=True), "site__company"),
-                draft_count=_number(drafts, "drafts"),
-                approved_count=_number(drafts.filter(drafts__status="approved"), "drafts"),
-                ranked=Exists(results.filter(research_rank__isnull=False)),
-                invented=Exists(results.filter(site_ref__startswith="demo-")),
-            )
-        )
+        return with_counts(super().get_queryset(request))
 
     def get_list_display(self, request):
         return self._allowed(request, self.list_display)

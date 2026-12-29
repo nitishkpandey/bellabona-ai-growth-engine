@@ -28,7 +28,7 @@ pytestmark = pytest.mark.e2e
 API = CRM.replace("/admin/", "/api/v1/overview/")
 NAMES = ("companies", "ready", "qualified", "drafts")
 RETURN_TO_THE_TAB = "document.dispatchEvent(new Event('visibilitychange'))"
-CHECKED = "Numbers checked at"
+CHECKED = "Checked at"
 
 
 class Dashboard:
@@ -98,7 +98,7 @@ def test_the_first_look_explains_the_run_and_offers_one_action(dashboard):
     assert "Not a lead yet" in seen and "Research alone never reaches this" in seen
     assert dashboard.page.locator(".main").all_inner_texts() == ["Open this saved run"]
     dashboard.page.get_by_role("link", name="Open this saved run").click()
-    dashboard.page.wait_for_url(f"**/campaignrun/{dashboard.real['campaigns'][0]['run_id']}/**")
+    dashboard.page.wait_for_url(f"**/dashboard/leads/{dashboard.real['campaigns'][0]['run_id']}/**")
     dashboard.page.get_by_role("link", name="Overview", exact=True).click()
     dashboard.page.wait_for_url(HOME)
     real_data = dashboard.changed(synthetic=False)
@@ -110,7 +110,7 @@ def test_the_first_look_explains_the_run_and_offers_one_action(dashboard):
 def test_loading_is_announced(dashboard):
     held = []
     dashboard.page.route(API, held.append)
-    dashboard.open("Loading the overview")
+    dashboard.open("Loading…")
     assert dashboard.page.locator("[data-count]").count() == 0
 
 
@@ -123,14 +123,14 @@ def test_a_failure_offers_another_try(dashboard, fault):
         "other JSON": lambda route: route.fulfill(body="{}"),
     }
     dashboard.page.route(API, answers[fault])
-    dashboard.open("The overview could not be loaded")
+    dashboard.open("This page could not be loaded")
     dashboard.page.unroute(API)
     dashboard.page.get_by_role("button", name="Try again").click()
     dashboard.page.get_by_text(CHECKED).wait_for()
     assert dashboard.numbers() == (5, 3, 0, 12)
     dashboard.page.route(API, answers[fault])  # Later the numbers stay, and say how old they are.
     dashboard.page.evaluate(RETURN_TO_THE_TAB)
-    dashboard.page.get_by_text("The numbers could not be checked").wait_for()
+    dashboard.page.get_by_text("This page could not be checked").wait_for()
     assert dashboard.numbers() == (5, 3, 0, 12)
     assert dashboard.page.get_by_text(CHECKED).count() == 0
 
@@ -139,11 +139,11 @@ def test_a_server_that_never_answers_is_reported(dashboard):
     dashboard.page.clock.install()
     held = []
     dashboard.page.route(API, held.append)
-    dashboard.open("Loading the overview")
+    dashboard.open("Loading…")
     dashboard.page.clock.run_for(9_000)
-    assert dashboard.page.get_by_text("Loading the overview").count() == 1
+    assert dashboard.page.get_by_text("Loading…").count() == 1
     dashboard.page.clock.run_for(2_000)
-    dashboard.page.get_by_text("The overview could not be loaded").wait_for()
+    dashboard.page.get_by_text("This page could not be loaded").wait_for()
 
 
 @pytest.mark.parametrize(

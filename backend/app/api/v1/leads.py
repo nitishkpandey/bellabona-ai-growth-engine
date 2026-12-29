@@ -1,0 +1,190 @@
+"""Saved runs and their employers for the dashboard, as JSON. It only reads.
+
+GET /api/v1/leads/                      the newest saved runs with what each one produced
+GET /api/v1/leads/<run>/                one run and its employers
+GET /api/v1/leads/<run>/<result>/       one employer with evidence, reasons and missing facts
+
+Every answer also has "user", "sections" and "logout_url", as in campaigns.py. All of it comes
+from the saved run, which never changes. Only the numbers of drafts and contacts are those of
+today. A value that this person may not see in the admin is null. 401 without a login, 403
+without the right to see runs or employers, 404 for a run or employer that does not exist.
+"""
+
+from urllib.parse import urlencode
+from uuid import UUID
+
+from django.http import HttpRequest, JsonResponse
+from django.urls import reverse
+
+from crm.history import with_counts
+from crm.models import CampaignRun, DataClass, ScoreResult
+from discovery.models import ResearchRank
+
+from .staff import frame, may, staff_reads
+
+NEWEST = 100
+SEE_RUNS = "crm.view_campaignrun"
+SEE_EMPLOYERS = "crm.view_scoreresult"
+SEE_ORDER = "discovery.view_researchrank"
+SEE_DRAFTS = "outreach.view_draft"
+SEE_CONTACTS = "crm.view_contact"
+
+
+@staff_reads(SEE_RUNS)
+def runs(request: HttpRequest) -> JsonResponse:
+    saved = with_counts(CampaignRun.objects.all())
+    return JsonResponse(
+        {
+            **frame(request.user),
+            "total": saved.count(),
+            "runs": [_run(run, request.user) for run in saved[:NEWEST]],
+        }
+    )
+
+
+@staff_reads(SEE_RUNS, SEE_EMPLOYERS)
+def run_detail(request: HttpRequest, run: UUID) -> JsonResponse:
+    saved = with_counts(CampaignRun.objects.filter(pk=run)).first()
+    if not saved:
+        return _missing("This saved run does not exist.")
+    may_see_order = may(request.user, SEE_ORDER)
+    results = list(saved.results.select_related("research_rank", "site"))
+    if may_see_order:
+        results.sort(key=_place)
+    return JsonResponse(
+        {
+            **frame(request.user),
+            "run": _run(saved, request.user),
+            "warning": saved.coverage_warning,
+            "employers": [_row(result, may_see_order) for result in results],
+        }
+    )
+
+
+@staff_reads(SEE_RUNS, SEE_EMPLOYERS)
+def employer(request: HttpRequest, run: UUID, result: int) -> JsonResponse:
+    saved = with_counts(CampaignRun.objects.filter(pk=run)).first()
+    found = ScoreResult.objects.filter(pk=result, run=run).select_related("research_rank").first()
+    if not saved or not found:
+        return _missing("This run has no such employer.")
+    user = request.user
+    may_see_order = may(user, SEE_ORDER)
+    return JsonResponse(
+        {
+            **frame(user),
+            "run": _run(saved, user),
+            "employer": {
+                **_row(found, may_see_order),
+                "industry": found.industry,
+                "site_staff": found.site_staff,
+                "canteen": found.canteen,
+                "eligibility": found.eligibility,
+                "eligibility_reasons": found.eligibility_reasons,
+                "score": float(found.score),
+                "factors": [
+                    {name: factor[name] for name in ("factor", "points", "max", "reason")}
+                    for factor in found.factors
+                ],
+                "evidence": [_evidence(item) for item in found.evidence],
+                "research": _research(found) if may_see_order else None,
+                "drafts": found.site.results.filter(
+                    drafts__persona=saved.settings["persona"]
+                ).count()
+                if may(user, SEE_DRAFTS)
+                else None,
+                "contacts": found.site.company.contacts.count()
+                if may(user, SEE_CONTACTS)
+                else None,
+                "links": _employer_links(found, saved, user),
+            },
+        }
+    )
+
+
+def _missing(text: str) -> JsonResponse:
+    return JsonResponse({"error": text}, status=404)
+
+
+def _rank(result: ScoreResult) -> ResearchRank | None:
+    return getattr(result, "research_rank", None)
+
+
+def _run(run, user) -> dict:
+    """`run` comes from with_counts."""
+    employers, order = may(user, SEE_EMPLOYERS), may(user, SEE_ORDER)
+    drafts = may(user, SEE_DRAFTS)
+    by_run = urlencode({"result__run__id__exact": run.pk})
+    invented = run.invented or run.data_class == DataClass.SYNTHETIC
+    return {
+        "id": str(run.pk),
+        "city": run.settings["city"],
+        "persona": run.settings["persona"],
+        "campaign": run.campaign_id,
+        "saved_at": run.created_at.isoformat(),
+        "synthetic": invented if employers else None,
+        "ranked": run.ranked if order else None,
+        "companies": run.employer_count if employers else None,
+        "ready": run.ready_count if order else None,
+        "qualified": run.qualified_count if employers else None,
+        "drafts": run.draft_count if drafts else None,
+        "approved": run.approved_count if drafts else None,
+        "links": {
+            "drafts": f"{reverse('admin:outreach_draft_changelist')}?{by_run}" if drafts else None,
+            "record": reverse("admin:crm_campaignrun_change", args=[run.pk]),
+        },
+    }
+
+
+def _row(result: ScoreResult, may_see_order: bool) -> dict:
+    rank = _rank(result) if may_see_order else None
+    return {
+        "id": result.pk,
+        "name": result.company_name,
+        "address": ", ".join(part for part in (result.address, result.city) if part),
+        "state": rank.group if rank else None,
+        "missing": rank.missing if rank else None,
+        "qualified": result.qualified,
+    }
+
+
+def _place(result: ScoreResult) -> tuple[bool, int]:
+    """By research order. An office that was only scored, not ranked, comes after all others."""
+    rank = _rank(result)
+    return (rank is None, rank.rank if rank else result.rank)
+
+
+def _research(result: ScoreResult) -> dict | None:
+    rank = _rank(result)
+    return rank and {
+        "rank": rank.rank,
+        "points": float(rank.points),
+        "tied": rank.tied,
+        "fit": rank.fit,
+        "evidence": rank.evidence_quality,
+        "reasons": rank.reasons,
+    }
+
+
+def _evidence(item: dict) -> dict:
+    source = item["source_url"]
+    return {
+        "field": item["field"].replace("_", " "),
+        "value": item["value"],
+        "scope": item["scope"],
+        "confidence": item["confidence"],
+        "source": source if source.lower().startswith(("https://", "http://")) else None,
+        "checked_on": item.get("checked_on"),
+        "event_date": item.get("event_date"),
+    }
+
+
+def _employer_links(result: ScoreResult, run: CampaignRun, user) -> dict:
+    drafts = urlencode({"q": result.site_ref, "persona": run.settings["persona"]})
+    company = reverse("admin:crm_company_change", args=[result.site.company_id])
+    return {
+        "drafts": f"{reverse('admin:outreach_draft_changelist')}?{drafts}"
+        if may(user, SEE_DRAFTS)
+        else None,
+        "company": company if may(user, "crm.view_company") else None,
+        "record": reverse("admin:crm_scoreresult_change", args=[result.pk]),
+    }

@@ -32,10 +32,15 @@ def test_anonymous_and_non_staff_are_sent_to_login(name, client, db):
         assert "/admin/login/" in response["Location"]
 
 
-def test_the_admin_the_overview_api_and_the_dashboard_are_the_only_routes():
+def test_the_admin_the_staff_api_and_the_dashboard_are_the_only_routes():
     routes = [str(p.pattern) for p in get_resolver().url_patterns]
-    assets = "dashboard/assets/<str:name>"
-    assert routes == ["admin/", "api/v1/overview/", "dashboard/", assets]
+    one_run, one_employer = "leads/<uuid:run>/", "leads/<uuid:run>/<int:result>/"
+    assert routes == [
+        "admin/",
+        *(f"api/v1/{name}" for name in ("overview/", "leads/", one_run, one_employer)),
+        *(f"dashboard/{name}" for name in ("", "leads/", one_run, one_employer)),
+        "dashboard/assets/<str:name>",
+    ]
 
 
 def test_anonymous_cannot_trigger_a_run(client, research):

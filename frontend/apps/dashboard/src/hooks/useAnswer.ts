@@ -1,23 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { fetchOverview, OverviewError } from "../features/overview/api";
-import type { Overview, Problem } from "../features/overview/api";
+import { AnswerError, ask } from "../features/staffApi";
+import type { Frame, Problem } from "../features/staffApi";
 
 const PATIENCE_MS = 10_000;
 
-export interface OverviewState {
-  overview: Overview | null;
+export interface AnswerState<T> {
+  answer: T | null;
   checkedAt: Date | null;
   problem: Problem | null;
 }
 
 /**
- * Loads the overview, and again when the person comes back to the tab. One answer replaces
- * everything at once, so numbers of two selections are never on the page together.
+ * Loads one address, and again when the person comes back to the tab. One answer replaces
+ * everything at once, so facts of two selections are never on the page together.
  */
-export function useOverview() {
-  const [state, setState] = useState<OverviewState>({
-    overview: null,
+export function useAnswer<T extends Frame>(url: string, list: keyof T) {
+  const [state, setState] = useState<AnswerState<T>>({
+    answer: null,
     checkedAt: null,
     problem: null,
   });
@@ -29,21 +29,19 @@ export function useOverview() {
     latest.current = mine;
     const timer = setTimeout(() => mine.abort(), PATIENCE_MS);
     try {
-      const overview = await fetchOverview(mine.signal);
-      if (latest.current === mine) setState({ overview, checkedAt: new Date(), problem: null });
+      const answer = await ask<T>(url, list, mine.signal);
+      if (latest.current === mine) setState({ answer, checkedAt: new Date(), problem: null });
     } catch (error) {
       if (latest.current !== mine) return; // A newer request has taken over.
-      const problem = error instanceof OverviewError ? error.problem : "failed";
-      // Numbers may stay after a lost connection, but not after the access has ended.
+      const problem = error instanceof AnswerError ? error.problem : "failed";
+      // Facts may stay after a lost connection, but not after the access has ended.
       setState((before) =>
-        problem === "failed"
-          ? { ...before, problem }
-          : { overview: null, checkedAt: null, problem },
+        problem === "failed" ? { ...before, problem } : { answer: null, checkedAt: null, problem },
       );
     } finally {
       clearTimeout(timer);
     }
-  }, []);
+  }, [url, list]);
 
   useEffect(() => {
     const whenVisible = () => {
@@ -63,5 +61,5 @@ export function useOverview() {
     };
   }, [reload]);
 
-  return { state, reload };
+  return { ...state, reload };
 }

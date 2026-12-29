@@ -18,7 +18,7 @@
     "employers": [{"id": 7, "name": "...", "rank": 1, "state": "ready", "fit": "...",
                    "evidence": "...", "missing": "", "url": "/admin/..."}],
     "forecast": {"companies": 3, "target": 20, "spend": "..."},  null without a market plan
-    "links": {"run": "/admin/...", "runs": ..., "drafts": ..., "campaign": ...,
+    "links": {"run": "/dashboard/leads/.../", "runs": ..., "drafts": ..., "campaign": ...,
               "launch_plan": ..., "refresh": ...}   null where this person or campaign has none
  }],
  "engines": [{"title": "Ads", "url": "/admin/...", "facts": [{"label": "...", "count": 2}],
@@ -32,16 +32,11 @@ ready and the next ten that are not. "refresh" takes a POST with a CSRF token. 4
 login, 403 for people who are not staff.
 """
 
-from django.contrib import admin
 from django.http import HttpRequest, JsonResponse
 from django.urls import reverse
-from django.views.decorators.cache import never_cache
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_safe
 
 from crm.models import Campaign
 from discovery.models import ResearchRank
-from planning.navigation import section_url, sections_for
 from planning.overview import (
     REFRESH,
     engine_cards,
@@ -53,28 +48,15 @@ from planning.overview import (
 )
 from planning.templatetags.plan_format import euro
 
+from .staff import frame, staff_reads
 
-@csrf_exempt  # Nothing can be written here, so a wrong method gets 405 instead of a CSRF page.
-@never_cache
+
+@staff_reads()
 def overview(request: HttpRequest) -> JsonResponse:
-    if not request.user.is_authenticated:
-        return JsonResponse({"error": "Sign in first."}, status=401)
-    if not admin.site.has_permission(request):
-        return JsonResponse({"error": "Only staff can read this."}, status=403)
-    return _overview(request)
-
-
-@require_safe
-def _overview(request: HttpRequest) -> JsonResponse:
     user = request.user
     return JsonResponse(
         {
-            "user": user.get_username(),
-            "sections": [
-                {"label": section.label, "url": section_url(section)}
-                for section in sections_for(user)
-            ],
-            "logout_url": reverse("admin:logout"),
+            **frame(user),
             "may_see_campaigns": may_see_campaigns(user),
             "campaigns": [_campaign(campaign, user) for campaign in visible_campaigns(user)],
             "engines": [_engine(card) for card in engine_cards(user)],
@@ -100,7 +82,7 @@ def _campaign(campaign: Campaign, user) -> dict:
         "saved_at": run.created_at.isoformat() if run else None,
         "synthetic": is_invented(run) if run else None,
         "notes": _notes(shown) if run else [],
-        "employers": [_employer(rank) for rank in ranks],
+        "employers": [_employer(rank, user) for rank in ranks],
         "forecast": forecast and {**forecast, "spend": euro(forecast["spend"])},
         "links": _links(shown, user),
     }
@@ -128,7 +110,10 @@ def _notes(shown: dict) -> list[str]:
     return notes
 
 
-def _employer(rank: ResearchRank) -> dict:
+def _employer(rank: ResearchRank, user) -> dict:
+    page = reverse("admin:crm_scoreresult_change", args=[rank.result_id])
+    if user.has_perm("crm.view_campaignrun"):
+        page = reverse("dashboard-employer", args=[rank.run_id, rank.result_id])
     return {
         "id": rank.result_id,
         "name": rank.result.company_name,
@@ -137,7 +122,7 @@ def _employer(rank: ResearchRank) -> dict:
         "fit": rank.fit,
         "evidence": rank.evidence_quality,
         "missing": rank.missing,
-        "url": reverse("admin:crm_scoreresult_change", args=[rank.result_id]),
+        "url": page,
     }
 
 
@@ -146,10 +131,8 @@ def _links(shown: dict, user) -> dict:
     may_see_runs = user.has_perm("crm.view_campaignrun")
     drafts = f"{reverse('admin:outreach_draft_changelist')}?{shown['drafts_query']}"
     return {
-        "run": reverse("admin:crm_campaignrun_change", args=[run.pk])
-        if run and may_see_runs
-        else None,
-        "runs": reverse("admin:crm_campaignrun_changelist") if may_see_runs else None,
+        "run": reverse("dashboard-run", args=[run.pk]) if run and may_see_runs else None,
+        "runs": reverse("dashboard-leads") if may_see_runs else None,
         "drafts": drafts if run and may_see_drafts(user) else None,
         "campaign": reverse("admin:crm_campaign_change", args=[pk]),
         "launch_plan": reverse("admin:campaign_launch_plan", args=[pk]),

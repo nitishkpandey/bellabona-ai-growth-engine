@@ -1,14 +1,10 @@
 import type { ReactNode } from "react";
 
+import { savedAt } from "../../components/savedAt";
 import { StaffForm } from "../../components/StaffForm";
+import { Synthetic } from "../../components/Synthetic";
 import { EmployerTable } from "../../components/tables/EmployerTable";
 import type { Campaign, SavedCampaign } from "./api";
-
-const savedAt = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "long",
-  timeStyle: "short",
-  timeZone: "Europe/Berlin",
-});
 
 export function CampaignPanel({ campaign }: { campaign: Campaign }) {
   const { city, persona, links, forecast } = campaign;
@@ -61,9 +57,9 @@ function SavedRun({ campaign }: { campaign: SavedCampaign }) {
   return (
     <>
       <p className="lead">
-        Saved run of <time dateTime={campaign.saved_at}>{savedAt.format(new Date(campaign.saved_at))}</time>
+        Saved run of <time dateTime={campaign.saved_at}>{savedAt(campaign.saved_at)}</time>
       </p>
-      {campaign.synthetic && <p className="invented">Demo data: these employers are invented.</p>}
+      {campaign.synthetic && <Synthetic />}
       {campaign.companies === 0 && (
         <p>This run is complete, but no employer in {campaign.city} is on file.</p>
       )}
@@ -110,7 +106,7 @@ function Counts({ campaign }: { campaign: SavedCampaign }) {
         In this saved run.
       </Count>
       <Count name="ready" number={ready} label="research-ready">
-        Enough facts on file to prepare outreach. Not a lead yet.
+        Offices with enough facts on file to prepare outreach. Not a lead yet.
       </Count>
       <Count name="qualified" number={qualified} label="qualified leads">
         Confirmed fit, a verified buyer and real interest. Research alone never reaches this.

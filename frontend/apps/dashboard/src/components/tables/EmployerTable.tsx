@@ -1,10 +1,6 @@
+import { stateName } from "../../features/leads/states";
 import type { Employer } from "../../features/overview/api";
 
-const STATES: Record<string, string> = {
-  ready: "Research-ready",
-  incomplete: "Facts missing",
-  rejected: "Does not fit",
-};
 
 /** The roles keep it a table for screen readers when a phone shows each row as a block. */
 export function EmployerTable({ employers }: { employers: Employer[] }) {
@@ -26,7 +22,7 @@ export function EmployerTable({ employers }: { employers: Employer[] }) {
               <a href={url}>{name}</a>
             </th>
             <td role="cell">
-              <span className="state">{STATES[state] ?? state}</span>
+              <span className="state">{stateName(state)}</span>
             </td>
             <td role="cell" data-label="Fit">
               {fit || "Not recorded in this run"}

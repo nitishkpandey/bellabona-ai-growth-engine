@@ -1,12 +1,19 @@
-import { Shell } from "./components/layout/Shell";
-import { useOverview } from "./hooks/useOverview";
+import { EmployerPage } from "./pages/EmployerPage";
+import { LeadsPage } from "./pages/LeadsPage";
 import { OverviewPage } from "./pages/OverviewPage";
+import { RunPage } from "./pages/RunPage";
+import { currentRoute } from "./routes/route";
 
 export function App() {
-  const { state, reload } = useOverview();
-  return (
-    <Shell overview={state.overview}>
-      <OverviewPage state={state} reload={reload} />
-    </Shell>
-  );
+  const route = currentRoute();
+  switch (route.page) {
+    case "overview":
+      return <OverviewPage />;
+    case "leads":
+      return <LeadsPage />;
+    case "run":
+      return <RunPage run={route.run} />;
+    case "employer":
+      return <EmployerPage run={route.run} employer={route.employer} />;
+  }
 }

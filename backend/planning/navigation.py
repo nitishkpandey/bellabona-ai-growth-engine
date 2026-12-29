@@ -12,11 +12,18 @@ class Section:
     page: str
     permission: str
     pages: tuple[str, ...]  # What belongs to it, as the start of the address after /admin/.
+    dashboard: str = ""  # Its page there, once it has moved.
 
 
 SECTIONS = (
     Section("Overview", "index", "", ("campaign/", "crm/campaign/")),
-    Section("Leads", "crm_campaignrun_changelist", "crm.view_campaignrun", ("crm/", "discovery/")),
+    Section(
+        "Leads",
+        "crm_campaignrun_changelist",
+        "crm.view_campaignrun",
+        ("crm/", "discovery/"),
+        "dashboard-leads",
+    ),
     Section("Outreach", "outreach_draft_changelist", "outreach.view_draft", ("outreach/",)),
     Section(
         "Voice",
@@ -34,15 +41,23 @@ SECTIONS = (
 )
 
 
+def is_built() -> bool:
+    return (settings.DASHBOARD_DIST / "index.html").is_file()
+
+
 def overview_url(campaign: int | None = None) -> str:
     """The dashboard, or the admin's own start page while the dashboard is not built."""
-    if not (settings.DASHBOARD_DIST / "index.html").is_file():
+    if not is_built():
         return reverse("admin:index")  # It lists every campaign.
     return reverse("dashboard") + (f"?campaign={campaign}" if campaign else "")
 
 
 def section_url(section: Section) -> str:
-    return overview_url() if section is SECTIONS[0] else reverse(f"admin:{section.page}")
+    if section is SECTIONS[0]:
+        return overview_url()
+    if section.dashboard and is_built():
+        return reverse(section.dashboard)
+    return reverse(f"admin:{section.page}")
 
 
 def sections_for(user) -> list[Section]:

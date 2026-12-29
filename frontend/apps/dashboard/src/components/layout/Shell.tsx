@@ -1,10 +1,18 @@
 import type { ReactNode } from "react";
 
-import type { Overview } from "../../features/overview/api";
+import type { Frame } from "../../features/staffApi";
 import { StaffForm } from "../StaffForm";
 
 /** The frame of every dashboard page. The sections come from the server, as in the admin. */
-export function Shell({ overview, children }: { overview: Overview | null; children: ReactNode }) {
+interface Props {
+  frame: Frame | null;
+  section: string;
+  children: ReactNode;
+}
+
+export function Shell({ frame, section, children }: Props) {
+  // "page" is this very page, "true" a page inside the section.
+  const current = (url: string) => (url === window.location.pathname ? "page" : "true");
   return (
     <>
       <a className="skip" href="#content">
@@ -14,18 +22,18 @@ export function Shell({ overview, children }: { overview: Overview | null; child
         <p className="product">
           Growth engine CRM <span>simulation only</span>
         </p>
-        {overview && (
-          <StaffForm action={overview.logout_url}>
-            <span>{overview.user}</span>
+        {frame && (
+          <StaffForm action={frame.logout_url}>
+            <span>{frame.user}</span>
             <button type="submit">Sign out</button>
           </StaffForm>
         )}
       </header>
       <nav aria-label="Growth engine">
         <ul>
-          {(overview?.sections ?? []).map(({ label, url }) => (
+          {(frame?.sections ?? []).map(({ label, url }) => (
             <li key={label}>
-              <a href={url} aria-current={url === window.location.pathname ? "page" : undefined}>
+              <a href={url} aria-current={label === section ? current(url) : undefined}>
                 {label}
               </a>
             </li>

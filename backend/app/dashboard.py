@@ -25,7 +25,8 @@ def _to_login(destination: str) -> HttpResponse:
 @require_safe
 @never_cache
 @ensure_csrf_cookie  # Its forms read the token from the cookie.
-def page(request: HttpRequest) -> HttpResponse:
+def page(request: HttpRequest, **_names) -> HttpResponse:
+    """The same file for every address. The page reads from its address what to ask for."""
     if not admin.site.has_permission(request):
         return _to_login(request.get_full_path())
     try:

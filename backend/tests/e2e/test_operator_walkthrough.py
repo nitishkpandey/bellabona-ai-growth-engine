@@ -282,13 +282,13 @@ def test_the_navigation_reaches_every_engine_and_a_saved_run(operator):
         assert page.locator("nav [aria-current=page]").all_inner_texts() == [name]
     seen = operator.overview()
     operator.follow(page.get_by_role("link", name="Leads", exact=True))
-    row = page.locator("#result_list tbody tr").first
-    assert "Nürnberg, HR" in row.inner_text() and "Simulated" in row.inner_text()
-    assert row.locator(".field-employers").inner_text() == str(seen["companies"])
-    operator.follow(row.get_by_role("link", name="Open run"))
-    assert seen["run"] in page.url and "Nürnberg, HR" in page.locator("h1").last.inner_text()
-    operator.follow(page.get_by_role("link", name=f"{seen['companies']} sites"))
-    assert page.locator("#result_list tbody tr").count() == seen["companies"]
+    row = page.get_by_role("row").nth(1)
+    assert "Nürnberg, HR" in row.inner_text() and "Invented" in row.inner_text()
+    assert row.get_by_role("cell").nth(1).inner_text() == str(seen["companies"])
+    operator.follow(row.get_by_role("link", name="Nürnberg, HR"))
+    page.locator("[data-status]").wait_for()
+    assert seen["run"] in page.url and page.locator("h1").inner_text() == "Nürnberg, HR"
+    assert page.locator("tbody tr").count() == seen["companies"]
     operator.note("02b-saved-run", "opened from the navigation")
 
 
@@ -296,22 +296,27 @@ def test_leads_show_why_an_employer_is_ready_or_not(operator):
     page = operator.home()
     assert set(operator.overview()["ready"]) == NUREMBERG_HR | {"Demo Celesta Medien GmbH"}
     operator.follow(page.get_by_role("link", name="Demo Ahorn Software GmbH").first)
+    page.locator("[data-status]").wait_for()
     seen = operator.text()
-    for part in ("Nürnberg, HR", "group: ready", "contact for the persona: yes", "Testweg 1"):
+    for part in ("Nürnberg, HR", "Research-ready", "contact for the persona: yes", "Testweg 1"):
         assert part in seen
     assert "https://example.com/demo-ahorn/site_staff" in seen
     assert "reported" in seen and "Staff at this site is unknown" in seen
     operator.note("03-ranked-employer", "ready, with sources and official reasons")
-    operator.follow(operator.home().get_by_role("link", name="Demo Distel Finanz AG"))
+    assert page.locator(".verdict").all_inner_texts() == ["Research-ready", "No"]
+    operator.follow(page.get_by_role("link", name="Back to Nürnberg, HR"))
+    operator.follow(page.get_by_role("link", name="Demo Distel Finanz AG"))
+    page.locator("[data-status]").wait_for()
     seen = operator.text()
-    assert "group: incomplete" in seen and "missing: site headcount" in seen
+    assert page.locator(".verdict").all_inner_texts() == ["Facts missing", "No"]
+    assert "site headcount" in page.locator("section[data-state] ul").first.inner_text()
     operator.note("04-incomplete-employer", "incomplete, site headcount missing")
 
 
 def test_an_approval_survives_a_reload_and_nothing_is_sent(operator):
     page = operator.home()
     operator.follow(page.get_by_role("link", name="Demo Ahorn Software GmbH").first)
-    operator.follow(page.get_by_role("link", name="Open the drafts"))
+    operator.follow(page.get_by_role("link", name="Open the drafts for HR (6)"))
     assert page.locator("#result_list tbody tr").count() == 6
     operator.follow(page.locator("#result_list tbody th a").first)
     operator.follow(page.locator("[name=_approve]"))
@@ -444,6 +449,12 @@ def test_a_changed_persona_or_city_changes_everything_and_keeps_history(operator
     assert set(operator.drafts()) == {("Demo Fichte Logistik GmbH", "Bremen", "HR")}
 
     operator.follow(operator.home().get_by_role("link", name="All saved runs"))
+    operator.page.locator("[data-status]").wait_for()
+    listed = operator.page.locator("tbody th a").all_inner_texts()
+    assert listed == ["Bremen, HR", "Nürnberg, CFO", "Nürnberg, HR"]
+    operator.follow(operator.page.get_by_role("link", name="Nürnberg, HR"))
+    operator.page.locator("[data-status]").wait_for()
+    assert first["run"] in operator.page.url and "12 drafts first written" in operator.text()
     operator.page.goto(f"{CRM}crm/campaignrun/{first['run']}/change/")
     seen = operator.text()
     assert "5 sites" in seen and "12 drafts first written" in seen

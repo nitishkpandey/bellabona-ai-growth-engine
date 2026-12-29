@@ -1,9 +1,6 @@
 // GET /api/v1/overview/, as documented in backend/app/api/v1/campaigns.py.
 
-export interface Link {
-  label: string;
-  url: string;
-}
+import type { Frame, Link } from "../staffApi";
 
 export interface Employer {
   id: number;
@@ -57,35 +54,8 @@ export interface Engine {
   links: Link[];
 }
 
-export interface Overview {
-  user: string;
-  sections: Link[];
-  logout_url: string;
+export interface Overview extends Frame {
   may_see_campaigns: boolean;
   campaigns: Campaign[];
   engines: Engine[];
-}
-
-export type Problem = "signed_out" | "not_allowed" | "failed";
-
-export class OverviewError extends Error {
-  constructor(readonly problem: Problem) {
-    super(problem);
-  }
-}
-
-export async function fetchOverview(signal: AbortSignal): Promise<Overview> {
-  const response = await fetch("/api/v1/overview/", {
-    credentials: "same-origin",
-    cache: "no-store",
-    signal,
-  });
-  if (response.status === 401) throw new OverviewError("signed_out");
-  if (response.status === 403) throw new OverviewError("not_allowed");
-  if (!response.ok) throw new OverviewError("failed");
-  const answer = (await response.json()) as Overview;
-  if (![answer.sections, answer.campaigns, answer.engines].every(Array.isArray)) {
-    throw new OverviewError("failed");
-  }
-  return answer;
 }
