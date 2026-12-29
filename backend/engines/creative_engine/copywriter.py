@@ -239,6 +239,15 @@ def texts_without_source(creative: Creative) -> list[str]:
     return list(dict.fromkeys([texts[1], *texts[3:], *([ours] if ours else [])]))
 
 
+def registered_texts_without_source(words: dict) -> list[str]:
+    """The same for a finished ad, from the words on its picture. See prepare()."""
+    sourced = ("cta", "facts", "price_line", "name")
+    own = {name: value for name, value in words.items() if name not in sourced}
+    persona = own.pop("persona")
+    parts = [value if isinstance(value, list) else [value] for value in own.values()]
+    return list(dict.fromkeys([text for part in parts for text in part] + [persona]))
+
+
 def check_spelling(creative: Creative) -> list[str]:
     """Simple slips only. Whether the German is good is for a person to judge."""
     rules = load_settings("facts")["spelling"]

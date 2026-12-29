@@ -4,6 +4,7 @@
 const HOME = "/dashboard/";
 const LEADS = `${HOME}leads/`;
 const OUTREACH = `${HOME}outreach/`;
+const CREATIVES = `${HOME}creatives/`;
 const VOICE = `${HOME}voice/`;
 
 export type Route =
@@ -13,10 +14,16 @@ export type Route =
   | { page: "employer"; run: string; employer: string }
   | { page: "outreach" }
   | { page: "draft"; draft: string }
-  | { page: "voice" };
+  | { page: "voice" }
+  | { page: "creatives" }
+  | { page: "creative"; creative: string };
 
 export function currentRoute(path = window.location.pathname): Route {
   if (path.startsWith(VOICE)) return { page: "voice" };
+  if (path.startsWith(CREATIVES)) {
+    const [creative] = path.slice(CREATIVES.length).split("/");
+    return creative ? { page: "creative", creative } : { page: "creatives" };
+  }
   if (path.startsWith(OUTREACH)) {
     const [draft] = path.slice(OUTREACH.length).split("/");
     return draft ? { page: "draft", draft } : { page: "outreach" };
@@ -35,3 +42,5 @@ export const outreachUrl = OUTREACH;
 export const draftUrl = (draft: number) => `${OUTREACH}${draft}/`;
 export const sequenceUrl = (employer: number, persona: string) =>
   `${OUTREACH}?${new URLSearchParams({ employer: String(employer), persona })}`;
+export const creativesUrl = CREATIVES;
+export const adUrl = (creative: number) => `${CREATIVES}${creative}/`;

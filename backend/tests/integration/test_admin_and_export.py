@@ -34,14 +34,27 @@ def test_anonymous_and_non_staff_are_sent_to_login(name, client, db):
 
 def test_the_admin_the_staff_api_and_the_dashboard_are_the_only_routes():
     routes = [str(p.pattern) for p in get_resolver().url_patterns]
-    pages = ("leads/", "leads/<uuid:run>/", "leads/<uuid:run>/<int:result>/")
-    pages += ("outreach/", "outreach/<int:draft>/")
+    pages = (
+        "leads/",
+        "leads/<uuid:run>/",
+        "leads/<uuid:run>/<int:result>/",
+        "outreach/",
+        "outreach/<int:draft>/",
+        "voice/",
+        "creatives/",
+        "creatives/<int:creative>/",
+    )
+    changes = {
+        "outreach/<int:draft>/": "outreach/<int:draft>/review/",
+        "creatives/<int:creative>/": "creatives/<int:creative>/release/",
+    }
+    api = [name for page in pages for name in (page, changes.get(page)) if name]
     assert routes == [
         "admin/",
-        *(f"api/v1/{name}" for name in ("overview/", *pages)),
-        "api/v1/outreach/<int:draft>/review/",
-        "api/v1/voice/",
-        *(f"dashboard/{name}" for name in ("", *pages, "voice/")),
+        "api/v1/overview/",
+        *(f"api/v1/{name}" for name in api),
+        "dashboard/",
+        *(f"dashboard/{name}" for name in pages),
         "dashboard/assets/<str:name>",
     ]
 

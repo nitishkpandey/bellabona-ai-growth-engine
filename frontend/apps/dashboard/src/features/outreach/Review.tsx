@@ -1,15 +1,12 @@
 import { useState } from "react";
 
-import { currentToken } from "../../components/StaffForm";
+import { change } from "../staffApi";
 import type { Draft } from "./api";
 
-const PATIENCE_MS = 20_000;
-
-interface Result {
-  text: string;
-  saved?: "approved" | "rejected";
-  signedOut?: boolean;
-}
+const RESULTS: Record<string, string> = {
+  approved: "Approved. Nothing was sent.",
+  rejected: "Rejected.",
+};
 
 interface Props {
   draft: Draft;
@@ -23,20 +20,24 @@ interface Props {
  */
 export function Review({ draft, user, reload }: Props) {
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<Result | null>(null);
+  const [saved, setSaved] = useState("");
+  const [problem, setProblem] = useState("");
 
   async function decide(decision: "approve" | "reject") {
     setBusy(true);
-    setResult(null);
-    const answer = await send(draft, user, decision);
-    setResult(answer);
+    setSaved("");
+    setProblem("");
+    const url = `/api/v1/outreach/${draft.id}/review/`;
+    const answer = await change(url, { decision, seen: draft.seen, user });
+    setProblem(answer.problem);
+    if (!answer.problem) setSaved(decision === "approve" ? "approved" : "rejected");
     // Signed out: asking again would take this page, and the message, away.
     if (!answer.signedOut) await reload();
     setBusy(false);
   }
 
   // A saved decision is only reported while the draft still stands that way.
-  const told = result && (!result.saved || result.saved === draft.status) ? result.text : "";
+  const told = saved === draft.status ? RESULTS[saved] : problem;
 
   return (
     <div className="review">
@@ -53,26 +54,4 @@ export function Review({ draft, user, reload }: Props) {
       <p role="status">{told || "Approving marks the text as read. It sends nothing."}</p>
     </div>
   );
-}
-
-async function send(draft: Draft, user: string, decision: "approve" | "reject"): Promise<Result> {
-  try {
-    const response = await fetch(`/api/v1/outreach/${draft.id}/review/`, {
-      method: "POST",
-      signal: AbortSignal.timeout(PATIENCE_MS),
-      credentials: "same-origin",
-      headers: { "X-CSRFToken": currentToken() },
-      body: new URLSearchParams({ decision, seen: draft.seen, user }),
-    });
-    if (response.ok) {
-      return decision === "approve"
-        ? { text: "Approved. Nothing was sent.", saved: "approved" }
-        : { text: "Rejected.", saved: "rejected" };
-    }
-    const { error } = (await response.json()) as { error: string };
-    return { text: `Nothing was saved. ${error}`, signedOut: response.status === 401 };
-  } catch {
-    // The connection broke, perhaps after the server had saved it.
-    return { text: "No clear answer came back. Check the state above before you decide again." };
-  }
 }

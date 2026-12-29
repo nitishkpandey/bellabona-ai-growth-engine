@@ -8,17 +8,49 @@ from pathlib import Path
 from django.conf import settings as project
 from django.template.loader import render_to_string
 
-from creative.models import PerformanceResult
-from engines.creative_engine.feedback import COUNTS, add_up, calculate_metrics
+from creative.models import CreativeVersion, PerformanceResult
+from engines.creative_engine.feedback import (
+    COUNTS,
+    add_up,
+    calculate_metrics,
+    load_settings,
+    recommend,
+)
 from engines.creative_engine.regeneration import Plan
 from engines.lead_engine.export import safe_cell
 
-from .results import COLUMNS
+from .results import COLUMNS, load_performance
 
 SIMULATED = (
     "SIMULATED: invented numbers for a demonstration. No ad was shown and no money was spent."
 )
 REPORTED = "Imported results. Not verified against the ad platform."
+
+
+def judged(version: CreativeVersion) -> list[dict]:
+    """The results of one ad and what they suggest, for each source.
+
+    It is judged with the other ads of the same source, but only its own line is returned.
+    SettingsProblem if the experiment settings cannot be used.
+    """
+    found, own = [], PerformanceResult.objects.filter(version=version)
+    for source in sorted(set(own.values_list("source", flat=True))):
+        ads, simulated = load_performance(source)
+        rows = recommend(ads, load_settings())
+        row = next(row for row in rows if row["ad"].variant_id == version.variant_id)
+        found.append(
+            {
+                "source": source,
+                "simulated": simulated,
+                "note": SIMULATED if simulated else REPORTED,
+                "impressions": row["ad"].impressions,
+                "clicks": row["ad"].clicks,
+                "leads": row["ad"].leads,
+                "recommendation": row["recommendation"],
+                "reason": row["reason"],
+            }
+        )
+    return found
 
 
 def experiment_folder(name: str) -> Path:

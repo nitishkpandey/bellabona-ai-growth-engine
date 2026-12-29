@@ -17,26 +17,25 @@ import re
 from itertools import groupby
 from uuid import UUID
 
-from django.contrib import admin
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.db import transaction
 from django.db.models import QuerySet
 from django.http import HttpRequest, JsonResponse
 from django.urls import reverse
-from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_POST
 
 from crm.coverage import same_place
 from crm.models import CampaignRun
-from engines.outreach_engine.approval import can_review, review_shown_text
+from engines.outreach_engine.approval import review_shown_text
 from engines.outreach_engine.personalisation import fact_status
 from outreach.models import Draft
 
-from .staff import frame, may, staff_reads, web_link
+from .staff import frame, may, staff_reads, staff_writes, web_link
 
 MOST = 100  # Employers on one page.
 BIGGEST_ID = 2**63 - 1
 SEE_DRAFTS = "outreach.view_draft"
+# The same rights as for the buttons in the admin.
+REVIEW = (SEE_DRAFTS, "outreach.change_draft", "outreach.review_draft")
 DECISIONS = {"approve": True, "reject": False}
 
 
@@ -72,7 +71,7 @@ def draft_detail(request: HttpRequest, draft: int) -> JsonResponse:
     return JsonResponse(
         {
             **frame(request.user),
-            "may_review": _may_review(request.user),
+            "may_review": all(may(request.user, name) for name in REVIEW),
             "sequence": [_short(item) for item in sorted(others, key=_day)],
             "draft": {
                 **_short(found),
@@ -99,15 +98,8 @@ def draft_detail(request: HttpRequest, draft: int) -> JsonResponse:
     )
 
 
-@never_cache
-@require_POST
+@staff_writes(*REVIEW)
 def review(request: HttpRequest, draft: int) -> JsonResponse:
-    if not request.user.is_authenticated:
-        return JsonResponse({"error": "Sign in first."}, status=401)
-    if not (admin.site.has_permission(request) and _may_review(request.user)):
-        return JsonResponse({"error": "Your account may not review drafts."}, status=403)
-    if request.POST.get("user") != request.user.get_username():
-        return JsonResponse({"error": "Another account is signed in now. Reload."}, status=409)
     decision = DECISIONS.get(request.POST.get("decision", ""))
     with transaction.atomic():
         found = Draft.objects.filter(pk=draft).first()
@@ -132,13 +124,6 @@ def review(request: HttpRequest, draft: int) -> JsonResponse:
 
 def _missing() -> JsonResponse:
     return JsonResponse({"error": "This draft does not exist."}, status=404)
-
-
-def _may_review(user) -> bool:
-    """The same rights as for the buttons in the admin."""
-    return all(may(user, name) for name in (SEE_DRAFTS, "outreach.change_draft")) and can_review(
-        user
-    )
 
 
 def _narrowed(request: HttpRequest) -> QuerySet[Draft]:

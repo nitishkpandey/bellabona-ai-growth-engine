@@ -1,3 +1,5 @@
+import { CreativePage } from "./pages/CreativePage";
+import { CreativesPage } from "./pages/CreativesPage";
 import { DraftPage } from "./pages/DraftPage";
 import { EmployerPage } from "./pages/EmployerPage";
 import { LeadsPage } from "./pages/LeadsPage";
@@ -24,5 +26,9 @@ export function App() {
       return <DraftPage draft={route.draft} />;
     case "voice":
       return <VoicePage />;
+    case "creatives":
+      return <CreativesPage />;
+    case "creative":
+      return <CreativePage creative={route.creative} />;
   }
 }

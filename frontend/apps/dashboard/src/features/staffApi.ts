@@ -37,3 +37,33 @@ export async function ask<T extends Frame>(
   if (!Array.isArray(answer.sections) || !(list in answer)) throw new AnswerError("failed");
   return answer;
 }
+
+const PATIENCE_MS = 20_000;
+
+/** The token of the present session. It changes when somebody signs in again elsewhere. */
+export function currentToken(): string {
+  return /(?:^|; )csrftoken=([^;]*)/.exec(document.cookie)?.[1] ?? "";
+}
+
+/** One change on the server. `problem` is empty only if the server confirmed it. */
+export async function change(
+  url: string,
+  fields: Record<string, string>,
+): Promise<{ problem: string; signedOut: boolean }> {
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      signal: AbortSignal.timeout(PATIENCE_MS),
+      credentials: "same-origin",
+      headers: { "X-CSRFToken": currentToken() },
+      body: new URLSearchParams(fields),
+    });
+    if (response.ok) return { problem: "", signedOut: false };
+    const { error } = (await response.json()) as { error: string };
+    return { problem: `Nothing was saved. ${error}`, signedOut: response.status === 401 };
+  } catch {
+    // The connection broke, perhaps after the server had saved it.
+    const problem = "No clear answer came back. Check the state above before you decide again.";
+    return { problem, signedOut: false };
+  }
+}

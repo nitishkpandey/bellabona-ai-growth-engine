@@ -368,25 +368,27 @@ def test_a_simulated_call_ends_in_the_crm(operator, language, said, record, dele
 def test_an_ad_shows_its_own_recommendation(operator):
     page = operator.home()
     operator.follow(page.get_by_role("main").get_by_role("link", name="Ads", exact=True))
-    rows = page.locator("#result_list tbody tr")
     operator.follow(page.get_by_role("link", name="DEMO-HR-2"))
-    drawn = page.locator(".field-rendered img")
-    assert drawn.evaluate("image => image.complete && image.naturalWidth") == 1080
+    page.locator("[data-status]").wait_for()
+    drawn = page.locator(".drawn img")
+    assert drawn.evaluate("image => image.decode().then(() => image.naturalWidth)") == 1080
     seen = operator.text()
-    assert "persona: HR" in seen and "Needs review" in seen
+    assert "HR, static on meta" in seen and "Needs review" in seen
     assert "Der Obstkorb steht schon in jeder Stellenanzeige." in seen
-    result = page.locator(".field-recommendation .readonly").inner_text()
-    variant = page.locator(".field-variant_id .readonly").inner_text()
-    assert f"DEMO-HR-2 ({variant})" in result and "SIMULATED" in result
-    assert not re.search("DEMO-HR-[134]", result)
+    result = page.locator(".result").inner_text()
+    assert "SIMULATED" in result and "the comparison" in result
+    assert not re.search("DEMO-HR-[134]", seen)
     operator.note("08-ad", result)
-    page.go_back()
-    rows.filter(has_text="DEMO-HR-2").locator("input[type=checkbox]").check()
-    page.select_option("[name=action]", "release")
-    operator.follow(page.locator("button[name=index]"))
-    assert "Nothing was published" in operator.text()
-    assert "Released by founder" in rows.filter(has_text="DEMO-HR-2").inner_text()
-    assert "Needs review" in rows.filter(has_text="DEMO-HR-1").inner_text()
+    release = page.get_by_role("button", name="Release this ad")
+    assert release.is_disabled()
+    page.get_by_label("I read every text of DEMO-HR-2").check()
+    release.click()
+    page.get_by_text("Released by founder").wait_for()
+    operator.follow(page.get_by_role("link", name="All creatives"))
+    page.locator("[data-status]").wait_for()
+    ads = page.locator(".ads li")
+    assert "Released by founder" in ads.filter(has_text="DEMO-HR-2").inner_text()
+    assert ads.filter(has_text="Needs review").count() == 3
     operator.note("09-released-ad", "only DEMO-HR-2 is released")
 
 

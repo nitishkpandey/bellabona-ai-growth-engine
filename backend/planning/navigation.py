@@ -43,6 +43,7 @@ SECTIONS = (
         "creative_creativeversion_changelist",
         "creative.view_creativeversion",
         ("creative/",),
+        "dashboard-creatives",
     ),
     Section("Inbound", "inbound_lead_changelist", "inbound.view_lead", ("inbound/",)),
 )

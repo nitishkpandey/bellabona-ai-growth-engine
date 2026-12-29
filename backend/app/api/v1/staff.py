@@ -8,7 +8,7 @@ from django.http import HttpRequest, JsonResponse
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_safe
+from django.views.decorators.http import require_POST, require_safe
 
 from planning.navigation import section_url, sections_for
 
@@ -30,6 +30,33 @@ def staff_reads(*permissions: str) -> Callable:
             if not all(may(request.user, name) for name in permissions):
                 return JsonResponse({"error": "Your account may not read this."}, status=403)
             return answer(request, *args, **kwargs)
+
+        return checked
+
+    return wrap
+
+
+def staff_writes(*permissions: str) -> Callable:
+    """A change by staff who hold these permissions, with a CSRF token and a POST.
+
+    "user" must be the account that the page shows, so that nothing is credited to somebody who
+    signed in later in another window.
+    """
+
+    def wrap(view: Callable[..., JsonResponse]) -> Callable[..., JsonResponse]:
+        @never_cache
+        @require_POST
+        @wraps(view)
+        def checked(request: HttpRequest, *args, **kwargs) -> JsonResponse:
+            if not request.user.is_authenticated:
+                return JsonResponse({"error": "Sign in first."}, status=401)
+            staff = admin.site.has_permission(request)
+            if not (staff and all(may(request.user, name) for name in permissions)):
+                return JsonResponse({"error": "Your account may not do this."}, status=403)
+            if request.POST.get("user") != request.user.get_username():
+                error = "Another account is signed in now. Reload the page."
+                return JsonResponse({"error": error}, status=409)
+            return view(request, *args, **kwargs)
 
         return checked
 

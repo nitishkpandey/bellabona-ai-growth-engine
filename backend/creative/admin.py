@@ -6,11 +6,10 @@ from django.urls import path, reverse
 from django.utils.html import format_html_join
 
 from crm.admin import ReadOnlyAdmin
-from engines.creative_engine.copywriter import Creative, texts_without_source
+from engines.creative_engine.copywriter import registered_texts_without_source
 from engines.creative_engine.export import find_file
-from engines.creative_engine.feedback import SettingsProblem, load_settings, recommend
-from engines.creative_engine.report import REPORTED, SIMULATED
-from engines.creative_engine.results import load_performance
+from engines.creative_engine.feedback import SettingsProblem
+from engines.creative_engine.report import judged
 
 from .models import CreativeRelease, CreativeVersion, PerformanceResult
 
@@ -45,9 +44,8 @@ class CreativeVersionAdmin(ReadOnlyAdmin):
 
     @admin.display(description="Texts without a source, to be checked by a person")
     def texts_to_check(self, obj):
-        texts = {name: value for name, value in obj.content.items() if name != "words"}
-        ad = Creative(creative_id=obj.creative_id, **texts)
-        return format_html_join("", "<p>{}</p>", ((text,) for text in texts_without_source(ad)))
+        texts = registered_texts_without_source(obj.content["words"])
+        return format_html_join("", "<p>{}</p>", ((text,) for text in texts))
 
     @admin.display(description="Rendered ad")
     def rendered(self, obj):
@@ -70,18 +68,15 @@ class CreativeVersionAdmin(ReadOnlyAdmin):
     @admin.display(description="Results and recommendation for this variant")
     def recommendation(self, obj):
         """Judged with the other ads of the same source, but only this variant's line is shown."""
+        try:
+            results = judged(obj)
+        except SettingsProblem as problem:
+            return str(problem)
         lines = []
-        for source in sorted(set(obj.results.values_list("source", flat=True))):
-            ads, simulated = load_performance(source)
-            try:
-                rows = recommend(ads, load_settings())
-            except SettingsProblem as problem:
-                return str(problem)
-            row = next(row for row in rows if row["ad"].variant_id == obj.variant_id)
-            ad, note = row["ad"], SIMULATED if simulated else REPORTED
-            counts = f"{ad.impressions} impressions, {ad.clicks} clicks, {ad.leads} leads"
-            title = f"{source}, {ad.creative_id} ({ad.variant_id})"
-            lines.append((title, note, counts, row["recommendation"], row["reason"]))
+        for item in results:
+            counts = "{impressions} impressions, {clicks} clicks, {leads} leads".format(**item)
+            title = f"{item['source']}, {obj.creative_id} ({obj.variant_id})"
+            lines.append((title, item["note"], counts, item["recommendation"], item["reason"]))
         shown = "<p>{}<br>{}<br>{}<br><strong>{}</strong>. {}</p>"
         return format_html_join("", shown, lines) or "No results yet."
 
