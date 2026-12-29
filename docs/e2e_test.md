@@ -2,14 +2,12 @@
 
 About 20 minutes. Every step says what to click and what must happen. The same steps run by themselves with the commands at the end.
 
-Two kinds of data are possible. The top of the overview tells you which one you have.
+Steps 1 to 3 need companies. A new installation has none, says "No company is on file yet." and shows no numbers. How to bring them in is in the [README](../README.md#bring-in-companies). With the research of December 2026 the overview shows:
 
-| | With imported research | A new, empty database |
-|---|---|---|
-| Employers | real companies from public pages | five invented ones, "Example ... GmbH" |
-| Label on the page | none | "Examples: these employers are invented." |
-| Nürnberg, HR | 115 researched, 35 research-ready, 0 qualified, 198 drafts | 5, 3, 0 and 18 |
-| Bremen, HR | 82 researched, 1 research-ready, 0 qualified | 1 researched, invented |
+| Campaign | Researched | Research-ready | Qualified | Drafts |
+|---|---|---|---|---|
+| Nürnberg, HR | 115 | 30 | 0 | 180 |
+| Bremen, HR | 82 | 1 | 0 | 6 |
 
 **0 qualified leads is correct.** A lead counts only when a person has confirmed the facts, the buyer is verified and somebody there wants to talk. Nobody was contacted, so there cannot be one.
 
@@ -40,7 +38,7 @@ voice agent (Voice): a practice call with an invented company. It changes no lea
 | Rank and draft for Nürnberg, CFO | A new run and its number of drafts. The message says how many are written to the role, because no CFO is known there | It ranks the research on file again. It reads no website |
 | City: Bremen, persona: HR, Save, Rank and draft | Other employers, and far fewer that are ready | Little was published about offices there |
 | Back to Nürnberg, HR | The old numbers are there again at once | Runs are kept and never changed |
-| Launch plan | One page: 6 of 20 leads for €4,738 | A forecast from assumptions. It exists only in English |
+| Launch plan | One page: 6 of 20 leads for €4,550 | A forecast from assumptions. In German with Deutsch chosen, with the same numbers |
 
 ## 2. Leads
 
@@ -73,7 +71,7 @@ voice agent (Voice): a practice call with an invented company. It changes no lea
 6. Open the call again and choose "Delete the recording and any booking". Expect "Consent withdrawn, recording deleted" in the list. Taking back the consent also cancels the simulated booking.
 7. Start again with Deutsch. The page, the voice and the summary are now German. Click "Nein, nicht aufzeichnen". Expect that the call ends and nothing is recorded.
 
-If the page says that something is missing, the [speech tools](../backend/README.md#simulated-voice-call) are not installed or the local language model is not running.
+If the page says that something is missing, the [speech tools](../backend/README.md#simulated-voice-call) are not installed or the local language model is not running. `./dev` starts the model and prints "ready" once it is loaded. If that line is missing, stop the app and start it again.
 
 ## 5. Creatives
 

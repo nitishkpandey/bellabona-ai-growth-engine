@@ -16,6 +16,11 @@ _RISKY_START = re.compile(rf"[\t\r\n]|{_BLANK}{_FORMULA}")
 _RISKY_INSIDE = re.compile(rf"([;\t\r\n]{_BLANK})(?={_FORMULA})")
 
 
+# A ranked CSV names companies, their scores and a contact. The dashboard and the admin both ask
+# for all three rights, so neither gives away what the other withholds.
+EXPORT_RIGHTS = ("crm.view_campaignrun", "crm.view_scoreresult", "crm.view_contact")
+
+
 def safe_cell(value):
     """Put an apostrophe before risky text, so it is shown rather than calculated."""
     if not isinstance(value, str):

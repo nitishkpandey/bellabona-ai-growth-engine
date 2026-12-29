@@ -3,12 +3,17 @@
 import csv
 import io
 import json
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.core.management import CommandError
 
+from crm.forms import follow_city
 from crm.models import CampaignRun, Evidence, Site
 from discovery.models import DiscoveryRun
+from integrations.search.openstreetmap import region_slug
 from outreach.management.commands import run_city
 from outreach.models import Draft
 from tests.integration.test_audit import FakeWeb
@@ -292,3 +297,77 @@ def test_a_later_ban_in_robots_txt_removes_what_was_read(many):
     many(sample=2, folder="banned")
     left = Evidence.objects.filter(site__site_id="osm-n10")
     assert set(left.values_list("field", flat=True)) == {"listed_address"}
+
+
+def test_another_city_needs_only_its_name(city, campaign):
+    """The table brings region and map. The campaign follows once the research is saved."""
+    campaign.city = campaign.source_city = "Bremen"
+    campaign.region = campaign.source_region = "Bremen"
+    campaign.save()
+    _, folder = city(city="Nuremberg")
+    campaign.refresh_from_db()
+    assert (campaign.city, campaign.region) == ("Nürnberg", "Mittelfranken")
+    assert (campaign.source_city, campaign.source_region) == ("Nürnberg", "Mittelfranken")
+    assert campaign.regional_extract.endswith("/bayern/mittelfranken.html")
+    assert json.loads((folder / "summary.json").read_text())["drafts"]["employers"] == 1
+    assert CampaignRun.objects.get().settings["city"] == "Nürnberg"
+
+
+def test_a_city_that_fails_leaves_the_campaign_as_it_was(city, campaign):
+    before = type(campaign).objects.values().get(pk=campaign.pk)
+    with pytest.raises(CommandError, match="cities.json"):
+        city(city="Atlantis")
+    with pytest.raises(CommandError, match="extract covers mittelfranken"):
+        city(city="München")  # The map in this test is that of another region.
+    assert type(campaign).objects.values().get(pk=campaign.pk) == before
+
+
+def test_every_city_of_the_table_fits_its_map(settings):
+    table = json.loads((settings.CAMPAIGNS_DIR / "cities.json").read_text(encoding="utf-8"))
+    for name, area in table.items():
+        assert region_slug(area["region"]) == area["map"].rsplit("/", 1)[-1], name
+
+
+def unread(city, monkeypatch):
+    city.web.pages = {}
+
+
+def no_disk(city, monkeypatch):
+    def full(*_):
+        raise OSError("No space left")
+
+    monkeypatch.setattr(run_city, "_write_private", full)
+
+
+def no_draft(city, monkeypatch):
+    def refuse(*_, **__):
+        raise ValidationError("No draft")
+
+    monkeypatch.setattr(run_city, "create_sequences", refuse)
+
+
+@pytest.mark.parametrize("trouble", [unread, no_disk, no_draft])
+def test_a_city_that_fails_late_also_leaves_the_campaign(city, campaign, monkeypatch, trouble):
+    campaign.city = campaign.source_city = "Bremen"
+    campaign.region = campaign.source_region = "Bremen"
+    campaign.save()
+    trouble(city, monkeypatch)
+    with pytest.raises(CommandError):
+        city(city="Nürnberg")
+    campaign.refresh_from_db()
+    assert (campaign.city, campaign.region) == ("Bremen", "Bremen")
+    assert not CampaignRun.objects.exists()
+
+
+def test_the_map_follows_when_the_city_is_changed_on_the_dashboard(city, campaign):
+    city(city="Nürnberg")
+    campaign.refresh_from_db()
+    home = campaign.regional_extract
+    campaign.city = campaign.source_city = "Bremen"
+    campaign.region = campaign.source_region = "Bremen"
+    campaign.regional_extract = "https://download.geofabrik.de/europe/germany/bremen.html"
+    campaign.save()
+
+    campaign.city = "Nürnberg"
+    form: Any = SimpleNamespace(instance=campaign, changed_data=["city"])
+    assert follow_city(form) and campaign.regional_extract == home

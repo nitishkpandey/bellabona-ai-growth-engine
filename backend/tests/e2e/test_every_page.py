@@ -149,7 +149,7 @@ def test_every_page_is_whole_and_in_one_language(filled, browser, language):  # 
         if "/dashboard/" in page.url:
             page.locator("[data-status]", has_text=re.compile(r"\d\d:\d\d")).wait_for()
         found, where = page.evaluate(READ), kind(address)
-        plan = where.endswith("/launch-plan/")  # One document for the assignment, in English.
+        plan = where.endswith("/launch-plan/")  # It names laws and channels.
         if answer is None or answer.status != 200:
             wrong.append(f"{where}: status {answer and answer.status}")
         if "/admin/" in address and not re.fullmatch(ADMIN_PAGES, address.removeprefix(SITE)):
@@ -161,7 +161,7 @@ def test_every_page_is_whole_and_in_one_language(filled, browser, language):  # 
                 wrong.append(f"{where}: technical {technical[0]!r} in {text[:80]!r}")
             address_or_name = re.search(r"https?://|SIL Open Font", text)
             foreign = re.search(ONLY[elsewhere], text) and not address_or_name
-            if spoken == language and not plan and (text in other or foreign):
+            if spoken == language and (text in other or foreign):
                 wrong.append(f"{where}: {text[:80]!r} is the other language")
         buttons |= {re.sub("( for| für|:) .*", "", name) for name in found["buttons"]}
         if address.startswith(SITE):

@@ -9,7 +9,7 @@ class NamedTime:
     """What a statement says about the appointment. Missing parts come from the proposal."""
 
     moment: dt.datetime | None = None  # None: no day or time was named, or it is unclear.
-    unclear: bool = False  # Impossible, contradicting or several dates.
+    unclear: bool = False  # Impossible, contradicting or several dates, or a limit.
     leftover: bool = False  # Contains a number that is no part of the appointment.
 
 
@@ -21,7 +21,7 @@ class Parts:
     dates: set[dt.date]
     days: set[dt.date]  # Named without a date, such as "tomorrow" or "on Tuesday".
     weekdays: set[int]
-    wrong: bool  # An impossible or incomplete date.
+    wrong: bool  # An impossible or incomplete date, or only a limit such as "until ten".
     leftover: bool
     contrast: bool  # "Not Tuesday but Wednesday" names a time only to reject it.
 

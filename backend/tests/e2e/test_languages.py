@@ -238,16 +238,23 @@ def test_the_call_starts_in_the_language_of_the_page_unless_another_is_chosen(sw
     assert "Spoken: German" in page.locator("tbody tr").first.inner_text()
 
 
-def test_the_english_launch_plan_says_so_on_a_german_page(switched):
+def test_the_launch_plan_follows_the_language_with_the_same_numbers(switched):
     page = switched.page
     switched.open()
     switched.choose("Deutsch")
     page.get_by_role("link", name="Startplan").click()
-    page.get_by_text("Dieses Dokument gibt es nur auf Englisch.").wait_for()
+    page.get_by_role("heading", name="Nürnberg | 30-Tage-Wachstumsplan").wait_for()
+    assert page.locator("html[lang=de]").count() == 1
+    german = page.locator(".key b").all_inner_texts()
     assert page.locator(".worknav a").all_inner_texts() == SECTIONS
     page.locator(".language a", has_text="English").click()
     page.locator(".worknav a", has_text="Overview").wait_for()
-    assert "Dokument" not in page.locator(".workbar").inner_text()
+    page.get_by_role("heading", name="Nuremberg | 30-Day Growth Plan").wait_for()
+    english = page.locator(".key b").all_inner_texts()
+    assert (german, english) == (
+        ["20", "6", "4.550\u00a0€", "758\u00a0€"],
+        ["20", "6", "€4,550", "€758"],
+    )
 
 
 def test_the_calculator_opens_in_the_language_of_the_dashboard(switched):

@@ -372,10 +372,14 @@ def test_every_scenario_states_money_and_capacity_separately(plan):
     }
 
 
+REVIEWED = {"researched": 120, "ready": 41}
+
+
 def test_the_reviewed_ad_budget_of_2200():
     """The sensitivity with ads from day one: 1, 7 and 20 companies."""
     path = settings.BASE_DIR / "planning" / "assumptions.json"
     real = json.loads(path.read_text(encoding="utf-8"))
+    real["markets"][0] |= REVIEWED  # The research on file changes, this example does not.
     real["weeks"][0]["ads"] = 0.01
     model = Model(real, real["markets"][0])
     found = {name: model.forecast(name, D(2200)) for name in SCENARIOS}
@@ -417,6 +421,7 @@ def test_the_same_ad_budget_on_the_23_days_ads_really_run():
     """The first week has no ads, so search sells 191 clicks in the base case and not 250."""
     path = settings.BASE_DIR / "planning" / "assumptions.json"
     real = json.loads(path.read_text(encoding="utf-8"))
+    real["markets"][0] |= REVIEWED
     model = Model(real, real["markets"][0])
     assert model.ad_days == 23
     assert model.forecast("base").channel("search").limit == 191

@@ -25,17 +25,26 @@ from crm.history import with_counts
 from crm.language import t, word
 from crm.models import CampaignRun, Contact, DataClass, ScoreResult
 from discovery.models import ResearchRank
-from engines.lead_engine.export import run_to_csv
+from engines.lead_engine.export import EXPORT_RIGHTS, run_to_csv
 
 from .staff import answers, frame, may, staff_reads, staff_writes, web_link
 
 NEWEST = 100
+TOP = 10
 SEE_RUNS = "crm.view_campaignrun"
 SEE_EMPLOYERS = "crm.view_scoreresult"
 SEE_ORDER = "discovery.view_researchrank"
 SEE_DRAFTS = "outreach.view_draft"
 SEE_CONTACTS = "crm.view_contact"
 ERASE = "crm.delete_contact"
+FACTORS = {
+    "local_size": "Size of the office",
+    "lunch_gap": "Lunch gap",
+    "attendance": "Office days",
+    "signals": "Buying signals",
+    "buyer": "Known buyer",
+    "delivery": "Delivery",
+}
 
 
 @staff_reads(SEE_RUNS)
@@ -66,6 +75,7 @@ def run_detail(request: HttpRequest, run: UUID) -> JsonResponse:
             "warning": t(saved.coverage_warning),
             "settings": _settings(saved.settings),
             "employers": [_row(result, may_see_order) for result in results],
+            "top": [_why(rank) for rank in best_ranks(saved)] if may_see_order else None,
         }
     )
 
@@ -116,7 +126,7 @@ def employer(request: HttpRequest, run: UUID, result: int) -> JsonResponse:
     )
 
 
-@staff_reads(SEE_RUNS, SEE_EMPLOYERS, SEE_CONTACTS)
+@staff_reads(*EXPORT_RIGHTS)
 def export(request: HttpRequest, run: UUID) -> HttpResponse:
     """The run as a table for a spreadsheet. It names contacts, so not everybody may."""
     found = CampaignRun.objects.filter(pk=run).first()
@@ -204,7 +214,7 @@ def _run(run, user) -> dict:
         "links": {
             "drafts": f"{reverse('dashboard-outreach')}?run={run.pk}" if drafts else None,
             "export": reverse("api-run-export", args=[run.pk])
-            if employers and may(user, SEE_CONTACTS)
+            if user.has_perms(EXPORT_RIGHTS)
             else None,
         },
     }
@@ -220,6 +230,59 @@ def _row(result: ScoreResult, may_see_order: bool) -> dict:
         "missing": t(rank.missing) if rank else None,
         "qualified": result.qualified,
     }
+
+
+def best_ranks(run: CampaignRun) -> list[ResearchRank]:
+    """The first ten of the saved order. An office that was ruled out has no place among them."""
+    ranks = (
+        ResearchRank.objects.filter(run=run)
+        .exclude(group="rejected")
+        .select_related("result__site")
+    )
+    return list(ranks.order_by("rank")[:TOP])
+
+
+def _why(rank: ResearchRank) -> dict:
+    """Only what was saved with the run. Runs from before that have no facts and no gap."""
+    facts, gaps = rank.why.get("facts", []), rank.why.get("gaps", [])
+    return {
+        "id": rank.result_id,
+        "rank": rank.rank,
+        "name": rank.result.company_name,
+        "state": rank.group,
+        "points": float(rank.points),
+        "tied": rank.tied,
+        "facts": [
+            {
+                "factor": t(FACTORS[fact["factor"]]),
+                "points": fact["points"],
+                "max": fact["max"],
+                "text": _sentence(fact),
+                "source": web_link(fact["source"]),
+                "date": fact["date"] or None,
+            }
+            for fact in facts[:2]
+        ],
+        "gap": _sentence(gaps[0]) if gaps else None,
+        # A missing buyer and a missing signal are always named, whatever weighs most.
+        "also": [_sentence(gap) for gap in gaps[1:] if gap["factor"] in _always_named(rank)],
+    }
+
+
+def _always_named(rank: ResearchRank) -> set[str]:
+    signal = any(fact["factor"] == "signals" for fact in rank.why["facts"])
+    return {
+        *(() if rank.persona_contact else ("buyer",)),
+        *(() if signal else ("signals",)),
+    }
+
+
+def _sentence(saved: dict) -> str:
+    """A role stays as the source has it. A date and a kind of signal are ours."""
+    values = dict(saved["values"])
+    for name in {"date", "day", "kind"} & set(values):
+        values[name] = t(values[name].replace("_", " "))
+    return t(saved["text"], **values)
 
 
 def _place(result: ScoreResult) -> tuple[bool, int]:

@@ -90,7 +90,7 @@ def test_the_list_follows_its_address(filled, admin_client, settings):  # noqa: 
 def test_every_link_leads_to_as_many_drafts_as_it_says(filled, admin_client):  # noqa: F811
     """Also after somebody has given an office another reference."""
     site = Site.objects.get(site_id="example-ahorn")
-    site.site_id = "renamed"
+    site.site_id = "example-renamed"
     site.save()
     refresh(admin_client, filled)
     (campaign,) = admin_client.get("/api/v1/overview/").json()["campaigns"]

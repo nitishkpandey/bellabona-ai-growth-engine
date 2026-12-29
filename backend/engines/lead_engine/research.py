@@ -9,25 +9,28 @@ import re
 from collections import Counter
 from dataclasses import dataclass, field
 from decimal import Decimal
+from urllib.parse import urlsplit
+from uuid import UUID
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from crm.contacts import add_contact, person_key
 from crm.coverage import coverage_warning
-from crm.models import Campaign, CampaignRun, Contact, DataClass, Evidence, Site
+from crm.models import Campaign, CampaignRun, Contact, DataClass, ErasedContact, Evidence, Site
 from discovery.models import ResearchRank
 from engines.lead_engine.decision_makers import bare_role, is_person, redact
 from engines.lead_engine.discovery import candidates_of, existing_site, site_for
 from engines.lead_engine.enrichment import NAME_WITHHELD
 from engines.lead_engine.scoring import score_site
+from engines.lead_engine.signals import closing_day
 from engines.lead_engine.verification import build_facts, run_campaign
 
 from .names import hide_names, hide_page, names_somebody, with_last_names, without_street_names
 
 SCOPES = {"site": "site", "city": "city", "company": "group", "group": "group"}
 FIELDS = {"address": "listed_address", "contact": "public_contact"}
-SAME_NAME = ("site_staff", "canteen", "attendance", "signal")
+SAME_NAME = ("site_staff", "canteen", "attendance", "signal", "closed")
 LUNCH_GAP = "lunch gap: "  # How a documented gap is kept among the meal notes.
 REPORTED = Evidence.Confidence.REPORTED
 
@@ -47,7 +50,7 @@ def _crm_field(fact: dict) -> tuple[str, str] | None:
         return "city_staff_band", value  # The CRM keeps a range apart from an exact number.
     if name == "site_staff":
         return name, str(fact["low"])
-    if name in ("canteen", "attendance") and value.casefold() in ("yes", "no"):
+    if name in ("canteen", "attendance", "closed") and value.casefold() in ("yes", "no"):
         return name, value.casefold()  # As the CRM writes it, or a repeated import finds no match.
     if name == "canteen" and value.casefold() not in ("yes", "no"):
         return "meal_note", value
@@ -83,7 +86,10 @@ def _collect(facts: list[dict], left_out: Counter) -> dict[tuple, list[dict]]:
     found: dict[tuple, list[dict]] = {}
     for fact in facts:
         if target := _crm_field(fact):
-            key = (*target, SCOPES[fact["scope"]], fact["source_url"])
+            # Whoever buys lunch for the company buys it here too, unlike a contact of the group.
+            own = target[0] == Evidence.Field.CONTACT and fact["scope"] == "company"
+            scope = Evidence.Scope.COMPANY if own else SCOPES[fact["scope"]]
+            key = (*target, scope, fact["source_url"])
             found.setdefault(key, []).append(fact)
         else:
             left_out[fact["field"]] += 1
@@ -123,6 +129,7 @@ def import_facts(site: Site, facts: list[dict], left_out: Counter) -> int:
         new += created
         if name == Evidence.Field.CONTACT:
             # Once only, so that a corrected or erased contact stays as a person left it.
+            known = set(site.company.contacts.values_list("pk", flat=True))
             people = {" ".join(row.get("person", "").split()): row["page"] for row in rows}
             for person, page in people.items():
                 if not is_person(person):
@@ -131,6 +138,11 @@ def import_facts(site: Site, facts: list[dict], left_out: Counter) -> int:
                 # Somebody new in the same role is added. Whoever was erased or corrected is not.
                 if created or person_key(person) not in there:
                     add_contact(site.company, person, value, page, details["checked_on"])
+                there = {person_key(c.name): c for c in site.company.contacts.filter(role=value)}
+                if contact := there.get(person_key(person)):
+                    if contact.pk in known and not contact.named_in.exists():
+                        contact.named_in.add(*_certain(contact))
+                    contact.named_in.add(record)  # Which office this person was named for.
                 there = [person_key(c.name) for c in site.company.contacts.all()]
                 left_out["contact"] += person_key(person) not in there
         if created or record.confidence != REPORTED:
@@ -158,7 +170,11 @@ def _estimate(row: dict) -> tuple:
 
 @transaction.atomic
 def save_research(
-    campaign: Campaign, facts: dict[str, list[dict]], rows: list[dict], today: dt.date
+    campaign: Campaign,
+    facts: dict[str, list[dict]],
+    rows: list[dict],
+    today: dt.date,
+    run_id: UUID | None = None,
 ) -> SavedResearch:
     """Import the facts, score as usual, and keep the research order beside the official result."""
     if warning := coverage_warning(campaign):
@@ -179,7 +195,7 @@ def save_research(
             raise ValidationError(f"{name}: {'; '.join(error.messages)}") from error
         if site.pk not in sites.values():  # Two places can be one record. The better one counts.
             sites[name] = site.pk
-    run = run_campaign(campaign, DataClass.RESEARCH, also=sites.values())
+    run = run_campaign(campaign, DataClass.RESEARCH, also=sites.values(), run_id=run_id)
     results = {result.site_id: result for result in run.results.all()}
     changed = [
         result.site_ref
@@ -202,6 +218,7 @@ def save_research(
             evidence_quality=row["evidence_quality"],
             reasons=row["reasons"],
             missing=row["missing"],
+            why=row["why"],
             as_of=today,
         )
         for row in rows
@@ -220,18 +237,57 @@ def facts_on_file(campaign: Campaign) -> list[dict]:
         if not (site := existing_site(item)):
             continue
         on_map = item.source_url if item.candidate_id.startswith("osm-") else ""
-        scopes = {}
-        for e in site.evidence.all():
-            if e.field == Evidence.Field.CONTACT:
-                scopes[e.source_url, e.value] = e.scope
-            elif e.source_url != on_map and (named := _ranking_field(e)):
+        for e in site.evidence.exclude(field=Evidence.Field.CONTACT):
+            if e.source_url != on_map and (named := _ranking_field(e)):
                 rows.append(_row(item.candidate_id, named, e.scope, e, e.excerpt))
         for c in site.company.contacts.all():
-            scope = scopes.get((c.source_url, c.role), "company")
+            scope = _contact_scope(c, site)
             role = bare_role(c.role) or c.role  # It ends in a ranking that nobody can delete.
             row = _row(item.candidate_id, ("contact", role), scope, c, NAME_WITHHELD)
             rows.append({**row, "person": c.name})
     return [row for row in rows if row["scope"] in SCOPES]
+
+
+def _on_file(contact: Contact):
+    return Evidence.objects.filter(
+        site__company=contact.company, field=Evidence.Field.CONTACT, value=contact.role
+    )
+
+
+def _certain(contact: Contact) -> list[Evidence]:
+    """The evidence that can mean nobody else, for a contact on file without a link."""
+    only = contact.company.contacts.filter(role=contact.role).count() == 1
+    return list(_on_file(contact)) if only and not ErasedContact.objects.exists() else []
+
+
+def _contact_scope(contact: Contact, site: Site) -> str:
+    """Whom a contact of the company speaks for at this office. In doubt, the narrower claim."""
+    if linked := list(contact.named_in.all()):
+        here = {e.scope for e in linked if e.site == site}  # All of it names this very person.
+        widest = (scope for scope in ("site", "company", "group") if scope in here)
+        return next(widest, None) or _narrowest(linked, site)
+    # Without a link, the role and the page have to tell.
+    if known := {e.scope for e in _certain(contact) if e.site == site}:
+        # Nobody else can be meant, whichever page names this person for this office.
+        return next((scope for scope in ("site", "company") if scope in known), "group")
+    # A page whose address names the person is on file with its start page only.
+    url = urlsplit(contact.source_url)
+    on_file = _on_file(contact)
+    rows = list(on_file.filter(source_url=contact.source_url)) or list(
+        on_file.filter(source_url=f"{url.scheme}://{url.netloc}/")
+    )
+    one_office = any(e.scope == Evidence.Scope.SITE for e in rows)
+    if one_office and ErasedContact.objects.exists() and contact.company.sites.count() > 1:
+        return "group"  # That office may have been the one of an erased person.
+    return _narrowest(rows, site)
+
+
+def _narrowest(rows: list[Evidence], site: Site) -> str:
+    here = {e.scope for e in rows if e.site == site}
+    # Known only for another office, a contact is no more than a way into the company.
+    elsewhere = {"group" if e.scope == "site" else e.scope for e in rows}
+    said = here or elsewhere or {"company"}
+    return next((scope for scope in ("group", "company", "site") if scope in said), "group")
 
 
 def _ranking_field(e: Evidence) -> tuple[str, str] | None:
@@ -259,4 +315,8 @@ def _row(
         row["reported_on"] = reported[1] if reported else ""
         month = re.fullmatch(r"\d{4}-\d\d", inexact)
         row["event_date"] = str(source.event_date or (month[0] if month else ""))
+        if source.field == Evidence.Field.CLOSED and not source.event_date:
+            day = closing_day(inexact)
+            row |= {"value": source.value if day is not None else "unclear"}
+            row["event_date"] = day or ""
     return row

@@ -87,13 +87,15 @@ def _answer(
 
 
 def start(call: VoiceCall, agreed: bool) -> SpokenReply:
+    again = call.consent_at is not None
     reply = voice.answer_consent(call, agreed)
     if agreed and not reply.ended and not reply.repeated:
-        voice.recording_folder(call).mkdir(parents=True, mode=0o700)
+        voice.recording_folder(call).mkdir(parents=True, mode=0o700, exist_ok=again)
         call.refresh_from_db()
         if call.outcome == "consent_withdrawn":  # Deleted before there was a folder to delete.
             voice.delete_recording(call)
-    return _answer(call, reply, "", {})
+    # After a break this follows the answer "b" of the last turn, which stays.
+    return _answer(call, reply, "", {}, part="bb" if again else "b")
 
 
 def _hear(call: VoiceCall, number: int, path: Path, recording: bytes) -> str:
@@ -110,7 +112,7 @@ def turn(call: VoiceCall, number: int, recording: bytes) -> SpokenReply:
     """Raises SpeechProblem before anything changes, so the page can send the turn again."""
     speech.check_recording(recording)
     call.refresh_from_db()
-    if not call.consent_at:
+    if not voice.consent_stands(call):
         raise voice.CallProblem("There is no consent for this call.")
     if number <= call.state["turn"] or call.outcome == "consent_withdrawn":
         return _answer(call, voice.take_turn(call, number, ""), "", {})

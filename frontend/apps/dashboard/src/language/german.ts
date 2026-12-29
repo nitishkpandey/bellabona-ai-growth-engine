@@ -73,6 +73,11 @@ export const german = {
   "All saved runs": "Alle gespeicherten Läufe",
   "Saved run of {time}": "Gespeicherter Lauf vom {time}",
   "Open this saved run": "Diesen Lauf öffnen",
+  "No company is on file yet.": "Noch ist keine Firma gespeichert.",
+  "Bring in a research database or research a city. Both are commands and work with this installation at any time. The steps are in the README under “Bring in companies”.":
+    "Übernimm eine Datenbank mit Recherche oder recherchiere eine Stadt. Beides sind Befehle und geht mit dieser Installation jederzeit. Die Schritte stehen in der README unter „Bring in companies“.",
+  "Voice, Creatives and the lunch calculator work without companies.":
+    "Sprachagent, Anzeigen und Mittagsrechner funktionieren auch ohne Firmen.",
   "No saved run for this city and persona yet.":
     "Für diese Stadt und Zielperson gibt es noch keinen gespeicherten Lauf.",
   "Uses the research on file. Reads no website and sends nothing.":
@@ -132,7 +137,7 @@ export const german = {
   employers: "Arbeitgeber",
   offices: "Büros",
   "offices research-ready": "Büros fertig recherchiert",
-  "drafts first written in this run": "Entwürfe, zuerst in diesem Lauf geschrieben",
+  "drafts for this run": "Entwürfe für diesen Lauf",
   "Employers of this run": "Arbeitgeber dieses Laufs",
   Research: "Recherche",
   "Qualified lead": "Qualifizierter Lead",
@@ -168,7 +173,7 @@ export const german = {
   "Three emails and three LinkedIn messages per employer. You approve each one. Nothing is ever sent.": "Drei E-Mails und drei LinkedIn-Nachrichten pro Arbeitgeber. Du gibst jede einzeln frei. Es wird nie etwas gesendet.",
   "for {target}": "für {target}",
   "for one employer": "für einen Arbeitgeber",
-  "first written in one saved run": "zuerst in einem gespeicherten Lauf geschrieben",
+  "of one saved run, in its order": "eines gespeicherten Laufs, in dessen Reihenfolge",
   "Only drafts {selection}.": "Nur Entwürfe {selection}.",
   "Show all drafts": "Alle Entwürfe zeigen",
   "No drafts here. Open the overview and choose “Rank and draft” for your city and persona.":
@@ -201,6 +206,9 @@ export const german = {
   "by {name}, {time}": "von {name}, {time}",
   "Your account may read drafts but not review them.":
     "Dein Konto darf Entwürfe lesen, aber nicht freigeben oder ablehnen.",
+  "Undo the change": "Änderung verwerfen",
+  "You changed the text but did not save it. Save it or undo the change before you decide.":
+    "Du hast den Text geändert, aber nicht gespeichert. Speichere ihn oder verwirf die Änderung, bevor du entscheidest.",
   "A changed text needs a new review.": "Ein geänderter Text muss neu geprüft werden.",
   "The whole sequence": "Die ganze Folge",
   "Where each statement comes from": "Woher jede Aussage stammt",
@@ -413,4 +421,13 @@ export const german = {
   "New drafts": "Neue Entwürfe",
   "The name is deleted for good, and later research does not bring it back.":
     "Der Name wird endgültig gelöscht, und spätere Recherchen bringen ihn nicht zurück.",
+  "The first {number} and why": "Die ersten {number} und warum",
+  "{points} of 100 points": "{points} von 100 Punkten",
+  "{points} of {max} points": "{points} von {max} Punkten",
+  "Tied: {number} employers have as many points and open questions, so their order means nothing.":
+    "Gleichstand: {number} Arbeitgeber haben gleich viele Punkte und offene Fragen, ihre Reihenfolge sagt nichts aus.",
+  "This run was saved before reasons were kept. Rank again to see them.":
+    "Dieser Lauf wurde gespeichert, bevor Gründe festgehalten wurden. Erstelle eine neue Rangliste, um sie zu sehen.",
+  "Biggest gap:": "Größte Lücke:",
+  "Among the first ten, but without drafts:": "Unter den ersten zehn, aber ohne Entwürfe:",
 } as const;

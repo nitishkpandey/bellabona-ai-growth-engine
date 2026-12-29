@@ -12,6 +12,7 @@ from django.db.models import QuerySet
 from django.utils.text import slugify
 
 from crm.coverage import same_place
+from crm.examples import without_examples
 from crm.models import Campaign, Company, DataClass, Evidence, Site
 from discovery.models import Candidate, DiscoveryRun
 from integrations.scraping.web import base_domain
@@ -45,10 +46,10 @@ def save_candidates(items: list[Candidate]) -> None:
 
 def candidates_of(campaign: Campaign) -> list[Candidate]:
     """What this campaign found in the city and region it targets today."""
-    found = Candidate.objects.filter(campaign=campaign).select_related("run").order_by("run_id")
+    found = without_examples(Candidate.objects.filter(campaign=campaign), "candidate_id")
     here = {
         c.candidate_id: c  # The newest run decides.
-        for c in found
+        for c in found.select_related("run").order_by("run_id")
         if same_place(c.search_city, campaign.city) and same_place(c.run.region, campaign.region)
     }
     return sorted(here.values(), key=lambda c: c.candidate_id)

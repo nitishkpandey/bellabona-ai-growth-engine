@@ -14,7 +14,7 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 
-from engines.lead_engine.export import run_to_csv
+from engines.lead_engine.export import EXPORT_RIGHTS, run_to_csv
 from engines.lead_engine.verification import run_campaign
 from planning.navigation import overview_url
 
@@ -321,8 +321,8 @@ class CampaignRunAdmin(ReadOnlyAdmin):
         ]
 
     def has_export_permission(self, request):
-        """The export contains contact names, so seeing runs alone is not enough."""
-        return self.has_view_permission(request) and request.user.has_perm("crm.view_contact")
+        """The same rule as for the export on the dashboard."""
+        return request.user.has_perms(EXPORT_RIGHTS)
 
     @admin.display(description="City")
     def city(self, obj):

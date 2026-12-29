@@ -6,18 +6,20 @@ import json
 import logging
 from collections.abc import Iterable
 from decimal import Decimal
+from uuid import UUID
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
 from crm.coverage import coverage_warning, same_place
+from crm.examples import without_examples
 from crm.models import Campaign, CampaignRun, Contact, DataClass, Evidence, ScoreResult, Site
 from crm.safety import SIMULATION
 from engines.lead_engine.signals import signal_age_limits, why_not_fresh
 
 from .scoring import SiteFacts, rank_key, score_site
-from .signals import why_not_current
+from .signals import closing_day, is_over, why_not_current
 
 logger = logging.getLogger(__name__)
 VERIFIED = Evidence.Confidence.VERIFIED
@@ -110,6 +112,14 @@ def build_facts(site: Site, settings: dict, today: dt.date | None = None) -> Sit
             for e in evidence
         )
 
+    closings = [
+        closing_day(str(e.event_date or e.date_as_published))
+        for e in evidence
+        if e.field == "closed" and e.scope == Evidence.Scope.SITE and e.value == "yes"
+    ]
+    if None in closings or (closings and len(site_values("closed")) > 1):
+        conflicts.append("closed")
+
     if len(site_values("genuine_interest")) > 1:
         conflicts.append("genuine_interest")
 
@@ -138,6 +148,10 @@ def build_facts(site: Site, settings: dict, today: dt.date | None = None) -> Sit
         delivery_confirmed=delivery,
         genuine_interest=verified_yes("genuine_interest"),
         simulated_interest=verified_yes("simulated_interest"),
+        # Unproven, but caution costs a lead and earns none.
+        closed="closed" not in conflicts
+        and bool(closings)
+        and is_over(min(filter(None, closings), default=""), today or timezone.localdate()),
         conflicts=tuple(conflicts),
         notes=notes,
     )
@@ -160,10 +174,13 @@ def _evidence_snapshot(site: Site) -> list[dict]:
 
 
 @transaction.atomic
-def run_campaign(campaign: Campaign, data_class: str, also: Iterable[int] = ()) -> CampaignRun:
+def run_campaign(
+    campaign: Campaign, data_class: str, also: Iterable[int] = (), run_id: UUID | None = None
+) -> CampaignRun:
     """Score one class of records with the saved settings and freeze the outcome.
 
     `also` names sites researched for a neighbouring city that this campaign found as well.
+    `run_id` is the number the new run gets. A number can only be used once.
     """
     if campaign.mode != SIMULATION:
         raise ValidationError("Only simulation mode exists.")
@@ -176,14 +193,17 @@ def run_campaign(campaign: Campaign, data_class: str, also: Iterable[int] = ()) 
     warning = coverage_warning(campaign)
     sites = []
     if not warning:
-        records = Site.objects.filter(data_class=data_class).select_related("company")
-        records = records.prefetch_related("evidence", "company__contacts")
+        records = without_examples(Site.objects.filter(data_class=data_class), "site_id")
+        records = records.select_related("company").prefetch_related(
+            "evidence", "company__contacts"
+        )
         extra = set(also)
         sites = [s for s in records if same_place(s.search_city, campaign.city) or s.pk in extra]
         if not sites:
             warning = f"No {data_class} records are on file for {campaign.city}."
 
     run = CampaignRun.objects.create(
+        **({"id": run_id} if run_id else {}),
         campaign=campaign,
         campaign_version=campaign.version,
         data_class=data_class,

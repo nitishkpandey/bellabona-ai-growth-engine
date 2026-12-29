@@ -21,6 +21,8 @@ interface CampaignBase {
   persona: string;
   notes: string[];
   employers: Employer[];
+  /** false: no company is on file in any city. */
+  research: boolean;
   forecast: { companies: number; target: number; spend: string } | null;
   links: {
     run: string | null;

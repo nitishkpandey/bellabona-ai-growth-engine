@@ -6,10 +6,12 @@ from pathlib import Path
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.management import BaseCommand, CommandError
+from django.db import transaction
 from django.utils import timezone
 
-from crm.coverage import coverage_warning
-from crm.management.commands._shared import find_campaign, refuse_examples
+from crm.coverage import coverage_warning, mapped_cities, same_place, use_map_of
+from crm.forms import AREA
+from crm.management.commands._shared import find_campaign
 from discovery.management.commands.audit_sample import _write_private, read_limits
 from discovery.management.commands.check_sources import _csv
 from discovery.models import Candidate, DiscoveryRun, ResearchRank
@@ -87,6 +89,18 @@ def _report(run: DiscoveryRun, rows: list[dict], batch: Batch, refused: list[str
     }
 
 
+def _move(campaign, city: str) -> None:
+    """The campaign in another city, with the region and the map that belong to it."""
+    table = mapped_cities()
+    name = next((name for name in table if same_place(name, city)), None)
+    if not name:
+        known = ", ".join(table)
+        raise CommandError(f"{city} is not in campaigns/cities.json. There are: {known}.")
+    use_map_of(campaign, name)
+    campaign.city = campaign.source_city = name
+    campaign.region = campaign.source_region = table[name]["region"]
+
+
 class Command(BaseCommand):
     help = (
         "One run for the campaign's city: find employers, read their websites, rank them, draft "
@@ -96,6 +110,9 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--campaign", help="Campaign version. Optional if there is only one.")
         parser.add_argument("--folder", required=True, help="New folder below var/.")
+        parser.add_argument(
+            "--city", help="Another city of campaigns/cities.json. The campaign moves there."
+        )
         parser.add_argument("--file", help="Use this extract instead of the regional download.")
         parser.add_argument(
             "--companies", help="CSV of hand-picked employers to read instead of the map's."
@@ -113,12 +130,13 @@ class Command(BaseCommand):
     def handle(self, *args, campaign, folder, file, companies, sample, seed, **options):
         limit, extra_pages = options["limit"], options["extra_pages"]
         campaign = find_campaign(campaign)
+        if options["city"]:
+            _move(campaign, options["city"])  # Saved with the research.
         # Everything that can be wrong is checked first, because reading takes minutes.
         if not re.fullmatch(r"[a-z0-9_-]+", folder) or (settings.VAR_DIR / folder).exists():
             raise CommandError("Name a new folder: lower case letters, digits, - and _.")
         if sample < 1 or limit < 1:
             raise CommandError("The sample and the limit must be at least 1.")
-        refuse_examples()
         if warning := coverage_warning(campaign):
             raise CommandError(f"{warning} Then set the campaign's source city and region.")
         limits, copy = read_limits(campaign), load_copy(COPY)
@@ -161,22 +179,29 @@ class Command(BaseCommand):
                 rows = shortlist.build_shortlist(campaign, facts, criteria, today)
                 if _usable(campaign, rows) >= limit:
                     break
+            items = sampled(run)
+            unread = items and not any(item.audit.get("website") == "read" for item in items)
+            problem = (
+                f"None of the {len(items)} websites could be read, so this city has no results. "
+                "The reasons are listed above. Check the internet connection first."
+            )
             # The facts come from the CRM, so there is nothing to import.
-            saved = save_research(campaign, {}, rows, today)
-            batch = Batch(limit, campaign.persona, estimated=True)
-            if saved.run.results.exists():
-                batch = create_sequences(saved.run, limit, include_unverified=True)
+            with transaction.atomic():  # The campaign moves with its first results, or not at all.
+                if options["city"]:
+                    campaign.save(update_fields=["city", *AREA, "updated_at"])
+                saved = save_research(campaign, {}, rows, today)
+                batch = Batch(limit, campaign.persona, estimated=True)
+                if saved.run.results.exists():
+                    batch = create_sequences(saved.run, limit, include_unverified=True)
+                self._write(folder, raw, rows, batch, _report(run, rows, batch, refused))
+                if unread and options["city"]:
+                    raise CommandError(problem)
         except ValidationError as error:
             raise CommandError("; ".join(error.messages)) from error
         except (SourceProblem, TargetProblem, shortlist.FactProblem, OSError) as error:
             raise CommandError(str(error)) from error
-        self._write(folder, raw, rows, batch, _report(run, rows, batch, refused))
-        items = sampled(run)
-        if items and not any(item.audit.get("website") == "read" for item in items):
-            raise CommandError(
-                f"None of the {len(items)} websites could be read, so this city has no results. "
-                "The reasons are listed above. Check the internet connection first."
-            )
+        if unread:
+            raise CommandError(problem)
 
     def _extract(self, campaign, file: str | None) -> Path:
         sources = settings.VAR_DIR / "sources"
@@ -191,7 +216,7 @@ class Command(BaseCommand):
 
     def _write(self, folder: Path, raw: list[dict], rows: list[dict], batch: Batch, report: dict):
         _write_private(folder / "facts.csv", _csv(raw))
-        _write_private(folder / "research_ranking.csv", _csv(rows))
+        _write_private(folder / "research_ranking.csv", _csv(shortlist.table(rows)))
         _write_private(folder / "sequences.csv", sequences_to_csv(batch.sequences))
         text = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
         _write_private(folder / "summary.json", text)

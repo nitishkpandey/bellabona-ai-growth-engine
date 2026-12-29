@@ -9,6 +9,7 @@ from django.utils.html import format_html, format_html_join
 
 from crm.admin import TranslatedValues, link, shown
 from crm.coverage import main_name, same_place
+from crm.examples import without_examples
 from crm.language import t, t_lazy, word
 from crm.models import Campaign, CampaignRun
 from engines.outreach_engine.approval import can_review, review_shown_text
@@ -106,6 +107,16 @@ class DraftAdmin(admin.ModelAdmin):
         "sources",
     )
     readonly_fields = tuple(name for name in fields if name not in ("seen", "subject", "body"))
+
+    def get_queryset(self, request):
+        """The list leaves old invented examples out, as the dashboard does. Their run has them."""
+        found = super().get_queryset(request)
+        page = request.resolver_match and request.resolver_match.url_name or ""
+        if not page.endswith("_changelist") or any(
+            name.startswith("result__run__id") for name in request.GET
+        ):
+            return found
+        return without_examples(found, "result__site_ref")
 
     def has_add_permission(self, request):
         return False  # Drafts come from the generator, so they always carry their sources.

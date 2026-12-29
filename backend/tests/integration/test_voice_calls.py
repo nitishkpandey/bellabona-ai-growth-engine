@@ -656,9 +656,9 @@ def test_a_doubt_pauses_the_recording_and_only_a_clear_yes_continues(talk):
 
 
 @pytest.mark.parametrize(
-    "answer", ["Nein.", "Hm, rund neunzig.", "Kein Interesse.", "Ja, beenden."]
+    "answer", ["Nein.", "Hm, lieber nicht.", "Kein Interesse.", "Ja, beenden."]
 )
-def test_anything_but_a_yes_to_the_recording_deletes_it(talk, answer):
+def test_a_no_to_the_recording_deletes_it(talk, answer):
     talk.agree()
     folder = voice.recording_folder(talk.call)
     folder.mkdir(parents=True)
@@ -690,3 +690,57 @@ def test_a_finished_call_can_still_be_deleted_with_its_booking(talk):
     assert voice.withdraw(talk.call).repeated
     assert not folder.exists()
     assert_no_booking(talk.call, "consent_withdrawn")
+
+
+@pytest.mark.parametrize("wrong", ["asks_other", "answer asks_other", "asks_other asks_price"])
+@pytest.mark.parametrize(
+    ("language", "text"),
+    [
+        ("de", "Wir bestellen meistens beim Lieferdienst."),
+        ("de", "Meistens lassen wir uns etwas liefern."),
+        ("de", "Ja, wir bestellen meistens was beim Lieferdienst."),
+        ("en", "We usually order from a delivery service."),
+    ],
+)
+def test_a_plain_answer_about_lunch_is_never_taken_for_a_question(
+    campaign, monkeypatch, language, text, wrong
+):
+    """The model called these sentences questions, so the assistant said it did not know."""
+    talk = Typed(voice.create_call(campaign, "Musterwerk", language), monkeypatch)
+    talk.agree()
+    talk.say("90.", attendance=90)
+    reply = talk.say(text, wrong, lunch="delivery")
+    copy = voice.read_script(talk.call).copy["say"]
+    assert copy["asks_other"] not in reply and reply.startswith(copy["thanks"])
+    assert (talk.call.state["lunch"], talk.call.state["open_questions"]) == ("delivery", 0)
+
+
+@pytest.mark.parametrize(
+    ("language", "text"),
+    [
+        ("de", "Wir bestellen beim Lieferdienst, aber liefern Sie auch freitags?"),
+        (
+            "de",
+            "Wir bestellen beim Lieferdienst. Ich wüsste gern, wie lange im Voraus man bestellt.",
+        ),
+        ("de", "Wir bestellen beim Lieferdienst. Liefern Sie auch am Freitag."),
+        ("de", "Wir bestellen beim Lieferdienst. Gibt es bei Ihnen auch vegane Gerichte."),
+        ("de", "Wir bestellen beim Lieferdienst, kann man auch freitags bestellen"),
+        ("de", "Wir bestellen beim Lieferdienst und liefern Sie auch freitags"),
+        ("de", "Wir bestellen beim Lieferdienst. Wieviel macht das pro Person."),
+        ("de", "Wir bestellen beim Lieferdienst. Können wir auch kurzfristig bestellen."),
+        ("de", "Wir bestellen beim Lieferdienst und ist das teuer"),
+        ("en", "We use a delivery service. Is that possible on Fridays."),
+        ("en", "We use a delivery service and can we order late"),
+        ("en", "We use a delivery service, but do you deliver on Fridays?"),
+        ("en", "We use a delivery service. I wonder how far ahead we would order."),
+        ("en", "We use a delivery service. Do you deliver on Fridays."),
+    ],
+)
+def test_a_question_beside_the_answer_is_still_noted(campaign, monkeypatch, language, text):
+    talk = Typed(voice.create_call(campaign, "Musterwerk", language), monkeypatch)
+    talk.agree()
+    talk.say("90.", attendance=90)
+    reply = talk.say(text, "answer asks_other", lunch="delivery")
+    assert voice.read_script(talk.call).copy["say"]["asks_other"] in reply
+    assert (talk.call.state["lunch"], talk.call.state["open_questions"]) == ("delivery", 1)

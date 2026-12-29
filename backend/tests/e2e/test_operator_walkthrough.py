@@ -1,9 +1,9 @@
 """What a founder does: start the app, use all four engines and change persona and city.
 
 It starts "./dev" with a new data folder of its own, so ports 8000 and 8001 must be free. All
-employers are invented. The spoken call uses scripted stand-ins for the speech tools and the
-language model; tests/live covers the real ones. Set WALKTHROUGH_EVIDENCE to a folder to keep
-pictures and a log.
+employers are invented and come from tests/examples.py. The spoken call uses scripted stand-ins for
+the speech tools and the language model; tests/live covers the real ones. Set
+WALKTHROUGH_EVIDENCE to a folder to keep pictures and a log.
 
 uv run --offline --with playwright==1.66.1 pytest -m e2e tests/e2e/test_operator_walkthrough.py
 """
@@ -117,7 +117,7 @@ def voice(tmp_path_factory):
 class App:
     """The app as a person starts it. Every start uses the same data folder."""
 
-    def __init__(self, folder):
+    def __init__(self, folder, examples=True):
         self.process = None
         self.env = {**os.environ, "BACKEND_VAR": str(folder), "PYTHONUNBUFFERED": "1"}
         self.env.pop("BACKEND_DB", None)
@@ -126,6 +126,9 @@ class App:
         self._manage("import_campaign")
         for brief, batch in {"ads.json": "launch-1", "ads.en.json": "launch-1-en"}.items():
             self._manage("make_creatives", f"tests/data/{brief}", "--output", batch)
+        self._manage("fill_empty_database")
+        if examples:  # The app has none of its own.
+            self._manage("shell", "-v0", "-c", "from tests.examples import load; load()")
 
     def _manage(self, *words):
         command = [sys.executable, "manage.py", *words]
@@ -267,7 +270,7 @@ class Operator:
         self.page.locator("[data-status]").wait_for()
         return [
             (
-                row.locator("h2").inner_text(),
+                re.sub(r"^\d+\. ", "", row.locator("h2").inner_text()),  # Without the place.
                 *row.locator("p").first.inner_text().split(".")[0].split(", "),
             )
             for row in self.page.locator(".sequence").all()
@@ -329,7 +332,7 @@ def test_leads_show_why_an_employer_is_ready_or_not(operator):
     operator.note("03-ranked-employer", "ready, with sources and official reasons")
     assert page.locator(".verdict").all_inner_texts() == ["Research-ready", "No"]
     operator.follow(page.get_by_role("link", name="Back to Nürnberg, HR"))
-    operator.follow(page.get_by_role("link", name="Example Distel Finanz AG"))
+    operator.follow(page.locator("table").get_by_role("link", name="Example Distel Finanz AG"))
     page.locator("[data-status]").wait_for()
     seen = operator.text()
     assert page.locator(".verdict").all_inner_texts() == ["Facts missing", "No"]
@@ -502,7 +505,7 @@ def test_a_changed_persona_or_city_changes_everything_and_keeps_history(operator
     assert listed == ["Bremen, HR", "Nürnberg, CFO", "Nürnberg, HR"]
     operator.follow(operator.page.get_by_role("link", name="Nürnberg, HR"))
     operator.page.locator("[data-status]").wait_for()
-    assert first["run"] in operator.page.url and "18 drafts first written" in operator.text()
+    assert first["run"] in operator.page.url and "18 drafts for this run" in operator.text()
     operator.page.get_by_text("Settings of this run").click()
     seen = operator.text()
     settings = operator.page.locator("details .brief").inner_text().split("\n")

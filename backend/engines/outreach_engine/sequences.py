@@ -12,6 +12,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from crm.coverage import same_place
+from crm.examples import without_examples
 from crm.models import CampaignRun, ScoreResult
 from discovery.models import ResearchRank
 from engines.lead_engine.deduplication import same_company
@@ -134,6 +135,7 @@ def _selection(estimate: ResearchRank) -> dict:
 def _ranked_run(run: CampaignRun) -> CampaignRun | None:
     """The newest run for the same campaign and city that has a research order."""
     runs = CampaignRun.objects.filter(campaign=run.campaign_id, research_ranks__isnull=False)
+    runs = without_examples(runs, "results__site_ref")
     city = run.settings["city"]
     return next((r for r in runs.distinct() if same_place(r.settings["city"], city)), None)
 

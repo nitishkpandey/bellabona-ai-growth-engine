@@ -3,6 +3,7 @@
 import json
 from dataclasses import dataclass
 from urllib.parse import urlencode
+from uuid import uuid4
 
 from django.conf import settings
 from django.db.models import Count, QuerySet
@@ -10,6 +11,7 @@ from django.urls import reverse
 
 from creative.models import CreativeVersion
 from crm.coverage import same_place
+from crm.examples import has_research, without_examples
 from crm.models import Campaign, CampaignRun, DataClass, ScoreResult
 from crm.safety import EXAMPLE
 from discovery.models import ResearchRank
@@ -53,7 +55,9 @@ def may_see_drafts(user) -> bool:
 def overview(user) -> dict:
     """Only what this person may also open in the tables below."""
     return {
-        "campaigns": [panel(campaign) for campaign in visible_campaigns(user)],
+        "campaigns": [
+            {**panel(campaign), "request": uuid4()} for campaign in visible_campaigns(user)
+        ],
         "may_see_drafts": may_see_drafts(user),
         "may_refresh": user.has_perms(REFRESH),
         "cards": engine_cards(user),
@@ -65,7 +69,7 @@ def engine_cards(user) -> list[dict]:
 
 
 def is_invented(run: CampaignRun) -> bool:
-    """Whether fill_empty_database made the employers of this run."""
+    """Whether the employers of this run are examples."""
     return run.results.filter(site_ref__startswith=EXAMPLE).exists()
 
 
@@ -74,6 +78,7 @@ def summarise(campaign: Campaign) -> Summary:
     runs = CampaignRun.objects.filter(
         campaign=campaign, data_class=DataClass.RESEARCH, settings__persona=campaign.persona
     )
+    runs = without_examples(runs, "results__site_ref")
     ours = [run.pk for run in runs if same_place(run.settings["city"], campaign.city)]
     run = runs.filter(pk__in=ours).first()
     # A later plain scoring run has no research order. Then the last order still helps.
@@ -100,12 +105,14 @@ def panel(campaign: Campaign) -> dict:
         "changed": bool(run) and run.settings | {"version": ""} != _settings(campaign),
         "ordered": ordered,
         "order_from": ordered if ordered != run else None,
+        "research": has_research(),
         "companies": summary.companies,
         "qualified": summary.qualified,
         "ready": summary.ready,
         "top": ranks.filter(group="ready").select_related("result")[:TOP],
         "open": ranks.exclude(group="ready").select_related("result")[:TOP],
         "drafts": summary.drafts,
+        "drafts_of_run": Draft.objects.filter(used_in__run=run).count() if run else 0,
         "drafts_query": urlencode(
             {
                 "persona": campaign.persona,
@@ -149,7 +156,8 @@ def _card(title: str, page: str, facts: list[tuple[str, int]], links: tuple = ()
 def _outreach(user) -> dict | None:
     if not user.has_perm("outreach.view_draft"):
         return None
-    counts = dict(Draft.objects.order_by().values_list("status").annotate(Count("pk")))
+    drafts = without_examples(Draft.objects.order_by(), "result__site_ref")
+    counts = dict(drafts.values_list("status").annotate(Count("pk")))
     facts = [(str(status.label), counts.get(status.value, 0)) for status in Draft.Status]
     links = []
     if user.has_perm("outreach.view_voicecall"):

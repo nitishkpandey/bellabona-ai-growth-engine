@@ -31,6 +31,7 @@ class SiteFacts:
     delivery_confirmed: bool | None = None
     genuine_interest: bool = False
     simulated_interest: bool = False
+    closed: bool = False
     conflicts: tuple[str, ...] = ()
     notes: dict[str, str] = field(default_factory=dict)  # factor -> why a claim did not count
 
@@ -160,6 +161,8 @@ def score_site(facts: SiteFacts, settings: dict) -> Score:
     )
 
     excluded, review = [], []
+    if facts.closed:
+        excluded.append("This office is closed")
     if facts.agency_listing:
         excluded.append("Agency listing on behalf of a client, not the actual employer site")
     if size == EXCLUDE:

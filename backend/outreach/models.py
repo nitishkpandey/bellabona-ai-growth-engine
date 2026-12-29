@@ -27,6 +27,12 @@ class Draft(ValidatedModel):
     # Same facts, persona, step and template always give the same key, so reruns find the draft.
     input_key = models.CharField(max_length=64, unique=True, editable=False)
     result = models.ForeignKey(ScoreResult, on_delete=models.PROTECT, related_name="drafts")
+    used_in = models.ManyToManyField(
+        ScoreResult,
+        related_name="used_drafts",
+        editable=False,
+        help_text="Every saved result whose run used this draft, the first one included.",
+    )
     persona = models.CharField(max_length=120)
     channel = models.CharField(max_length=20)
     step = models.PositiveSmallIntegerField()
@@ -95,6 +101,8 @@ class Draft(ValidatedModel):
                     *("status", "reviewed_by", "reviewed_at"),
                 }
         super().save(*args, **kwargs)
+        if not stored:
+            self.used_in.add(self.result)
 
     def review(self, user, *, approve: bool) -> None:
         self.status = self.Status.APPROVED if approve else self.Status.REJECTED

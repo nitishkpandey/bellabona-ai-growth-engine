@@ -125,6 +125,16 @@ def _missed(state: State, script: Script, reason: str) -> str:
     return f"{script.say(reason)} {script.ask(state)}"
 
 
+def _asked_about_recording(state: State, script: Script, text: str, *, heard_yes: bool) -> str:
+    """A full yes goes on, a no deletes, and anything between them is asked again."""
+    if script.rules.refuses_recording(text):
+        return _end(state, script, "consent_withdrawn")
+    if not heard_yes:
+        return _missed(state, script, "unclear")
+    state.paused, state.misses = False, 0
+    return f"{script.say('recording_goes_on')} {script.ask(state)}"
+
+
 def _stay(state: State, script: Script) -> str:
     """ "Please don't hang up": the call goes on with the same question."""
     return f"{script.say('go_on')} {script.ask(state)}"
@@ -149,6 +159,13 @@ def _learn(state: State, rules: ModuleType, text: str, meant: Understanding) -> 
     after = (state.attendance, state.lunch, state.decides)
     changed = any(old is not None and old != new for old, new in zip(before, after, strict=True))
     return before != after, changed
+
+
+def _only_an_answer(meant: Understanding, text: str, rules: ModuleType) -> Understanding:
+    """The model takes some plain statements about today's lunch for questions."""
+    if not meant.lunch or rules.may_ask(text):
+        return meant
+    return replace(meant, intents=meant.intents - {"asks_other", "asks_price"} | {"answer"})
 
 
 def _acknowledge(state: State, script: Script, meant: Understanding) -> list[str]:
@@ -248,7 +265,10 @@ def respond(
     if state.stage == "ended":
         return state.last_reply
     now = now.astimezone(ZoneInfo(script.time_zone))
-    if script.rules.withdraws_recording(text) or (meant and "withdraw_consent" in meant.intents):
+    withdrawn = bool(meant) and "withdraw_consent" in meant.intents
+    if script.rules.withdraws_recording(text) or (
+        withdrawn and not script.rules.agrees_to_recording(text)
+    ):
         return _end(state, script, "consent_withdrawn")
     rest = script.rules.after_wish_to_stay(text)
     if rest is not None:
@@ -256,21 +276,20 @@ def respond(
             state.stage = "slot" if state.slot else "questions"
         if not rest:
             return _missed(state, script, "go_on") if state.paused else _stay(state, script)
-        if state.paused:
-            return _end(state, script, "consent_withdrawn")  # More was said, but no plain yes.
+        if state.paused:  # The yes in "Yes, please stay on the line" is about the call.
+            return _asked_about_recording(state, script, rest, heard_yes=False)
         text = rest
         meant = meant and replace(meant, intents=meant.intents - {"refuse"} | {"unclear"})
     if state.paused and text.strip():
-        if not script.rules.agrees_to_recording(text):
-            return _end(state, script, "consent_withdrawn")
-        state.paused = False
-        return f"{script.say('recording_goes_on')} {script.ask(state)}"
+        return _asked_about_recording(
+            state, script, text, heard_yes=script.rules.agrees_to_recording(text)
+        )
     if script.rules.is_refusal(text):
         # Whoever leaves and also doubts the recording has not agreed to keeping it.
         unsure = script.rules.doubts_recording(text)
         return _end(state, script, "consent_withdrawn" if unsure else "refused")
     if script.rules.doubts_recording(text):
-        state.paused = True
+        state.paused, state.misses = True, 0  # Earlier misunderstandings are not about this.
         return script.ask(state)
     if not text.strip():
         return _missed(state, script, "unclear")
@@ -288,6 +307,8 @@ def respond(
     if "refuse" in meant.intents:
         state.stage = "refusal"
         return script.ask(state)
+    if meant.intents & {"asks_other", "asks_price"}:
+        meant = _only_an_answer(meant, text, script.rules)
     if meant.intents != {"unclear"} and state.stage != "slot":
         state.misses = 0  # At the appointment only a new proposal starts the count again.
     if state.stage == "slot":

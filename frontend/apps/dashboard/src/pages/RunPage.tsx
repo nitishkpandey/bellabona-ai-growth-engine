@@ -3,6 +3,7 @@ import { Nobody } from "../components/Nobody";
 import { Synthetic } from "../components/Synthetic";
 import type { RunAnswer } from "../features/leads/api";
 import { RunEmployers } from "../features/leads/RunEmployers";
+import { TopTen } from "../features/leads/TopTen";
 import { savedAt, t } from "../language";
 import { leadsUrl, overviewUrl } from "../routes/route";
 
@@ -14,7 +15,7 @@ export function RunPage({ run: id }: { run: string }) {
       list="employers"
       title={({ run }) => `${run.city}, ${run.persona}`}
     >
-      {({ run, warning, settings, employers }) => {
+      {({ run, warning, settings, employers, top }) => {
         const several = employers.length !== run.companies; // Some have more than one office.
         return (
           <>
@@ -56,10 +57,11 @@ export function RunPage({ run: id }: { run: string }) {
               </span>
               {run.links.drafts && (
                 <a href={run.links.drafts}>
-                  <b>{run.drafts}</b> {t("drafts first written in this run")}
+                  <b>{run.drafts}</b> {t("drafts for this run")}
                 </a>
               )}
             </p>
+            {top && top.length > 0 && <TopTen run={run} top={top} />}
             {employers.length > 0 ? (
               <RunEmployers run={run} employers={employers} />
             ) : (

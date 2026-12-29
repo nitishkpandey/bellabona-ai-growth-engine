@@ -3,10 +3,11 @@
 import datetime as dt
 import re
 
+from .headcount import without_years
 from .named_time import NamedTime, Parts, next_date, next_days, settle
 
 _REFUSAL = re.compile(
-    r"\bkein(?:e|en|erlei)?\s(?:\w+\s)?(?:interesse|bedarf)\b|\bnicht\s(?:\w+\s)?interessiert\b"
+    r"\bkein(?:e|en|erlei)?\s(?:\w+\s)?(?:interesse|bedarf)\b|\bnicht\s(?!nur\b)(?:\w+\s)?interessiert\b"
     r"|\b(?:nicht mehr|nie wieder|nie mehr)\s(?:\w+\s){0,3}"
     r"(?:an(?:rufen)?|anzurufen|kontaktier\w*|zu kontaktieren|melden|belästig\w*)\b"
     r"|\b(?:ruf\w*|meld\w*|kontaktier\w*)\s(?:\w+\s){0,4}"
@@ -68,7 +69,8 @@ _MICROPHONE_OFF = re.compile(
 )
 # "Without the approval of the management" is about their decision, not about this recording.
 _OTHERS_CONSENT = re.compile(
-    r"\b(?:einwilligung|zustimmung|einverständnis\w*|erlaubnis)\s"
+    r"\bohne (?:meine |unsere )?(?:einwilligung|zustimmung|einverständnis|erlaubnis)\b"
+    r"|\b(?:einwilligung|zustimmung|einverständnis\w*|erlaubnis)\s"
     r"(?:de[rs]|vo[nm]|meine\w*|unsere\w*)\s(?:\w+\s)?"
     r"(?:geschäft\w*|chef\w*|vorstand\w*|betriebsr[aä]t\w*|leitung|personal\w*)",
     re.I,
@@ -79,7 +81,13 @@ _CONSENT = re.compile(
 )
 _DISAGREES = re.compile(r"\bnicht\s(?:\w+\s)?einverstanden\b", re.I)
 _TAKE_UP = re.compile(
-    r"\bauf(?:zu|ge)?(?:nehm|nomm)\w*|\b(?:nehm|nimm)\w*\b[^.!?]*\bauf\s*(?:[.!?,]|$)", re.I
+    r"\bauf(?:zu|ge)?(?:nehm|nomm)\w*|\b(?:nehm|nimm)\w*\b[^.!?]*\bauf\s*(?:[.!?,]|$|oder\b)", re.I
+)
+_RECORDED = re.compile(
+    r"\b(?:haben sie|werden wir|wurden wir|werde ich)\b[^.!?]*\baufgenommen\b"
+    r"|\b(?:ich|wir)\b[^.!?]*\baufgenommen werden\b|\bnehmen sie\b[^.!?]*\bnicht auf\b"
+    r"|\bdas band\b",
+    re.I,
 )
 _SPLIT_VERB = re.compile(  # "Zeichnen Sie das nicht auf."
     r"\b(?:zeichne|schneide)\w*\b[^.!?]*\b(?:auf|mit)\s*(?:[.!?,]|$)", re.I
@@ -99,32 +107,55 @@ _SWITCH_OFF = re.compile(
     r"|\b(?:ab|aus)(?:zu|ge)?(?:schalt|mach|stell|dreh|lehn|brech)\w*",
     re.I,
 )
+_A_RECORDING = r"(?:aufnahme|aufzeichnung|mitschnitt)\b"
 _NO_OBJECTION = re.compile(
-    r"\bkein\w*\s(?:\w+\s)?(?:problem\w*|einw[aä]nd\w*|bedenken)\b|\bnichts dagegen\b"
-    r"|\bstör\w*\s(?:\w+\s){0,2}nicht\b",
+    r"\bkein\w*\s(?:\w+\s)?(?:problem\w*|einw[aä]nd\w*|bedenken)\b"
+    r"|\bnichts (?:dagegen|einzuwenden)\b"
+    rf"|\bnichts gegen (?:\w+ )?{_A_RECORDING}(?: einzuwenden\b)?"
+    rf"|\bgegen (?:\w+ )?{_A_RECORDING} (?:habe? ich|haben wir) (?:gar |überhaupt )?nichts\b"
+    r"(?: einzuwenden\b)?"
+    r"|\bstör\w*\s(?:\w+\s){0,2}nicht\b|\bmacht?\b[^.!?]*\bnichts aus\b|\bnichts gegen\s*[.!]?$"
+    r"|\bnichts ausmachen\b|\bnicht dagegen\b|\bvon mir aus\b",
     re.I,
 )
-# Behind a polite "yes" or "all right", these still make it an objection.
-_UNEASY = re.compile(
-    r"\?|\b(?:aber|allerdings|jedoch|eigentlich|ungern|lieber|unangenehm\w*|komisch\w*|unwohl"
-    r"|nicht|stör\w*|vermeid\w*|muss das)\b",
-    re.I,
+# "Lassen Sie die Aufnahme" ends it, "lassen Sie sie laufen" and "ich lasse das zu" do not.
+_LEAVE_THE_RECORDING = re.compile(
+    rf"\blass\w* (?:sie )?(?:(?:bitte|lieber|doch|mal) )*(?:die|diese) {_A_RECORDING}", re.I
 )
-_FINE = re.compile(r"\b(?:ja|okay|ok|gerne?|gut|in ordnung|(?<!nicht )einverstanden)\b", re.I)
+_LET_IT_RUN = re.compile(r"laufen\b|\b(?:an|zu|eingeschaltet)\s*(?:[.!?,]|$)", re.I)
 _REVOKE = re.compile(
     r"\bnicht (?:mehr|länger) einverstanden\b"
     r"|^(?!.*\b(?:vertr[aä]g\w*|bestell\w*|termin\w*|angebot\w*)\b).*\bwiderruf(?:e|en)\b",
     re.I | re.S,
 )
 _DELETE_ALL = re.compile(
-    r"\b(?:lösch|vernicht)\w*\b[^.!?]*\b(?:alles|das|daten)\b"
+    r"\b(?:lösch|vernicht)\w*\b[^.!?]*\b(?:alles|das|daten|was ich|was wir)\b"
     r"|\b(?:alles|das|daten)\b[^.!?]*\b(?:lösch|vernicht)\w*",
     re.I,
 )
-_STOP = re.compile(
-    r"\b(?:nicht|nichts|kein\w*|ohne|stopp\w*|aufhören|beende\w*|lösch\w*|vernicht\w*|dagegen"
-    r"|wider(?:sprech|spruch|sprich|ruf)\w*|verbiet\w*|verbot\w*|untersag\w*|verweiger\w*"
-    r"|unterbrech\w*|unterbrich|pausier\w*|zurück\w*|entzieh\w*|hör\w*\s(?:\w+\s){0,2}auf)\b",
+_ENDS = (
+    r"stopp\w*|aufhören|beende\w*|lösch\w*|vernicht\w*|wider(?:sprech|spruch|sprich|ruf)\w*"
+    r"|verbiet\w*|verbot\w*|untersag\w*|verweiger\w*|unterbrech\w*|unterbrich|pausier\w*"
+    r"|zurück\w*|entzieh\w*|hör\w*\b[^.!?]*\bauf"
+)
+_STOPS_IT = re.compile(rf"\b(?:{_ENDS}|(?:bin|sind|wäre) dagegen)\b", re.I)
+_NEGATED = re.compile(r"\b(?:nicht|nichts|kein\w*|ohne|nie|niemals)\b", re.I)
+# A "not" ends the recording only as a wish, a ban or an order. "Die Aufnahme ist kein Thema" and
+# "Darüber haben wir keine Aufzeichnungen" are none.
+_FORBIDS = re.compile(
+    r"\b(?:möchte|möchten|will|wollen|wünsche|wünschen|erlaube|erlauben|gestatte|gestatten|darf"
+    r"|dürfen|soll|sollen|sollten|bitte|lieber|stimme|bin|sind)\b[^.!?]*\b(?:nicht|kein\w*|ohne)\b"
+    r"|\b(?:nehmen|zeichnen|schneiden|speichern) sie\b[^.!?]*\bnicht\b|\bnicht einverstanden\b"
+    r"|^\W*(?:ohne|keine?|nicht)\b",
+    re.I,
+)
+_ABOUT_THE_PAST = re.compile(r"\b(?:war|waren|hatte|hatten)\b", re.I)
+# What the prospect says about the recording, one part of a sentence at a time.
+_PART = re.compile(r"[.;:!?]|,(?!\s*(?:dass|was)\b)")
+# "Yes, one moment" asks for time and agrees to nothing yet.
+_WAIT = re.compile(
+    r"\b(?:(?<!im )moment(?:chen)?|augenblick|sekunden?|sekündchen|minuten?|minütchen|gleich"
+    r"|wart\w*)\b",
     re.I,
 )
 _YES = re.compile(
@@ -152,23 +183,62 @@ _AGREEMENT = {
 }
 # fmt: on
 _STRONG_YES = re.compile(r"\bkein problem\b|\bauf jeden fall\b|\balles klar\b", re.I)
-_GO_ON_RECORDING = _AGREEMENT | {
-    "sie",
-    "dürfen",
-    "können",
-    "weiter",
-    "weiterhin",
-    "ruhig",
-    "auf",
-    "aufnehmen",
-    "aufzeichnen",
-    "aufnahme",
-    "aufzeichnung",
-    "gespräch",
-    "läuft",
-    "laufen",
-    "lassen",
-}
+# After "May I go on recording?" only these whole sentences are a yes, alone or in a row. A yes
+# with anything else beside it, such as an appointment or a condition, is asked about again.
+_THE_RECORDING = r"(?:die|der|diese|dieser|ihre) (?:aufnahme|aufzeichnung)"
+_WILLINGLY = (
+    r"(?:(?:das|es|dies|mich|uns|dieses|gespräch|gerne?|ruhig|bitte|natürlich|weiter|weiterhin) )*"
+)
+_FULL_YES = (
+    r"(?:ja|jawohl|selbstverständlich|natürlich|auf jeden fall)"
+    r"|(?:ich bin|bin ich|wir sind) (?:damit )?einverstanden|damit bin ich einverstanden"
+    rf"|einverstanden|ich stimme (?:dem |{_THE_RECORDING} )?zu"
+    # Without its question mark, "Dürfen Sie das aufnehmen?" must not count as a yes.
+    rf"|(?:(?:das )?sie (?:dürfen|können)|das (?:dürfen|können) sie) {_WILLINGLY}"
+    r"(?:aufnehmen|aufzeichnen|weiteraufnehmen|weiteraufzeichnen)"
+    rf"|(?:nehmen|zeichnen) sie {_WILLINGLY}(?:ruhig|gerne?|bitte) {_WILLINGLY}auf"
+    rf"|bitte (?:nehmen|zeichnen) sie {_WILLINGLY}auf"
+    rf"|{_THE_RECORDING} (?:darf|kann) (?:gerne? |ruhig )*(?:weiter ?)?laufen"
+    rf"|{_THE_RECORDING} ist (?:für mich )?(?:okay|ok|in ordnung|kein problem)"
+    rf"|von mir aus ist {_THE_RECORDING} (?:okay|ok|in ordnung|kein problem)"
+    rf"|mit {_THE_RECORDING} (?:habe ich|haben wir) (?:gar )?kein problem"
+    rf"|lassen sie {_THE_RECORDING} (?:gerne? |ruhig |bitte )*(?:weiter ?)?laufen"
+    rf"|(?:ich habe|wir haben) (?:gar )?nichts gegen {_THE_RECORDING}(?: einzuwenden)?"
+    rf"|gegen {_THE_RECORDING} (?:habe ich|haben wir) (?:gar )?nichts(?: einzuwenden)?"
+)
+_BESIDE_A_YES = (  # Polite and harmless, but too little on its own.
+    r"danke|vielen dank|bitte|(?:sehr )?gerne?|okay|ok|gut|sehr gut|klar|alles klar|genau|sicher"
+    r"|weiter|in ordnung|(?:das ist |das ist gar )?kein problem"
+    r"|das (?:ist|geht) (?:für mich )?(?:okay|ok|gut|in ordnung|klar)|das (?:passt|geht)"
+    r"|(?:ich habe )?nichts dagegen|dagegen habe ich nichts"
+)
+_PERMISSION = re.compile(
+    rf"(?:(?:{_BESIDE_A_YES}) )*(?:{_FULL_YES})(?: (?:{_FULL_YES}|{_BESIDE_A_YES}))*"
+)
+_IT = r"(?:es|das|dies|alles|sie|die aufnahme|die aufzeichnung|den mitschnitt)"
+_NOW = (
+    r"(?:bitte|jetzt|sofort|damit|lieber|sein|doch|einfach|mit der aufnahme|mit der aufzeichnung)"
+)
+_ASIDE = r"danke|bitte|hm|also|doch|warten sie|(?:einen )?(?:kleinen )?moment"
+_REFUSES = re.compile(
+    rf"(?:(?:ja|nein|nee|nö|okay|gut|einverstanden|kein problem|{_ASIDE}) )*(?:"
+    rf"(?:hört|hör|hören sie) (?:{_NOW} )*auf(?: {_NOW})*|stopp?|aufhören|beenden|stoppen|löschen"
+    rf"|(?:löschen|stoppen|beenden|unterbrechen|pausieren) sie (?:{_NOW} )*{_IT}(?: {_NOW})*"
+    rf"|(?:machen|schalten|stellen) sie (?:{_NOW} )*{_IT} (?:{_NOW} )*(?:aus|ab)"
+    rf"|lassen sie (?:{_NOW} )*das(?: {_NOW})*|(?:bitte|lieber|besser) nicht|auf keinen fall"
+    r"|(?:das|es) (?:möchte|will) ich nicht|ich (?:möchte|will) (?:das|es) (?:lieber )?nicht"
+    r"|ich bin (?:damit )?nicht einverstanden|ich bin dagegen|ich stimme (?:dem )?nicht zu"
+    r"|ich (?:möchte|will) nicht (?:mehr )?aufgenommen werden)"
+)
+_ONLY_NO = re.compile(rf"(?:(?:{_ASIDE}) )*(?:nein|nee|nö)(?: (?:nein|nee|nö|{_ASIDE}))*")
+# These hold a "not" without being a no.
+_NOT_A_NO = re.compile(
+    r"\bweiß (?:ich )?(?:\w+ )?nicht\b|\bnicht (?:ganz |so )?sicher\b"
+    r"|\b(?:warum|wieso) (?:auch |denn )?nicht\b"
+    r"|\bnicht (?:ganz |richtig |gut )?(?:verstanden|verstehen|hören)\b|\bkeine ahnung\b"
+    r"|\b(?:verstehe|höre) (?:\w+ ){0,3}nicht\b",
+    re.I,
+)
 _LOOSE_TIME = re.compile(
     r"\b(?:\w*vormittag\w*|\w*nachmittag\w*|\w*abends?|früh\w*|mittags?|woche\w*|monat\w*"
     r"|(?:am|den|der) (?:\d+|\w+ten)|\d+\.)(?!\w)",
@@ -234,7 +304,7 @@ def is_refusal(text: str) -> bool:
 
 
 def _mentions_recording(text: str) -> bool:
-    if _RECORDING.search(text) or _SPLIT_VERB.search(text):
+    if _RECORDING.search(text) or _RECORDED.search(text) or _SPLIT_VERB.search(text):
         return True
     # A supplier or an appointment only explains the words of its own clause.
     return any(_means_this_call(part) for part in (text, *re.split(r"[.,:;!?]", text)))
@@ -250,11 +320,20 @@ def _means_this_call(text: str) -> bool:
 
 def withdraws_recording(text: str) -> bool:
     """A clear wish to end the recording or to take the consent back."""
-    text = _OTHERS_CONSENT.sub(" ", _NO_OBJECTION.sub(" ", text))
-    if _REVOKE.search(text) or _MICROPHONE_OFF.search(text):
+    text = _OTHERS_CONSENT.sub(" ", _NOT_A_NO.sub(" ", _NO_OBJECTION.sub(" ", text)))
+    revoked = _REVOKE.search(text) and not _BUSINESS.search(text)
+    if (revoked or _MICROPHONE_OFF.search(text)) and not _ABOUT_THE_PAST.search(text):
         return True
-    ends = _STOP.search(text) or _SWITCH_OFF.search(text)
-    return bool(ends) and _mentions_recording(text)
+    if not _mentions_recording(text):
+        return False
+    for part in _PART.split(text):
+        left = _LEAVE_THE_RECORDING.search(part) and not _LET_IT_RUN.search(part)
+        ends = bool(left or _STOPS_IT.search(part) or _SWITCH_OFF.search(part))
+        if ends and not _NEGATED.search(part):  # "You need not stop" is asked about.
+            return True
+        if not ends and _FORBIDS.search(part) and _mentions_recording(part):
+            return True
+    return False
 
 
 def doubts_recording(text: str) -> bool:
@@ -264,20 +343,36 @@ def doubts_recording(text: str) -> bool:
     text = _OTHERS_CONSENT.sub(" ", text)
     if _DISAGREES.search(text) and not _BUSINESS.search(text):
         return True
-    plain = _NO_OBJECTION.sub(" ", text)
-    fine = (plain != text or _FINE.search(text)) and not _UNEASY.search(plain)
-    return _mentions_recording(text) and not fine
+    # A polite "okay" beside it does not count: only a sentence that approves of it as a whole.
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    return any(_mentions_recording(s) and not agrees_to_recording(s) for s in sentences)
 
 
 def agrees_to_recording(text: str) -> bool:
-    """A yes to the question whether the recording may go on, and nothing else."""
-    if re.search(r"\blassen\b", text, re.I) and not re.search(r"\blaufen\b", text, re.I):
-        return False  # "Lassen Sie das" asks to stop.
-    return _only_yes(text, _GO_ON_RECORDING)
+    """A full yes to the question whether the recording may go on, and nothing else."""
+    words = " ".join(re.findall(r"\w+", text.lower()))
+    return "?" not in text and len(words.split()) <= 18 and bool(_PERMISSION.fullmatch(words))
+
+
+def refuses_recording(text: str) -> bool:
+    """A no to that question, also behind a polite yes: "Ja, hören Sie auf".
+
+    Like a yes, it has to be a whole known sentence. Anything else is asked about again.
+    """
+    parts = [" ".join(re.findall(r"\w+", part.lower())) for part in _PART.split(text)]
+    said = any(_REFUSES.fullmatch(part) for part in parts)
+    said = said or _ONLY_NO.fullmatch(" ".join(part for part in parts if part))
+    return bool(said or withdraws_recording(text) or is_refusal(_NO_OBJECTION.sub(" ", text)))
+
+
+def asks_to_wait(text: str) -> bool:
+    return bool(_WAIT.search(text))
 
 
 def is_clear_yes(text: str) -> bool:
     """A short yes without any doubt, condition or question."""
+    if asks_to_wait(text):
+        return False
     plain = _STRONG_YES.sub(" ", text)
     return bool(_YES.search(text)) and not _DOUBT.search(plain) and len(text.split()) <= 14
 
@@ -328,9 +423,25 @@ def _word_number(word: str) -> int | None:
     return None
 
 
+_PEOPLE = re.compile(
+    r" (?:(?:der|unserer|feste|aktive) )?"
+    r"(?:leute|personen|menschen|köpfe|mitarbeit\w*|beschäftigt\w*|kolleg\w*"
+    r"|angestellt\w*)\b"
+)
+# fmt: off
+_ONLY_COUNTS = {
+    "wir", "sind", "es", "das", "so", "etwa", "rund", "circa", "ca", "ungefähr", "knapp", "über",
+    "fast", "mehr", "als", "insgesamt", "zusammen", "bei", "uns", "hier", "im", "in", "büro",
+    "haus", "um", "die", "am", "an", "vor", "ort", "standort", "ja", "also", "wohl", "arbeiten",
+    "tag", "haben", "würde", "ich", "sagen", "schätze",
+}
+# fmt: on
+
+
 def people_mentioned(text: str) -> set[int]:
-    """Whole numbers in the statement, without percentages, times of day and periods."""
-    text = re.sub(r"(?<=\d)\.(?=\d{3}\b)", "", text.lower())
+    """Whole numbers in the statement, without percentages, times of day, years and periods."""
+    text = without_years(text.lower(), _PEOPLE, _ONLY_COUNTS)
+    text = re.sub(r"(?<=\d)\.(?=\d{3}\b)", "", text)
     text = re.sub(r"\S+\s?(?:%|€|(?:prozent|uhr|euro)\b)", " ", text)
     text = re.sub(r"\b(?:seit|jahr|anno) (?:19|20)\d\d\b", " ", text)
     text = re.sub(
@@ -342,7 +453,7 @@ def people_mentioned(text: str) -> set[int]:
     numbers = {int(n) for n in re.findall(r"(?<![\d,.])\d{1,6}(?![\d,])", text)}
     # "ein" and "eine" are articles far more often than a number of people.
     words = (_word_number(w) for w in re.findall(r"[a-zäöüß]+", text) if w not in ("ein", "eine"))
-    return numbers | {n for n in words if n is not None}
+    return numbers | {n for n in words if n is not None and not 1900 <= n < 2000}
 
 
 _MONTH = "|".join(MONTHS)
@@ -361,6 +472,21 @@ _DATE = re.compile(
     rf"\b(\d{{1,2}})\. ?(?:({_MONTH})\b|(\d{{1,2}})\b\.?)(?:[ ,]{{0,2}}(\d{{4}})|(\d\d))?(?!\d)"
 )
 _DAY_ONLY = re.compile(rf"\b(?:am|den|der|dem|zum|(?:{'|'.join(DAYS)}),?) (\d{{1,2}})\.(?!\d)")
+# "Until ten o'clock" is a limit, no appointment.
+_CLOCK = r"(?:(?:um|gegen) )?(?:halb \w+|\d{1,2}:\d\d|\d{1,2}(?:\.\d\d)? ?uhr|[a-zäöüß]+ uhr)\b"
+_LIMIT = re.compile(
+    rf"\b(?:bis|ab|nach|vor|spätestens|frühestens) {_CLOCK}"
+    rf"|\b(?:ab|nach|vor|spätestens|frühestens) (?:(?:am|dem) )?(?:{'|'.join(DAYS)})\b"
+)
+_UNTIL = re.compile(
+    rf"\bbis (?:(?:zum|um|nächsten|kommenden) )*(?:\d|(?:{'|'.join([*DAYS, *_UNITS[1:]])})\b)"
+)
+# "Fine, see you on Tuesday" ("bis Dienstag") is a goodbye. It ends the sentence.
+_SEE_YOU = re.compile(
+    r"(?:\bdann|\b(?:passt|einverstanden|abgemacht|ordnung|gut|dank|danke|wir|klar|perfekt|prima"
+    rf"|super)\s*[,.!]) bis (?:(?:zum|nächsten|kommenden) )?(?:{'|'.join(DAYS)})"
+    rf"(?:[ ,]+(?:dem|den|der|um|uhr|halb|\d[\d.:]*|{'|'.join([*MONTHS, *_UNITS[1:]])}))*\s*[.!]*$"
+)
 _CONTRAST = re.compile(r"\b(?:nicht|kein\w*|statt\w*|sondern|lieber|besser)\b")
 
 
@@ -437,6 +563,7 @@ def read_time(text: str, current: dt.datetime, today: dt.date) -> NamedTime:
     days, weekdays = _relative_days(text, current.date(), today)
     times, rest = _take_times(text)
     dates, wrong, rest = _take_dates(rest, current.date(), today)
+    wrong = wrong or bool(_LIMIT.search(text) or _UNTIL.search(_SEE_YOU.sub(" ", text)))
     words = re.findall(r"[a-zäöüß]+", rest)
     leftover = bool(re.search(r"\d", rest)) or any(
         _word_number(word) is not None for word in words if word not in ("ein", "eine")
@@ -455,3 +582,27 @@ def slot_words(slot: dt.datetime) -> str:
 def price_words(low_cents: int, high_cents: int) -> str:
     low, high = (divmod(cents, 100) for cents in (low_cents, high_cents))
     return " bis ".join(f"{euros} Euro {cents:02}" for euros, cents in (low, high))
+
+
+_ASKS = re.compile(
+    r"\?|\b(?:wer|wie\w*|wann|wo|woher|womit|wofür|warum|weshalb|ob|welch\w*|wissen|wüsst\w*)\b"
+    r"|\b(?:frag\w*|preis\w*|kost\w*|interessier\w*|sie|ihnen|ihr\w*|man)\b"
+    r"|\b(?:und|aber|oder|nur)\s\w+\s(?:es|das|wir)\b",
+    re.I,
+)
+_ABOUT_US = re.compile(r"\b(?:wir|uns|unser\w*|ich|mir|bei uns)\b", re.I)
+_ASKS_FIRST = re.compile(r"^(?:was|\w+(?:en|n|nd|e)\s(?:wir|ich)|(?:ist|hat|geht|gibt)\s)", re.I)
+_STOPGAP = re.compile(r"(?:ja|nein|also|na ja|naja|hm+|äh+m*|genau|gut|nun|ach|okay|ok)", re.I)
+
+
+def may_ask(text: str) -> bool:
+    """Whether this can be more than an answer about the own office.
+
+    In doubt it can: speech recognition loses question marks. So every part must speak about
+    "us", and none may address the caller or begin like a question.
+    """
+    parts = [part.strip() for part in re.split(r"[.!;,:]", text)]
+    parts = [part for part in parts if part and not _STOPGAP.fullmatch(part)]
+    return bool(_ASKS.search(text)) or not all(
+        _ABOUT_US.search(part) and not _ASKS_FIRST.match(part) for part in parts
+    )

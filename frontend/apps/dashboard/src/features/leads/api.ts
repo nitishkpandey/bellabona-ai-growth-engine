@@ -28,6 +28,28 @@ export interface EmployerRow {
   qualified: boolean;
 }
 
+/** Why an employer stands where it does, as saved with the run. */
+export interface TopEmployer {
+  id: number;
+  rank: number;
+  name: string;
+  state: string;
+  points: number;
+  /** How many have the same points and as many open questions, this one included. */
+  tied: number;
+  /** The one or two that earned most. Empty for a run from before reasons were saved. */
+  facts: {
+    factor: string;
+    points: number;
+    max: number;
+    text: string;
+    source: string | null;
+    date: string | null;
+  }[];
+  gap: string | null;
+  also: string[];
+}
+
 export interface Evidence {
   field: string;
   value: string;
@@ -79,6 +101,7 @@ export interface RunAnswer extends Frame {
   warning: string;
   settings: { name: string; value: string }[];
   employers: EmployerRow[];
+  top: TopEmployer[] | null;
 }
 
 export interface EmployerAnswer extends Frame {

@@ -6,6 +6,7 @@ import json
 import math
 import re
 import shutil
+import tempfile
 import time
 import uuid
 from collections import Counter
@@ -28,6 +29,7 @@ from engines.creative_engine.templates.shared import Film, Sheet
 from inbound.models import identifier
 
 from .copywriter import (
+    LANGUAGES,
     BriefProblem,
     Creative,
     as_content,
@@ -56,18 +58,10 @@ INDEX_FILES = re.compile(
 PER_SHEET = 6
 INDEX_FIELDS = {"batch", "campaign", "note", "human_review", "creatives"}
 MEDIA = re.compile(r"static\.png|slide-[1-9]\d*\.png|video\.mp4")
+NOTES = {load_settings("gallery", language)["note"] for language in LANGUAGES}
 CSV_FIELDS = [
     *("creative_id", "story", "persona", "angle", "hook", "format", "platform", "cta", "files"),
     *("automatic_check", "human_review", "texts_to_check", "tracking_parameter"),
-]
-NOTE = "Entwürfe für eine Fallstudie. Nicht veröffentlicht und nicht von Bella&Bona freigegeben."
-HUMAN_REVIEW = [
-    "Rechtschreibung, Ton und Witz der Texte",
-    "Ob jede Aussage stimmt, auch in Bildern und zwischen den Zeilen",
-    "Ob Farben, Schrift und Name so verwendet werden dürfen",
-    "Ob der Preis mit oder ohne Mehrwertsteuer gilt",
-    "Ob Bella&Bona am Zielort liefert",
-    "Ob sich die Ideen wirklich unterscheiden und der Film verständlich ist",
 ]
 
 
@@ -119,7 +113,7 @@ def last_run(folder: Path) -> dict[str, dict]:
         raise BriefProblem(f"{refused}.")
     try:
         data = json.loads(index.read_text(encoding="utf-8"))
-        if set(data) != INDEX_FIELDS or data["note"] != NOTE:
+        if set(data) != INDEX_FIELDS or data["note"] not in NOTES:
             raise ValueError("not an index of this studio")
         entries = {entry["creative_id"]: entry for entry in data["creatives"]}
         files = set().union(*(_own_files(entry) for entry in entries.values()))
@@ -266,12 +260,47 @@ def make_batch(
             raise BriefProblem("; ".join(problems))
         sheets = _contact_sheet(work, entries)
         shutil.copyfile(brief, work / "brief.json")
-        report = _report(entries, time.monotonic() - started)
-        _write_index(work, batch, campaign, entries, report, sheets)
+        language = _language(creatives)
+        report = _report(entries, time.monotonic() - started, language)
+        _write_index(work, batch, campaign["version"], entries, report, sheets, language)
         _install(work, folder)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return Result(folder, entries, time.monotonic() - started)
+
+
+def _language(creatives: list[Creative]) -> str:
+    """The gallery speaks the language of its ads. A mixed one is in German, as the campaign is."""
+    found = {creative.language for creative in creatives}
+    return found.pop() if len(found) == 1 else "de"
+
+
+def correct_gallery(output: str, default_cta: str) -> bool:
+    """Galleries of English ads used to be in German. This writes only their page and lists again.
+
+    The ads, their fingerprints and what was approved stay as they are.
+    """
+    folder = output_folder(output)
+    if not last_run(folder):
+        return False
+    _, creatives = read_batch(folder / "brief.json", default_cta)
+    language = _language(creatives)
+    data = json.loads((folder / "index.json").read_text(encoding="utf-8"))
+    if data["note"] == load_settings("gallery", language)["note"]:
+        return False
+    report = json.loads((folder / "quality_report.json").read_text(encoding="utf-8"))
+    report["not_checked_automatically"] = load_settings("gallery", language)["human_review"]
+    sheets = sorted(path.name for path in folder.glob("contact_sheet*.png"))
+    sheets = [name for name in ("overview.png",) if (folder / name).is_file()] + sheets
+    with tempfile.TemporaryDirectory(dir=folder.parent, prefix=f".{output}-") as work:
+        new = Path(work)
+        _write_index(
+            new, data["batch"], data["campaign"], data["creatives"], report, sheets, language
+        )
+        # The index last: it says whether this is done, also after an interruption.
+        for path in sorted(new.iterdir(), key=lambda path: path.name == "index.json"):
+            path.replace(folder / path.name)
+    return True
 
 
 def _make(
@@ -386,7 +415,7 @@ def _contact_sheet(root: Path, entries: list[dict]) -> list[str]:
     return names
 
 
-def _report(entries: list[dict], seconds: float) -> dict:
+def _report(entries: list[dict], seconds: float, language: str) -> dict:
     """What was made, what was refused, how long it took and what it cost."""
     good = [entry for entry in entries if entry["approved"]]
     return {
@@ -408,18 +437,25 @@ def _report(entries: list[dict], seconds: float) -> dict:
             "note": "Drawn on this computer. Electricity and working time are not measured.",
         },
         "measured": {entry["creative_id"]: entry["measured"] for entry in good},
-        "not_checked_automatically": HUMAN_REVIEW,
+        "not_checked_automatically": load_settings("gallery", language)["human_review"],
     }
 
 
 def _write_index(
-    root: Path, batch: str, campaign: dict, entries: list[dict], report: dict, sheets: list[str]
+    root: Path,
+    batch: str,
+    campaign: str,
+    entries: list[dict],
+    report: dict,
+    sheets: list[str],
+    language: str,
 ) -> None:
+    words = load_settings("gallery", language)
     data = {
         "batch": batch,
-        "campaign": campaign["version"],
-        "note": NOTE,
-        "human_review": HUMAN_REVIEW,
+        "campaign": campaign,
+        "note": words["note"],
+        "human_review": words["human_review"],
         "creatives": entries,
     }
     for name, content in (("index", data), ("quality_report", report)):
@@ -431,5 +467,13 @@ def _write_index(
         for entry in entries:
             texts = " | ".join(entry["texts_to_check"])
             table.writerow({**entry, "files": " ".join(entry["files"]), "texts_to_check": texts})
-    page = render_to_string("creative/index.html", {**data, "report": report, "sheets": sheets})
+    seconds = str(report["seconds"])
+    summary = words["passed"].format(
+        passed=report["passed_automatic_checks"],
+        requested=report["requested"],
+        seconds=seconds.replace(".", ",") if language == "de" else seconds,
+        reused=report["reused"],
+    )
+    shown = {"sheets": sheets, "words": words, "summary": summary, "language": language}
+    page = render_to_string("creative/index.html", {**data, **shown})
     (root / "index.html").write_text(page, encoding="utf-8")

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="de">
+<html lang="{{ language }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Anzeigen {{ batch }}</title>
+<title>{{ words.title }} {{ batch }}</title>
 <style>
 body { font: 1rem/1.5 Figtree, system-ui, sans-serif; color: #141414; max-width: 72rem; margin: 2rem auto; padding: 0 1rem; }
 section { border-top: 2px solid #043020; padding: 1rem 0 2rem; }
@@ -15,26 +15,26 @@ dt { font-weight: 600; } dd { margin: 0; }
 </style>
 </head>
 <body>
-<h1>Anzeigen {{ batch }}</h1>
-<p>{{ note }} Kampagne {{ campaign }}. Texte dazu: <a href="brief.json">Briefing</a>. Daten: <a href="index.csv">Tabelle</a>, <a href="index.json">JSON</a>, <a href="quality_report.json">Prüfbericht</a>.</p>
-<p>{{ report.passed_automatic_checks }} von {{ report.requested }} Anzeigen haben die automatische Prüfung bestanden. Kein Mensch hat sie bisher freigegeben. Erstellt in {{ report.seconds }} Sekunden, {{ report.reused }} davon unverändert übernommen, ohne bezahlte Dienste.</p>
-<p>Übersichten: {% for sheet in sheets %}<a href="{{ sheet }}">{{ sheet }}</a> {% endfor %}</p>
-<h2>Muss noch ein Mensch prüfen</h2>
+<h1>{{ words.title }} {{ batch }}</h1>
+<p>{{ note }} {{ words.campaign }} {{ campaign }}. {{ words.texts }} <a href="brief.json">{{ words.brief }}</a>. {{ words.data }} <a href="index.csv">{{ words.table }}</a>, <a href="index.json">JSON</a>, <a href="quality_report.json">{{ words.report }}</a>.</p>
+<p>{{ summary }}</p>
+<p>{{ words.sheets }} {% for sheet in sheets %}<a href="{{ sheet }}">{{ sheet }}</a> {% endfor %}</p>
+<h2>{{ words.to_review }}</h2>
 <ul>{% for item in human_review %}<li>{{ item }}</li>{% endfor %}</ul>
 {% for ad in creatives %}
 <section id="{{ ad.creative_id }}">
 <h2>{{ ad.creative_id }}</h2>
 <dl>
-<dt>Prüfung</dt><dd{% if not ad.approved %} class="rejected"{% endif %}>{% if ad.approved %}Automatische Prüfung bestanden, menschliche Prüfung offen{% else %}Abgelehnt: {{ ad.reasons|join:"; " }}{% endif %}</dd>
+<dt>{{ words.check }}</dt><dd{% if not ad.approved %} class="rejected"{% endif %}>{% if ad.approved %}{{ words.check_passed }}{% else %}{{ words.check_failed }} {{ ad.reasons|join:"; " }}{% endif %}</dd>
 <dt>Persona</dt><dd>{{ ad.persona }}</dd>
-<dt>Idee</dt><dd>{{ ad.angle }}</dd>
-<dt>Aufhänger</dt><dd>{{ ad.hook }}</dd>
+<dt>{{ words.idea }}</dt><dd>{{ ad.angle }}</dd>
+<dt>{{ words.hook }}</dt><dd>{{ ad.hook }}</dd>
 <dt>Format</dt><dd>{{ ad.format }}, {{ ad.platform }}</dd>
-<dt>Aufforderung</dt><dd>{{ ad.cta }}</dd>
-<dt>Ohne Quelle, bitte prüfen</dt><dd>{% for text in ad.texts_to_check %}{{ text }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>
+<dt>{{ words.cta }}</dt><dd>{{ ad.cta }}</dd>
+<dt>{{ words.without_source }}</dt><dd>{% for text in ad.texts_to_check %}{{ text }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>
 <dt>Tracking</dt><dd><code>{{ ad.tracking_parameter }}</code></dd>
 </dl>
-{% if ad.approved %}<div class="files">{% for file in ad.files %}<a href="{{ file|urlencode }}">{% if ad.format == "video" %}<video preload="metadata" src="{{ file|urlencode }}" controls muted playsinline></video>{% else %}<img src="{{ file|urlencode }}" alt="{{ ad.hook }}, Bild {{ forloop.counter }}">{% endif %}</a>{% endfor %}</div>{% endif %}
+{% if ad.approved %}<div class="files">{% for file in ad.files %}<a href="{{ file|urlencode }}">{% if ad.format == "video" %}<video preload="metadata" src="{{ file|urlencode }}" controls muted playsinline></video>{% else %}<img src="{{ file|urlencode }}" alt="{{ ad.hook }}, {{ words.picture }} {{ forloop.counter }}">{% endif %}</a>{% endfor %}</div>{% endif %}
 </section>
 {% endfor %}
 </body>

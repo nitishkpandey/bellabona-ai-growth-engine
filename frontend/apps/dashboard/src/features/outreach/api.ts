@@ -14,6 +14,8 @@ export interface DraftRow {
 
 export interface Sequence {
   employer: string;
+  /** The place in the saved order, only when the page shows one run. */
+  rank: number | null;
   city: string;
   persona: string;
   preview: boolean;
@@ -53,6 +55,8 @@ export interface Draft extends DraftRow {
 export interface SequencesAnswer extends Frame {
   total: number;
   sequences: Sequence[];
+  /** Employers among the first ten of the run that have no draft in it. */
+  without_drafts: { rank: number; employer: string; reason: string }[];
 }
 
 export interface DraftAnswer extends Frame {

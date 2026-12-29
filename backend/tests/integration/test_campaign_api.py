@@ -73,7 +73,7 @@ def test_the_documented_answer(filled, admin_client):  # noqa: F811
         "drafts": 18,
         "qualified": 0,
     }
-    more = {"saved_at", "synthetic", "notes", "employers", "forecast", "links"}
+    more = {"research", "saved_at", "synthetic", "notes", "employers", "forecast", "links"}
     assert set(campaign) == set(core(campaign)) | more
 
 

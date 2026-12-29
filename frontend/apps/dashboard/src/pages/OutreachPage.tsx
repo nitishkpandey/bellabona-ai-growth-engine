@@ -11,7 +11,7 @@ function asked(): string {
   return [
     target && t("for {target}", { target }),
     query.has("employer") && t("for one employer"),
-    query.has("run") && t("first written in one saved run"),
+    query.has("run") && t("of one saved run, in its order"),
   ]
     .filter(Boolean)
     .join(", ");
@@ -25,7 +25,7 @@ export function OutreachPage() {
       list="sequences"
       title={() => t("Outreach drafts")}
     >
-      {({ sequences, total }) => {
+      {({ sequences, total, without_drafts }) => {
         const narrowed = asked();
         return (
           <>
@@ -47,6 +47,20 @@ export function OutreachPage() {
                 <a href="/dashboard/">{t("Open the overview")}</a>
               </p>
             )}
+            {without_drafts.length > 0 && (
+              <div className="note">
+                <p>
+                  <b>{t("Among the first ten, but without drafts:")}</b>
+                </p>
+                <ul>
+                  {without_drafts.map(({ rank, employer, reason }) => (
+                    <li key={rank}>
+                      {rank}. {employer}: {reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {sequences.map((sequence) => (
               <OneSequence key={sequence.drafts[0]?.id} sequence={sequence} />
             ))}
@@ -65,14 +79,17 @@ export function OutreachPage() {
 
 /** The first message that still needs a decision. The other steps are one click away. */
 function OneSequence({ sequence }: { sequence: Sequence }) {
-  const { employer, city, persona, preview, to_role, synthetic, drafts } = sequence;
+  const { employer, rank, city, persona, preview, to_role, synthetic, drafts } = sequence;
   const next = drafts.find(({ status }) => status === "pending") ?? drafts[0];
   const others = drafts.filter((draft) => draft !== next);
   const approved = drafts.filter(({ status }) => status === "approved").length;
   const rejected = drafts.filter(({ status }) => status === "rejected").length;
   return (
     <section className="sequence">
-      <h2>{employer}</h2>
+      <h2>
+        {rank !== null && `${rank}. `}
+        {employer}
+      </h2>
       <p>
         {city}, {persona}.{synthetic && ` ${t("Invented example.")}`}
         {preview && ` ${t("Internal preview: not a qualified lead.")}`}

@@ -1,0 +1,29 @@
+{
+  "note": "Drafts for a case study. Not published and not approved by Bella&Bona.",
+  "human_review": [
+    "Spelling, tone and wit of the texts",
+    "Whether every claim is true, also in pictures and between the lines",
+    "Whether colours, font and name may be used like this",
+    "Whether the price includes VAT",
+    "Whether Bella&Bona delivers at the destination",
+    "Whether the ideas really differ and the film can be understood"
+  ],
+  "title": "Ads",
+  "campaign": "Campaign",
+  "texts": "Texts:",
+  "brief": "brief",
+  "data": "Data:",
+  "table": "table",
+  "report": "check report",
+  "passed": "{passed} of {requested} ads passed the automatic check. No person has approved them yet. Made in {seconds} seconds, {reused} of them taken over unchanged, without paid services.",
+  "sheets": "Overviews:",
+  "to_review": "A person still has to check",
+  "check": "Check",
+  "check_passed": "Passed the automatic check, review by a person open",
+  "check_failed": "Rejected:",
+  "idea": "Idea",
+  "hook": "Hook",
+  "cta": "Call to action",
+  "without_source": "Without a source, please check",
+  "picture": "picture"
+}

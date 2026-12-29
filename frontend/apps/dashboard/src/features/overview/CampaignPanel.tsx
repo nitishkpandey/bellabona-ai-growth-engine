@@ -1,6 +1,8 @@
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 import { Nobody } from "../../components/Nobody";
+import { NoResearch } from "../../components/NoResearch";
 import { StaffForm } from "../../components/StaffForm";
 import { Synthetic } from "../../components/Synthetic";
 import { EmployerTable } from "../../components/tables/EmployerTable";
@@ -79,6 +81,7 @@ function SavedRun({ campaign }: { campaign: SavedCampaign }) {
 }
 
 function NoSavedRun({ campaign }: { campaign: Campaign }) {
+  if (!campaign.research) return <NoResearch />;
   return (
     <>
       <p className="lead">{t("No saved run for this city and persona yet.")}</p>
@@ -94,9 +97,20 @@ function NoSavedRun({ campaign }: { campaign: Campaign }) {
   );
 }
 
+const newNumber = () => crypto.randomUUID();
+
 function Rank({ campaign, action, main }: { campaign: Campaign; action: string; main: boolean }) {
+  // The same number for a double click or a repeated request, so the server makes one run.
+  const [request, setRequest] = useState(newNumber);
+  useEffect(() => {
+    // Somebody who goes back to this page and clicks again wants another run.
+    const back = (event: PageTransitionEvent) => event.persisted && setRequest(newNumber());
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
   return (
     <StaffForm action={action}>
+      <input type="hidden" name="request" value={request} />
       <button className={main ? "main" : undefined}>
         {t("Rank and draft for {city}, {persona}", {
           city: campaign.city,

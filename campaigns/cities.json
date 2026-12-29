@@ -1,0 +1,21 @@
+{
+  "Augsburg": {"region": "Schwaben", "map": "bayern/schwaben"},
+  "Bamberg": {"region": "Oberfranken", "map": "bayern/oberfranken"},
+  "Berlin": {"region": "Berlin", "map": "berlin"},
+  "Bremen": {"region": "Bremen", "map": "bremen"},
+  "Dortmund": {"region": "Arnsberg-Regbez", "map": "nordrhein-westfalen/arnsberg-regbez"},
+  "Dresden": {"region": "Sachsen", "map": "sachsen"},
+  "Düsseldorf": {"region": "Düsseldorf-Regbez", "map": "nordrhein-westfalen/duesseldorf-regbez"},
+  "Erlangen": {"region": "Mittelfranken", "map": "bayern/mittelfranken"},
+  "Frankfurt am Main": {"region": "Hessen", "map": "hessen"},
+  "Fürth": {"region": "Mittelfranken", "map": "bayern/mittelfranken"},
+  "Hamburg": {"region": "Hamburg", "map": "hamburg"},
+  "Hannover": {"region": "Niedersachsen", "map": "niedersachsen"},
+  "Köln": {"region": "Köln-Regbez", "map": "nordrhein-westfalen/koeln-regbez"},
+  "Leipzig": {"region": "Sachsen", "map": "sachsen"},
+  "München": {"region": "Oberbayern", "map": "bayern/oberbayern"},
+  "Nürnberg": {"region": "Mittelfranken", "map": "bayern/mittelfranken"},
+  "Regensburg": {"region": "Oberpfalz", "map": "bayern/oberpfalz"},
+  "Stuttgart": {"region": "Stuttgart-Regbez", "map": "baden-wuerttemberg/stuttgart-regbez"},
+  "Würzburg": {"region": "Unterfranken", "map": "bayern/unterfranken"}
+}

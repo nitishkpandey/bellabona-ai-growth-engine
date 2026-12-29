@@ -137,7 +137,9 @@ def test_an_unclear_answer_about_the_recording_is_no_consent(talk, language, unc
     talk.agree()
     talk.say(pick(language, "Are you recording this?", "Zeichnen Sie das auf?"), None)
     assert talk.call.state["paused"]
-    talk.say(pick(language, *unclear), None)
+    for _ in range(3):  # Asked again twice, and nothing is kept without a yes.
+        assert (talk.call.outcome, talk.call.state["paused"]) == ("open", True)
+        talk.say(pick(language, *unclear), None)
     assert talk.call.outcome == "consent_withdrawn"
 
 
@@ -156,11 +158,21 @@ def test_do_not_hang_up_is_no_consent_to_go_on_recording(talk, language):
 STAY_AND_YES = [("Yes, please stay on the line.", "Ja, bleiben Sie dran.")]
 
 
-@pytest.mark.parametrize("said", [*STAY_AND_YES, ("Sure, hold on.", "Ja, Moment.")])
+@pytest.mark.parametrize("said", STAY_AND_YES)
 def test_a_yes_to_staying_is_no_consent_to_record(talk, language, said):
     talk.agree()
     talk.say(pick(language, "Are you recording this?", "Zeichnen Sie das auf?"), None)
     talk.say(pick(language, *said), None)
+    assert (talk.call.outcome, talk.call.state["paused"]) == ("open", True)
+
+
+def test_asking_to_wait_is_no_consent_and_the_question_comes_again(talk, language):
+    talk.agree()
+    question = talk.say(pick(language, "Are you recording this?", "Zeichnen Sie das auf?"), None)
+    reply = talk.say(pick(language, "Sure, hold on.", "Ja, Moment."), None)
+    assert reply.endswith(question)
+    assert (talk.call.outcome, talk.call.state["paused"]) == ("open", True)
+    talk.say(pick(language, "No.", "Nein."), None)
     assert talk.call.outcome == "consent_withdrawn"
 
 

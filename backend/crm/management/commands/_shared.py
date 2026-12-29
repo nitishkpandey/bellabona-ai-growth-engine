@@ -2,9 +2,8 @@ from django.core.exceptions import ValidationError
 from django.core.management import CommandError
 
 from crm.coverage import same_place
+from crm.examples import without_examples
 from crm.models import Campaign, CampaignRun, DataClass
-from crm.safety import EXAMPLE
-from discovery.models import Candidate
 
 
 def find_campaign(version: str | None) -> Campaign:
@@ -27,6 +26,7 @@ def find_run(run_id: str | None, version: str | None = None) -> CampaignRun:
             raise CommandError("No matching run. Use run_scoring first.")
         return run
     runs = CampaignRun.objects.filter(data_class=DataClass.RESEARCH)
+    runs = without_examples(runs, "results__site_ref")
     if not runs.exists():
         raise CommandError("No research run found. Use run_scoring first.")
     campaign = find_campaign(version)
@@ -36,13 +36,3 @@ def find_run(run_id: str | None, version: str | None = None) -> CampaignRun:
             return run
     target = ", ".join(getattr(campaign, name) for name in names)
     raise CommandError(f"No research run found for {target}. Use run_scoring first.")
-
-
-def refuse_examples() -> None:
-    """Real companies are never ranked beside the invented ones of an empty first start."""
-    if Candidate.objects.filter(candidate_id__startswith=EXAMPLE).exists():
-        raise CommandError(
-            "This database holds the invented example companies. Stop the app and rename the "
-            "file backend/var/crm.sqlite3 to keep it. Then run migrate, import_campaign and "
-            "this command again before the next start of ./dev."
-        )

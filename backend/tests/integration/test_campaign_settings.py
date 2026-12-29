@@ -54,7 +54,9 @@ def test_saving_changes_the_campaign_and_nothing_else(filled, admin_client):  # 
     assert answer["next"].startswith(("/dashboard/", "/admin/"))
     after = Campaign.objects.values().get()
     changed = {name for name in after if after[name] != before[name]}
-    assert changed == {"city", "persona", "region", "source_city", "source_region", "updated_at"}
+    area = {"region", "source_city", "source_region", "regional_extract", "candidate_source"}
+    assert changed == {"city", "persona", "updated_at"} | area  # The map belongs to the city.
+    assert after["regional_extract"].endswith("/bremen.html")
     assert (after["city"], after["region"], after["source_city"]) == ("Bremen",) * 3
     assert (CampaignRun.objects.count(), Draft.objects.count()) == (runs, drafts)
     assert LogEntry.objects.get().object_id == str(filled.pk)

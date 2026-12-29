@@ -74,7 +74,7 @@ uv run --offline python manage.py draft_sequences --folder my-sequences
 
 A voice agent talks to a person at this computer who plays an invented prospect, in German or in English. You choose the language before the call, and the page, the questions, the spoken replies and the result on the page follow it. Both languages use the same call: same consent, questions, objections, booking and CRM record. The CRM entry itself is always in English. There is no telephone, calendar or outside service. Speech recognition (Whisper), the language model (Qwen on Ollama) and the voice (Piper for German, the voice built into macOS for English) all run locally. If one voice is missing, the other language still works.
 
-Terminal 1, the language model on a private address:
+`./dev` starts the language model by itself if the speech tools are in `local/`. To start it by hand instead, use terminal 1 for the model on a private address:
 
 ```bash
 zsh ../local/local.sh
@@ -217,11 +217,12 @@ unset BACKEND_DB
 ```sh
 export BACKEND_DB="$PWD/var/my-city.sqlite3"   # a separate database is required
 uv run python manage.py migrate
-uv run python manage.py import_campaign my_city.json
-uv run python manage.py run_city --folder my-city
+uv run python manage.py import_campaign
+uv run python manage.py run_city --city München --folder my-city
 unset BACKEND_DB
 ```
 
+- `--city` takes a city of `campaigns/cities.json`, which names its region and its map. For a city that is not in the table, add one line there. The campaign moves to the city together with its first results. If the run fails, it stays where it was. Without `--city` the campaign's own city is used.
 - It reads 15 companies at a time and stops once `--limit` of them can get a draft, at the latest after `--sample` companies (60). Expect about 13 minutes for 60.
 - `--companies FILE` reads your own list instead of the map's companies. The columns are those of the hand-picked employers below. Places in nearby towns count if the map knows their distance and it is within the radius. Whatever is left out is named.
 - **Tested on 28 December 2026: no draft in any trial.** 60 small offices each in Nuremberg and Bremen, then a hand-picked list of 94 employers in and around Nuremberg. Of those 94, the ranking had a staff number for 4 and an HR or office contact for 8, and no employer had both. The command says so instead of guessing.

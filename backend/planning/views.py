@@ -1,8 +1,10 @@
 """Staff pages of the overview. The admin wraps them with its login."""
 
+from uuid import UUID
+
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import BadRequest, ValidationError
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.loader import render_to_string
@@ -21,12 +23,21 @@ from .refresh import refresh
 @permission_required(REFRESH, raise_exception=True)
 def refresh_campaign(request: HttpRequest, pk: int) -> HttpResponse:
     campaign = get_object_or_404(Campaign, pk=pk)
+    # The page gives each action a number of its own. A double click sends the same one twice.
+    number = request.POST.get("request")
     try:
-        done = refresh(campaign)
+        run_id = UUID(number) if number else None
+    except ValueError as error:
+        raise BadRequest("The number of this request is not valid.") from error
+    try:
+        done = refresh(campaign, run_id)
     except ValidationError as error:
         messages.error(request, "; ".join(error.messages))
         return redirect(overview_url(pk))
     target = f"{done.run.settings['city']}, {done.run.settings['persona']}"
+    if done.repeated:
+        messages.info(request, f"The run for {target} was already made. Nothing was added.")
+        return redirect(overview_url(pk))
     messages.info(request, f"New run for {target}, from research on file.")
     if done.batch:
         batch = done.batch

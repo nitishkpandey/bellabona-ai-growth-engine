@@ -20,7 +20,7 @@ def _active(place: str) -> Section | None:
 
 
 @register.inclusion_tag("planning/worknav.html", takes_context=True)
-def worknav(context, in_place: bool = False, note: str = "") -> dict:
+def worknav(context, in_place: bool = False) -> dict:
     """Only the sections this person may open. Nothing without a staff login.
 
     `in_place` is for a running call: another language must not load the page again.
@@ -42,7 +42,6 @@ def worknav(context, in_place: bool = False, note: str = "") -> dict:
     return {
         "links": links,
         "name": user.get_short_name() or user.get_username(),
-        "note": note,
         "in_place": in_place,
         "request": request,
     }

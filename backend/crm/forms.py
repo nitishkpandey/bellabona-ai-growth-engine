@@ -8,7 +8,8 @@ from django import forms
 from django.conf import settings
 from django.utils.text import slugify
 
-from .coverage import same_place
+from .coverage import same_place, use_map_of
+from .examples import without_examples
 from .importers import campaign_values
 from .language import decimal_mark, t_lazy
 from .models import Campaign, CampaignRun, DataClass
@@ -48,12 +49,14 @@ class WordsField(forms.CharField):
 
 def known_area(campaign: Campaign) -> tuple[str, str, str] | None:
     """Region, source city and source region of the newest usable research in this city."""
-    for found in campaign.discoveries.filter(coverage_warning=""):
+    usable = campaign.discoveries.filter(coverage_warning="")
+    for found in without_examples(usable, "candidates__candidate_id"):
         if same_place(found.city, campaign.city):
             return found.region, found.city, found.region
-    for run in CampaignRun.objects.filter(
+    runs = CampaignRun.objects.filter(
         campaign=campaign, coverage_warning="", data_class=DataClass.RESEARCH
-    ):
+    )
+    for run in without_examples(runs, "results__site_ref"):
         used = run.settings
         if same_place(used["city"], campaign.city):
             return used["region"], used["source_city"], used["source_region"]
@@ -67,6 +70,8 @@ def follow_city(form: forms.ModelForm) -> bool:
         return False
     if known := known_area(campaign):
         campaign.region, campaign.source_city, campaign.source_region = known
+        if not {"regional_extract", "candidate_source"} & set(form.changed_data):
+            use_map_of(campaign, campaign.city)
     return bool(known)
 
 

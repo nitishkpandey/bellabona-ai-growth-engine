@@ -271,6 +271,12 @@ class Contact(ValidatedModel):
     )
     source_url = web_url()
     checked_on = models.DateField()
+    named_in = models.ManyToManyField(
+        "Evidence",
+        editable=False,
+        related_name="people",
+        help_text="The evidence that names this person. It shows for which offices.",
+    )
 
     class Meta:
         ordering = ["company", "name"]
@@ -308,10 +314,12 @@ class Evidence(ValidatedModel):
         EXECUTIVE = "public_executive", "Public executive (role)"
         CONTACT = "public_contact", "Published contact (role)"
         MEAL_NOTE = "meal_note", "Lunch or canteen note"
+        CLOSED = "closed", "This office is closed (yes/no)"
 
     class Scope(models.TextChoices):
         SITE = "site", "This site"
         CITY = "city", "All sites in the city"
+        COMPANY = "company", "The company"
         GROUP = "group", "Company or group"
         UNSPECIFIED = "unspecified", "Not stated"
 
@@ -330,6 +338,7 @@ class Evidence(ValidatedModel):
         "delivery",
         "genuine_interest",
         "simulated_interest",
+        "closed",
     )
 
     site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="evidence")

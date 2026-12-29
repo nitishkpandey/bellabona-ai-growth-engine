@@ -19,7 +19,7 @@
 <section data-campaign="{{ item.campaign.pk|stringformat:"d" }}" data-city="{{ item.campaign.city }}" data-persona="{{ item.campaign.persona }}" data-run="{{ item.run.pk|default:"" }}">
 <h2>{{ item.campaign.city }}, {{ item.campaign.persona }}</h2>
 <p class="numbers"><a href="{% url "admin:crm_campaign_change" item.campaign.pk %}">{% t "Change city or persona" %}</a><a href="{% url "admin:campaign_launch_plan" item.campaign.pk %}">{% t "Launch plan" %}</a><a href="{% url "admin:crm_campaignrun_changelist" %}">{% t "All saved runs" %}</a></p>
-{% if overview.may_refresh %}<form method="post" action="{% url "admin:campaign_refresh" item.campaign.pk %}">{% csrf_token %}<button class="button">{% t "Rank and draft for {city}, {persona}" city=item.campaign.city persona=item.campaign.persona %}</button> {% t "Uses the research on file. Reads no website and sends nothing." %}</form>{% endif %}
+{% if overview.may_refresh %}<form method="post" action="{% url "admin:campaign_refresh" item.campaign.pk %}">{% csrf_token %}<input type="hidden" name="request" value="{{ item.request }}"><button class="button">{% t "Rank and draft for {city}, {persona}" city=item.campaign.city persona=item.campaign.persona %}</button> {% t "Uses the research on file. Reads no website and sends nothing." %}</form>{% endif %}
 {% if item.run %}
 <p>{% t "Showing the saved run" %} <a href="{% url "admin:crm_campaignrun_change" item.run.pk %}">{{ item.run.pk }}</a>, {{ item.run.created_at|date:"j M Y H:i" }}</p>
 {% if item.changed %}<p class="help">{% t "The campaign was changed after this run. Rank again to see results for its settings of today." %}</p>{% endif %}

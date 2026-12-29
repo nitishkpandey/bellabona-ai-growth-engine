@@ -19,11 +19,12 @@
 <div class="talk">
 <p id="missing" class="test" hidden></p>
 <p id="status" role="status">{{ words.microphone_off }}</p>
-{% if call.consent_at %}
+{% if consent_stands %}
 <p>{{ words.still_open }} {% if call.state.paused %}{{ words.paused }}{% else %}{{ words.consent_stands }}{% endif %} {{ words.last_said }} {{ call.state.last_reply }}</p>
 <p><button id="resume">{{ words.resume }}</button></p>
 {% else %}
-<p><button id="begin">{{ words.begin }}</button></p>
+{% if call.consent_at %}<p>{{ words.still_open }} {{ words.consent_old }}</p>
+{% endif %}<p><button id="begin">{{ words.begin }}</button></p>
 <p id="consent" hidden>
   <button id="agree">{{ words.agree }}</button>
   <button id="disagree">{{ words.disagree }}</button>

@@ -3,6 +3,7 @@
 import datetime as dt
 import re
 
+from .headcount import without_years
 from .named_time import NamedTime, Parts, next_date, next_days, settle
 
 _NEVER = r"(?:do not|don't|never|please not)"
@@ -15,7 +16,8 @@ _STAY = re.compile(
 )
 _FILLER = re.compile(r"\b(?:please|no|wait|just|a|moment|hold on|yet|now|oh)\b", re.I)
 _REFUSAL = re.compile(
-    r"(?:\bnot|\bnever|n't)\s(?:\w+\s){0,2}interested\b|\bno (?:\w+ )?interest\b"
+    r"(?:\bnot|\bnever|n't)\s(?!(?:only|just|merely)\b)(?:\w+\s){0,2}interested\b"
+    r"|\bno (?:\w+ )?interest\b"
     r"|\b(?:have|see|got) no need\b"
     r"|\b(?:do not|don't) think\s(?:\w+\s)?(?:we're|we are|i'm|i am)\s(?:\w+\s)?interested\b"
     r"|(?<!\bi )(?<!\bwe )\b(?:do not|don't|never|stop)\s(?:(?:ever|please|you)\s){0,2}"
@@ -51,7 +53,10 @@ _FAREWELL = re.compile(
 
 # "Track record" and "for the record" are not about this call.
 _RECORDING = re.compile(
-    r"\b(?:recording|recorded|re-record)\b|\b(?:tape|taping|taped)\b|\btranscri\w+"
+    r"\bdo you (?:\w+ )?record\b|\b(?:call|conversation|audio|voice)\b[^.!?]{0,20}"
+    r"\b(?:stored|saved)\b|\b(?:save|store) (?:this|that|it)\b"
+    r"|\bwant (?:this|that|it) (?:to be )?(?:stored|saved)\b"
+    r"|\b(?:recordings?|recorded|recorder|re-record)\b|\b(?:tape|taping|taped)\b|\btranscri\w+"
     r"|(?<!we )(?<!they )\b(?:do not|don't|never|not)\s(?:\w+\s){0,2}record\b"
     r"|\b(?:save|store|keep) (?:(?:this|the|my|our) (?:call|conversation|audio|voice|data)"
     r"|any(?:thing| of (?:this|that|it)))\b"
@@ -68,7 +73,9 @@ _CONSENT = re.compile(
     r"\bconsent\b|\bmy (?:permission|approval)\b|\bgive (?:you )?(?:permission|approval)\b", re.I
 )
 _OTHERS_CONSENT = re.compile(
-    r"\b(?:consent|permission|approval)\s(?:from|of|by) (?!me\b|mine\b)\w+(?: \w+)?", re.I
+    r"\bwithout my (?:consent|permission|approval)\b|\bneeds? my approval\b"
+    r"|\b(?:consent|permission|approval)\s(?:from|of|by) (?!me\b|mine\b)\w+(?: \w+)?",
+    re.I,
 )
 _MICROPHONE = r"\b(?:microphones?|mics?|mikes?)\b"
 _MICROPHONE_OFF = re.compile(
@@ -84,21 +91,38 @@ _KEEP_ON = re.compile(
 _NO_OBJECTION = re.compile(
     r"\b(?:do not|don't|wouldn't|would not) (?:really )?(?:mind|object)\b"
     r"|\bno (?:problems?|objections?|worries|issues?)\b|\bnothing against\b"
+    r"|(?:\bnot|n't) (?:a|any) (?:problem|issue)\b"
+    r"|(?:\bnot|n't) object\b"
     r"|\b(?:do not|don't) have (?:any|a) (?:problems?|objections?|issues?)\b",
     re.I,
 )
-_STOP = re.compile(
-    r"\b(?:not|never|no|n't|without|stop\w*|delete|erase|destroy|cancel|withdraw\w*|revoke\w*"
-    r"|object|refuse|forbid|pause|end|take back|turn off|switch off|quit)\b|n't\b",
+_ENDS = (
+    r"stop\w*|delete|erase|destroy|cancel|withdraw\w*|revoke\w*|object|refuse|forbid|pause"
+    r"|(?<!the )end|take back|quit|(?:turn|switch|shut|leave)\w*\b[^.!?]*\boff"
+)
+_STOPS_IT = re.compile(rf"\b(?:{_ENDS})\b", re.I)
+_NEGATED = re.compile(r"\b(?:not|never|no|without)\b|n't\b", re.I)
+# A "not" ends the recording only as a wish, a ban or an order. "Attendance isn't recorded" is none.
+_FORBIDS = re.compile(
+    r"\b(?:i|we)(?: really)?(?: do not|(?: would|'d) (?:not|rather not)| don't| wouldn't| won't"
+    r"| no longer| never) (?:\w+ )?(?:want|like|agree|consent|wish|allow|permit|be|record)"
+    r"|\b(?:you )?(?:may|must|can|should|do)(?: not|n't)\b(?! need)"
+    r"|\b(?:don't|cannot|mustn't)\b(?! need)"
+    r"(?=[^.!?]*\b(?:record|save|store|keep|tape|permission|consent))"
+    r"|^\W*(?:please )?(?:no|not|without|never)\b",
     re.I,
 )
+_ABOUT_THE_PAST = re.compile(r"\b(?:had|was|were)\b", re.I)
+# What the prospect says about the recording, one part of a sentence at a time.
+_PART = re.compile(r"[.;:!?]|,(?!\s*(?:that|what)\b)")
 _DELETE_ALL = re.compile(
-    r"\b(?:delete|erase|destroy)\b[^.!?]*\b(?:everything|all|that|this|it|data)\b", re.I
+    r"\b(?:delete|erase|destroy)\b[^.!?]*\b(?:everything|all|that|this|it|data|what (?:i|we))\b",
+    re.I,
 )
-_FINE = re.compile(r"\b(?:yes|yeah|okay|ok|sure|fine|happy|of course|certainly|agree)\b", re.I)
-_UNEASY = re.compile(
-    r"\?|\b(?:but|however|although|rather|prefer|uncomfortable|uneasy|strange|weird|not|avoid"
-    r"|bothers?|do you have to|really|unless|if)\b|n't\b",
+# "Yes, just a second" asks for time and agrees to nothing yet.
+_WAIT = re.compile(
+    r"\b(?:an?|one|two|half an?|another|a few|a couple of) (?:quick |short |little |more )?"
+    r"(?:sec(?:ond)?|moment|min(?:ute)?)s?\b|\b(?:hold|hang) on\b|\bbear with (?:me|us)\b|\bwait\b",
     re.I,
 )
 _YES = re.compile(
@@ -131,10 +155,57 @@ _AGREEMENT = {
     "let", "do", "does", "book", "would", "be", "d", "th", "st", "nd", "rd"
 }
 # fmt: on
-_GO_ON_RECORDING = _AGREEMENT | {
-    *("may", "can", "go", "ahead", "continue", "keep", "carry", "recording", "record", "call"),
-    *("conversation", "happy", "still"),
-}
+# After "May I go on recording?" only these whole sentences are a yes, alone or in a row. A yes
+# with anything else beside it, such as an appointment or a condition, is asked about again.
+_THE_RECORDING = r"(?:the|this|your) recording"
+_GO_ON = r"(?:go|carry|keep)(?: on)?|continue|go ahead and|start"
+_WHAT = r"(?: (?:me|us|this|it|that|(?:the|this|our) (?:call|conversation)))?"
+_FULL_YES = (
+    r"(?:yes|yeah|yep|yup|sure|certainly|absolutely|definitely|of course)"
+    rf"|(?:i|we) (?:agree|consent)(?: to {_THE_RECORDING})?|agreed|you have my consent"
+    rf"|(?:you (?:may|can) (?:please |still )?)?(?:{_GO_ON}) recording{_WHAT}"
+    rf"|(?:you (?:may|can) (?:please |still )?)?continue to record{_WHAT}"
+    rf"|you (?:may|can) (?:please |still )?record{_WHAT}"
+    rf"|{_THE_RECORDING} is (?:fine|okay|ok|all right|no problem)(?: (?:with|by|for) (?:me|us))?"
+    rf"|(?:i m|i am|we re|we are) (?:fine|okay|ok|happy) with {_THE_RECORDING}"
+    rf"|(?:i|we) (?:don t|do not) mind {_THE_RECORDING}"
+    rf"|(?:i|we) have (?:nothing against|no objections? to|no problem with) {_THE_RECORDING}"
+)
+_BESIDE_A_YES = (  # Polite and harmless, but too little on its own.
+    r"please|thanks|thank you|okay|ok|fine|good|great|perfect|all right|exactly"
+    r"|(?:please )?(?:go ahead|go on|continue|carry on|keep going)"
+    r"|you (?:may|can) (?:go on|continue)"
+    r"|(?:that s |that is |it s |it is )?(?:no|not a) problem(?: at all)?|no objections?"
+    r"|(?:that s|that is|it s|it is) (?:perfectly |all )?(?:fine|okay|ok|all right|good)"
+    r"(?: (?:with|by|for) (?:me|us))?|that works|(?:i|we) (?:don t|do not) mind"
+)
+_PERMISSION = re.compile(
+    rf"(?:(?:{_BESIDE_A_YES}) )*(?:{_FULL_YES})(?: (?:{_FULL_YES}|{_BESIDE_A_YES}))*"
+)
+_IT = r"(?:it|that|this|everything|the recording|recording(?: (?:me|us|this|that|it))?)"
+_ASIDE = (
+    r"please|thanks|thank you|sorry|well|hm|actually|hold on|wait"
+    r"|(?:one|just a|a) moment"
+)
+_DO_NOT = r"(?:do not|don t)"
+_REFUSES = re.compile(
+    rf"(?:(?:yes|yeah|sure|okay|ok|agreed|no problem|no|nope|nah|{_ASIDE}) )*(?:"
+    rf"(?:i agree to )?stop(?: {_IT})?(?: now)?|(?:delete|erase|cancel|end) {_IT}"
+    rf"|(?:turn|switch) (?:{_IT} off|off {_IT})|leave (?:it|that)"
+    rf"|{_DO_NOT}(?: do (?:that|it|this)| record(?: (?:me|us|this|that|it))?)?"
+    rf"|(?:i|we) {_DO_NOT} (?:want|like|agree|agree to|consent|consent to)(?: (?:that|this|it))?"
+    rf"|(?:i|we) {_DO_NOT} want to be recorded|(?:i d |we d |i would |we would )?rather not"
+    r"|(?:better|absolutely|definitely|certainly|please) not|no way)(?: please| thanks)?"
+)
+_ONLY_NO = re.compile(rf"(?:(?:{_ASIDE}) )*(?:no|nope|nah)(?: (?:no|nope|nah|{_ASIDE}))*")
+# These hold a "not" or a "no" without being a no.
+_NOT_A_NO = re.compile(
+    r"\bnot (?:so |quite |really |entirely )?sure\b|\b(?:don't|do not) (?:really )?know\b"
+    r"|\bwhy not\b|\bno idea\b|\bno (?:more |further )?questions\b"
+    r"|\b(?:didn't|did not|don't|do not|can't|cannot|couldn't) (?:quite |really )?"
+    r"(?:understand|catch|hear|follow)\b",
+    re.I,
+)
 _LOOSE_TIME = re.compile(
     r"\b(?:morning|afternoon|evening|lunchtime|early|late|week|weekend|month|sometime|any ?time"
     r"|whenever|half past|quarter)\b",
@@ -232,10 +303,18 @@ def _mentions_recording(text: str) -> bool:
 
 def withdraws_recording(text: str) -> bool:
     """A clear wish to end the recording or to take the consent back."""
-    text = _NO_OBJECTION.sub(" ", _plain(text))
+    text = _NO_OBJECTION.sub(" ", _NOT_A_NO.sub(" ", _plain(text)))
     if _MICROPHONE_OFF.search(text):
-        return not _KEEP_ON.search(text)
-    return bool(_STOP.search(text)) and _mentions_recording(text)
+        return not _KEEP_ON.search(text) and not _ABOUT_THE_PAST.search(text)
+    if not _mentions_recording(text):
+        return False
+    for part in _PART.split(text):
+        ends = bool(_STOPS_IT.search(part))
+        if ends and not _NEGATED.search(part):  # "You need not stop" is asked about.
+            return True
+        if not ends and _FORBIDS.search(part) and _mentions_recording(part):
+            return True
+    return False
 
 
 def doubts_recording(text: str) -> bool:
@@ -243,19 +322,38 @@ def doubts_recording(text: str) -> bool:
     text = _plain(text)
     if withdraws_recording(text):
         return False
-    plain = _NO_OBJECTION.sub(" ", text)
-    fine = (plain != text or _FINE.search(text)) and not _UNEASY.search(plain)
-    return _mentions_recording(text) and not fine
+    # A polite "okay" beside it does not count: only a sentence that approves of it as a whole.
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    return any(_mentions_recording(s) and not agrees_to_recording(s) for s in sentences)
 
 
 def agrees_to_recording(text: str) -> bool:
-    """A yes to the question whether the recording may go on, and nothing else."""
-    return _only_yes(text, _GO_ON_RECORDING)
+    """A full yes to the question whether the recording may go on, and nothing else."""
+    words = " ".join(re.findall(r"\w+", _plain(text).lower()))
+    return "?" not in text and len(words.split()) <= 18 and bool(_PERMISSION.fullmatch(words))
+
+
+def refuses_recording(text: str) -> bool:
+    """A no to that question, also behind a polite yes: "Yes, stop that".
+
+    Like a yes, it has to be a whole known sentence. Anything else is asked about again.
+    """
+    parts = [" ".join(re.findall(r"\w+", part.lower())) for part in _PART.split(_plain(text))]
+    said = any(_REFUSES.fullmatch(part) for part in parts)
+    said = said or _ONLY_NO.fullmatch(" ".join(part for part in parts if part))
+    refused = is_refusal(_NO_OBJECTION.sub(" ", _plain(text)))
+    return bool(said or refused or withdraws_recording(text))
+
+
+def asks_to_wait(text: str) -> bool:
+    return bool(_WAIT.search(text))
 
 
 def is_clear_yes(text: str) -> bool:
     """A short yes without any doubt, condition or question."""
     text = _plain(text)
+    if asks_to_wait(text):
+        return False
     plain = _STRONG_YES.sub(" ", _POLITE.sub(" ", text))
     return bool(_YES.search(text)) and not _DOUBT.search(plain) and len(text.split()) <= 18
 
@@ -331,10 +429,25 @@ def _words_to_digits(text: str) -> str:
     return _SPOKEN.sub(read, text)
 
 
+_PEOPLE = re.compile(
+    r" (?:(?:of our|active|full-time|office) )?"
+    r"(?:people|persons|employees|staff|colleagues|workers|members|heads)\b"
+)
+# fmt: off
+_ONLY_COUNTS = {
+    "we", "are", "re", "there", "it", "is", "s", "that", "about", "around", "roughly", "some",
+    "approximately", "nearly", "almost", "over", "more", "than", "of", "us", "here", "in", "the",
+    "office", "on", "site", "at", "this", "location", "altogether", "total", "yes", "well",
+    "have", "ve", "got", "i", "would", "say", "think", "guess",
+}
+# fmt: on
+
+
 def people_mentioned(text: str) -> set[int]:
     """Whole numbers in the statement, without shares, prices, times of day, years and periods."""
-    text = re.sub(r"(?<=\d),(?=\d{3}\b)", "", _plain(text).lower())
-    text = re.sub(r"\b1\b(?!,\d)", " ", _words_to_digits(text))  # "We have one canteen."
+    text = without_years(_words_to_digits(_plain(text).lower()), _PEOPLE, _ONLY_COUNTS)
+    text = re.sub(r"(?<=\d),(?=\d{3}\b)", "", text)
+    text = re.sub(r"\b1\b(?!,\d)", " ", text)  # "We have one canteen."
     text = re.sub(
         r"[€$£]\s?\d[\d.,]*|\S+\s?(?:%|€|(?:percent|per cent|euros?|cents?)\b)", " ", text
     )
@@ -363,6 +476,12 @@ _DATES = [
     re.compile(rf"\b{_DAY}(?: day)?(?: of)? ({_MONTH})\b(?:,? (\d{{4}}))?"),
     re.compile(rf"\b({_MONTH}) (?:the )?{_DAY}\b(?![:.]\d)(?:,? (\d{{4}}))?"),
 ]
+# "Until ten o'clock" is a limit, no appointment.
+_LIMIT = re.compile(
+    r"\b(?:until|till|by|before|after|from|up to|no later than) (?:about |around )?"
+    rf"(?:\d{{1,2}}(?:[:. ]\d\d)?\s?(?:[ap]\.?\s?m\b|o'?clock\b)|\d{{1,2}}:\d\d|noon\b|midday\b"
+    rf"|(?:{'|'.join(DAYS)})\b)|\bat the (?:latest|earliest)\b"
+)
 _CONTRAST = re.compile(r"\b(?:not|instead|rather|better|prefer)\b|n't\b")
 
 
@@ -431,7 +550,8 @@ def _take_dates(text: str, current: dt.date, today: dt.date) -> tuple[set[dt.dat
 
 def read_time(text: str, current: dt.datetime, today: dt.date) -> NamedTime:
     """The appointment a statement names. An explicit date always counts as it was said."""
-    text = _words_to_digits(_ordinals_to_digits(_plain(text).lower()))
+    text = _WAIT.sub(" ", _plain(text).lower())  # "A second" is no second of the month.
+    text = _words_to_digits(_ordinals_to_digits(text))
     clock = r"(?:\s?[ap]\.?\s?m\b| o'?clock|[:.]\d)"
     text = re.sub(rf"\b(?:that|this|the) 1\b(?!{clock})", " ", text)  # "That one works."
     weekdays = {n for n, name in enumerate(DAYS) if re.search(rf"\b{name}s?\b", text)}
@@ -448,7 +568,8 @@ def read_time(text: str, current: dt.datetime, today: dt.date) -> NamedTime:
         dates=dates,
         days=days,
         weekdays=weekdays,
-        wrong=wrong or "week after" in text,  # Too rare to guess which one is meant.
+        # "The week after" is too rare to guess which one is meant.
+        wrong=wrong or "week after" in text or bool(_LIMIT.search(text)),
         leftover=bool(re.search(r"\d", rest)),
         contrast=bool(_CONTRAST.search(text)),
     )
@@ -469,3 +590,29 @@ def slot_words(slot: dt.datetime) -> str:
 def price_words(low_cents: int, high_cents: int) -> str:
     low, high = (divmod(cents, 100) for cents in (low_cents, high_cents))
     return " to ".join(f"{euros} euros {cents:02}" for euros, cents in (low, high))
+
+
+_ASKS = re.compile(
+    r"\?|\b(?:who|what|how|when|where|why|which|whether|if|wonder\w*|know|tell|you\w*)\b"
+    r"|\b(?:question\w*|ask\w*|price\w*|cost\w*|interested)\b"
+    r"|\b(?:and|but|or|so)\s(?:do|does|did|is|are|can|could|will|would|have|has|should|may)\b",
+    re.I,
+)
+_ABOUT_US = re.compile(r"\b(?:we|us|our|i|my|we're|i'm)\b", re.I)
+_ASKS_FIRST = re.compile(
+    r"^(?:do|does|did|is|are|can|could|will|would|have|has|should|may)\s", re.I
+)
+_STOPGAP = re.compile(r"(?:yes|yeah|no|well|oh|um+|uh+|right|okay|ok|so|actually|usually)", re.I)
+
+
+def may_ask(text: str) -> bool:
+    """Whether this can be more than an answer about the own office.
+
+    In doubt it can: speech recognition loses question marks. So every part must speak about
+    "us", and none may address the caller or begin like a question.
+    """
+    parts = [part.strip() for part in re.split(r"[.!;,:]", text)]
+    parts = [part for part in parts if part and not _STOPGAP.fullmatch(part)]
+    return bool(_ASKS.search(text)) or not all(
+        _ABOUT_US.search(part) and not _ASKS_FIRST.match(part) for part in parts
+    )

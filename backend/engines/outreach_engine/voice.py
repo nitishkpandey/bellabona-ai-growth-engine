@@ -51,6 +51,13 @@ class Reply:
     keep: bool = True  # False while the recording is paused.
 
 
+def consent_stands(call: VoiceCall) -> bool:
+    """A yes counts for one conversation, so an open call from earlier needs a new one."""
+    if not call.consent_at:
+        return False
+    return bool(call.ended_at) or timezone.now() - call.consent_at < ANSWER_WITHIN
+
+
 def language_of(call: VoiceCall) -> str:
     return call.settings.get("language", "de")  # Older calls were all German.
 
@@ -159,19 +166,30 @@ def _locked(call: VoiceCall) -> tuple[VoiceCall, State]:
     return call, State(**call.state)
 
 
-@transaction.atomic
 def answer_consent(call: VoiceCall, agreed: bool) -> Reply:
-    """The buttons. Until somebody agreed, no speech is accepted and no file is written."""
-    call, state = _locked(call)
-    if call.consent_at or state.stage == "ended":
-        return Reply(state.last_reply, state.turn, state.stage == "ended", repeated=True)
-    script = read_script(call)
-    if agreed:
-        call.consent_at = timezone.now()
-        state.last_reply = begin(state, script)
-    else:
-        state.last_reply = stop(state, script, "no_consent")
-    _save(call, state, script)
+    """The buttons. Until somebody agreed, no speech is accepted and no file is written.
+
+    A call left open is asked again. It goes on where it was, or its recording is deleted.
+    """
+    with transaction.atomic():
+        call, state = _locked(call)
+        if call.outcome == "consent_withdrawn":
+            withdrawn = True  # Again, in case the recording could not be deleted before.
+        elif consent_stands(call) or state.stage == "ended":
+            return Reply(state.last_reply, state.turn, state.stage == "ended", repeated=True)
+        else:
+            withdrawn = call.consent_at and (state.paused or not agreed)
+        if not withdrawn:
+            script = read_script(call)
+            if agreed:
+                first = not call.consent_at
+                call.consent_at = timezone.now()
+                state.last_reply = begin(state, script) if first else script.ask(state)
+            else:
+                state.last_reply = stop(state, script, "no_consent")
+            _save(call, state, script)
+    if withdrawn:
+        return withdraw(call)
     return Reply(state.last_reply, state.turn, state.stage == "ended")
 
 
@@ -222,7 +240,7 @@ def take_turn(call: VoiceCall, turn: int, text: str) -> Reply:
     """Answer one statement. The same turn sent twice gets the same reply and changes nothing."""
     call.refresh_from_db()
     state = State(**call.state)
-    if not call.consent_at:
+    if not consent_stands(call):
         raise CallProblem("There is no consent for this call.")
     if state.stage == "ended":
         return _after_the_end(call, text, None)

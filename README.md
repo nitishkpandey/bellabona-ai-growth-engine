@@ -6,7 +6,7 @@ Local Django prototype for researching workplaces, scoring evidence, reviewing a
 
 Once, on a new computer:
 
-1. Install [uv](https://docs.astral.sh/uv/), [Node.js](https://nodejs.org/) 22.12 or newer and [pnpm](https://pnpm.io/) 12. Node and pnpm provide the command `pnpm dev` and build the dashboard. Without them, `./dev` starts the same app with the dashboard that was built last, or with a simpler overview if there is none. It needs macOS or Linux with `python3`.
+1. Install [uv](https://docs.astral.sh/uv/), [Node.js](https://nodejs.org/) 22.12 or newer and [pnpm](https://pnpm.io/) 12. Node and pnpm provide the command `pnpm dev` and build the dashboard. Once it was built, `./dev` also starts without them. If it was never built, the start stops and says what to install. It needs macOS or Linux with `python3`.
 2. Install the packages. This may use the internet, and uv also fetches Python 3.12 if it is missing:
 
 ```sh
@@ -20,19 +20,23 @@ Then, every time:
 pnpm dev        # or ./dev
 ```
 
-There is one app and one database, `backend/var/crm.sqlite3`. The first start asks for a user name and password. That is your local login; nothing leaves this computer. It also creates the campaign and draws the 60 launch ads, 30 in German and the same 30 in English, which takes about two minutes once. Then open the printed address, http://127.0.0.1:8000/dashboard/, and sign in. The calculator runs at http://127.0.0.1:8001/. `Ctrl+C` stops both. Records and settings stay for the next start.
+There is one app and one database, `backend/var/crm.sqlite3`. The first start asks for a user name and password. That is your local login; nothing leaves this computer. It also creates the campaign and draws the 60 launch ads, 30 in German and the same 30 in English, which takes about two minutes once. Then open the printed address, http://127.0.0.1:8000/dashboard/, and sign in. The calculator runs at http://127.0.0.1:8001/. `Ctrl+C` stops everything. Records and settings stay for the next start.
 
-If the program's files change while it runs, for example after a Git checkout, it stops and starts itself again with the new files. Before the tables of the database change, it saves a copy in `backend/var/backups/`. If you forget the password, run `uv run python manage.py changepassword NAME` in `backend/`.
+If the program's files change while it runs, for example after a Git checkout, it stops and starts itself again with the new files. To show the app to somebody, use `./dev --no-restart`, which leaves out this restart. Before the tables of the database change, it saves a copy in `backend/var/backups/`. If you forget the password, run `uv run python manage.py changepassword NAME` in `backend/`.
 
-A new database without research shows invented companies, marked as such, with names that start with "Example". To bring in companies researched in another database of this app, stop the app and run this in `backend/` before that first start:
+### Bring in companies
+
+A new installation has no companies, and the dashboard says so. Voice, Creatives and the calculator work without them. To bring in companies researched in another database of this app, at any time and as often as you like, copy that file to `backend/var/`, stop the app with `Ctrl+C` and run this in `backend/`. Then start again.
 
 ```sh
-uv run --offline python manage.py migrate
-uv run --offline python manage.py import_campaign
 uv run --offline python manage.py import_research var/YOUR_RESEARCH.sqlite3   # several files are possible
 ```
 
-Starting reads no website, loads no AI model, and sends, calls and publishes nothing. Without the optional speech tools everything else works, and the call page says what is missing.
+Add `--withhold var/LIST.csv` to leave out contacts that must not be used. Everything already in your database stays: logins, reviews, calls with their consent, requests and erasures. To research a new city from scratch, use `run_city --city NAME` in the [operator guide](backend/README.md).
+
+Older versions put invented companies named "Example ..." into a new database. The import sets them aside. Their runs, drafts and reviews stay on file, marked as invented, and no longer count.
+
+Starting reads no website, and sends, calls and publishes nothing. If the optional speech tools are in `local/`, it also starts the local language model for the voice agent and prints "ready" once it is loaded. Without them everything else works, and the call page says what is missing.
 
 ### The pages
 
@@ -45,7 +49,7 @@ Every page has the same six sections at the top. The [test guide](docs/e2e_test.
 5. **Creatives:** the ads in both languages, with a release after a person has read every text. Their results are simulated.
 6. **Inbound:** requests from the lunch calculator, each with one follow-up task.
 
-Every page has a choice of English or Deutsch at the top right. It changes only what is shown. The staff pages start in English and the calculator in German. Drafts, ads, company names and calls keep their own language, and the launch plan exists only in English. German wording is in `backend/crm/german/` and `frontend/apps/dashboard/src/language/german.ts`.
+Every page has a choice of English or Deutsch at the top right. It changes only what is shown. The staff pages start in English and the calculator in German. The launch plan follows it too. The page of an exported ad batch is in the language of its ads. Drafts, ads, company names, quotations and calls keep their own language. German wording is in `backend/crm/german/`, `backend/planning/german.json` and `frontend/apps/dashboard/src/language/german.ts`.
 
 Which tools are used, which steps are simulated and what is only proposed: [docs/tools_used.md](docs/tools_used.md).
 

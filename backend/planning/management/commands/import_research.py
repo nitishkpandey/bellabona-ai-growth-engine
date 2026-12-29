@@ -15,7 +15,7 @@ from django.db import connections, transaction
 from django.forms.models import model_to_dict
 
 from crm.contacts import add_contact, is_erased
-from crm.management.commands._shared import find_campaign, refuse_examples
+from crm.management.commands._shared import find_campaign
 from crm.models import (
     Campaign,
     Company,
@@ -52,13 +52,17 @@ class Command(BaseCommand):
     @transaction.atomic  # All files or none.
     def handle(self, *args, source, withhold, campaign, **options):
         campaign = find_campaign(campaign)
-        refuse_examples()
         flagged = _read_flagged(withhold) if withhold else []
         new = Counter()
         for path in [_checked(name) for name in source]:
             new += self._read(path, campaign)
             self.stdout.write(f"{path.name} is read.")
         new += _withhold(flagged)
+        if set_aside := Candidate.objects.filter(candidate_id__startswith=EXAMPLE).count():
+            self.stdout.write(
+                f"Invented examples set aside: {set_aside}. Their runs, drafts and reviews stay on "
+                "file, marked as invented. New runs hold real companies only."
+            )
         for name, number in new.items():
             self.stdout.write(f"{name}: {number}")
         if not any(new[name] for name in ("new companies", "new facts", "new contacts")):
@@ -99,9 +103,10 @@ class Command(BaseCommand):
             if created:  # What is here already may have been corrected, so it stays as it is.
                 sites[site.pk] = found
             new["new offices"] += created
+        copies = {}
         for fact in Evidence.objects.using(SOURCE).filter(site__in=sites):
             values = _values(fact, "site") | {"origin": fact.origin}
-            Evidence.objects.create(site=sites[fact.site_id], **values)
+            copies[fact.pk] = Evidence.objects.create(site=sites[fact.site_id], **values)
             new["new facts"] += 1
         new["new contacts"] += 0
         for company in companies.values():
@@ -112,7 +117,11 @@ class Command(BaseCommand):
         for contact in Contact.objects.using(SOURCE).filter(company__in=fresh):
             company = companies[contact.company_id]
             before = company.contacts.count()
-            add_contact(company, contact.name, contact.role, contact.source_url, contact.checked_on)
+            values = contact.name, contact.role, contact.source_url, contact.checked_on
+            added = add_contact(company, *values)
+            if added:
+                facts = contact.named_in.values_list("pk", flat=True)
+                added.named_in.add(*(copies[pk] for pk in facts if pk in copies))
             new["new contacts"] += company.contacts.count() - before
         return new
 
@@ -193,7 +202,8 @@ def _values(row, *left_out: str) -> dict:
 
 
 def _discoveries(campaign: Campaign, new: Counter) -> None:
-    for old in DiscoveryRun.objects.using(SOURCE).order_by("created_at"):
+    runs = DiscoveryRun.objects.using(SOURCE).exclude(candidates__candidate_id__startswith=EXAMPLE)
+    for old in runs.order_by("created_at"):
         run = DiscoveryRun.objects.filter(
             campaign=campaign, city=old.city, created_at=old.created_at
         ).first()

@@ -86,7 +86,9 @@ def test_unclear_consent_ends_and_deletes(page, call, say):  # noqa: F811
     agree(page)
     say("Are you recording this?", "Zeichnen Sie das auf?")
     assert reread(call).state["paused"]
-    say("I suppose so.", "Meinetwegen.")
+    for _ in range(3):  # Asked again twice. After the third try it counts as a no.
+        assert voice.recording_folder(call).exists()
+        say("I suppose so.", "Meinetwegen.")
     page.wait_for_function(ALL_OFF)
     assert reread(call).outcome == "consent_withdrawn"
     assert not voice.recording_folder(call).exists()

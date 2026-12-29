@@ -138,13 +138,79 @@ def test_what_cannot_be_used_changes_nothing(crm):
     assert crm.counts() == [0] * 5
 
 
-def test_research_never_joins_the_invented_examples(crm):
+KEPT = (
+    "SELECT * FROM auth_user",
+    "SELECT * FROM outreach_draft ORDER BY id",
+    "SELECT * FROM outreach_voicecall ORDER BY id",
+    "SELECT * FROM crm_erasedcontact ORDER BY key",
+    "SELECT * FROM crm_scoreresult WHERE site_ref LIKE 'example-%' ORDER BY id",
+    "SELECT * FROM crm_evidence WHERE source_url LIKE 'https://example.com/example-%' ORDER BY id",
+)
+
+
+def test_research_comes_into_a_database_that_began_with_invented_examples(crm):
+    """Logins, reviews, calls with their consent, erasures and old runs stay as they are."""
     crm(
         *("shell", "-v0", "-c"),
-        "from crm.models import Campaign; from discovery.models import *;"
-        "c = Campaign.objects.get();"
-        "r = DiscoveryRun.objects.create(campaign=c, city='X', region='X', radius_km=1, source={});"
-        "Candidate.objects.create(campaign=c, run=r, candidate_id='example-x', name='X')",
+        "from tests.examples import load; load();"
+        "from django.contrib.auth.models import User; from django.utils import timezone;"
+        "from crm.models import *; from outreach.models import *;"
+        "from engines.outreach_engine import voice;"
+        "user = User.objects.create_superuser('founder', password='only-for-this-test');"
+        "Draft.objects.filter(pk=1).update("
+        "status='approved', reviewed_by=user, reviewed_at=timezone.now());"
+        "call = voice.create_call(Campaign.objects.get(), 'Acme');"
+        "voice.answer_consent(call, False);"
+        "Contact.objects.first().delete()",
     )
-    text = crm("import_research", crm.var / "pilot.sqlite3", works=False)
-    assert "invented example companies" in text and crm.counts()[0] == 0
+    before = [crm.rows(query) for query in KEPT]
+    assert all(before)
+    text = crm("import_research", crm.var / "pilot.sqlite3")
+    assert "Invented examples set aside: 8." in text and "New run with 5 offices" in text
+    assert [crm.rows(query) for query in KEPT[:1] + KEPT[2:]] == before[:1] + before[2:]
+    drafts = crm.rows(KEPT[1])
+    assert drafts[: len(before[1])] == before[1]
+    newest = "SELECT id FROM crm_campaignrun ORDER BY created_at DESC LIMIT 1"
+    names = crm.rows(f"SELECT site_ref FROM crm_scoreresult WHERE run_id = ({newest})")  # noqa: S608
+    assert len(names) == 5 and not any(name.startswith("example-") for (name,) in names)
+    first = crm.counts()
+    assert "Nothing new, so there is no new run." in crm(
+        "import_research", crm.var / "pilot.sqlite3"
+    )
+    assert crm.counts() == first
+
+
+LINKS = """SELECT contact.role, evidence.source_url FROM crm_contact_named_in link
+    JOIN crm_contact contact ON contact.id = link.contact_id
+    JOIN crm_evidence evidence ON evidence.id = link.evidence_id"""
+
+
+def test_who_was_named_where_comes_over_and_goes_with_the_person(crm):
+    pilot = crm.var / "pilot.sqlite3"
+    with closing(sqlite3.connect(pilot)) as file, file:
+        person, company, role = file.execute(
+            "SELECT id, company_id, role FROM crm_contact ORDER BY id"
+        ).fetchone()
+        fact = file.execute(
+            "SELECT evidence.id FROM crm_evidence evidence JOIN crm_site site"
+            " ON site.id = evidence.site_id WHERE site.company_id = ? ORDER BY evidence.id DESC",
+            [company],
+        ).fetchone()[0]
+        file.execute(
+            "INSERT INTO crm_contact_named_in (contact_id, evidence_id) VALUES (?, ?)",
+            [person, fact],
+        )
+        page = file.execute("SELECT source_url FROM crm_evidence WHERE id = ?", [fact]).fetchone()
+    crm("import_research", pilot)
+    assert crm.rows(LINKS) == [(role, page[0])]
+    flagged = crm.var / "flagged.csv"
+    name, address = crm.rows(
+        "SELECT company.name, source_url FROM crm_contact JOIN crm_company company"
+        " ON company.id = crm_contact.company_id JOIN crm_contact_named_in link"
+        " ON link.contact_id = crm_contact.id"
+    )[0]
+    with flagged.open("w", encoding="utf-8", newline="") as file:
+        rows = [("company", "role", "source_host"), (name, role, address.split("/")[2])]
+        csv.writer(file).writerows(rows)
+    crm("import_research", pilot, "--withhold", flagged)
+    assert crm.rows(LINKS) == []

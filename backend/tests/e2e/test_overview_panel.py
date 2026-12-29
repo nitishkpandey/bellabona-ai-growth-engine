@@ -174,3 +174,14 @@ def test_a_change_in_another_tab_is_noticed(start, operator):  # noqa: F811
     operator.change_campaign(persona="HR")
     start.open("Numbers checked at")
     assert start.numbers() == (5, 3, 18, 0)
+
+
+def test_a_double_click_makes_one_run(start):
+    start.open("Numbers checked at")
+    runs = f"{CRM.replace('/admin/', '/api/v1/leads/')}"
+    before = len(start.page.request.get(runs).json()["runs"])
+    button = start.page.get_by_role("button", name=re.compile("^Rank and draft"))
+    button.click(click_count=2, no_wait_after=True)
+    start.page.locator(".messagelist").wait_for()
+    start.page.wait_for_timeout(500)
+    assert len(start.page.request.get(runs).json()["runs"]) == before + 1

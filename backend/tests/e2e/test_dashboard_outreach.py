@@ -98,6 +98,35 @@ def test_a_text_that_changed_meanwhile_is_shown_again_and_not_approved(outreach)
     outreach.page.get_by_text("Approved. Nothing was sent.").wait_for()
 
 
+def test_a_draft_with_unsaved_changes_cannot_be_approved_until_they_are_saved(outreach):
+    page, pk = outreach.page, outreach.draft(1, 3)
+    outreach.open(f"outreach/{pk}/")
+    generated = page.locator(".letter").inner_text()
+    approve = page.get_by_role("button", name="Approve this text")
+    page.get_by_text("Change the text").click()
+    page.get_by_label("Message").press_sequentially("Neu. ")
+    page.get_by_text("You changed the text but did not save it.").wait_for()
+    assert approve.is_disabled()
+    assert page.get_by_role("button", name="Reject this text").is_disabled()
+    page.get_by_role("button", name="Undo the change").click()
+    assert approve.is_enabled()
+    page.get_by_label("Message").fill("Von Hand geändert.")
+    assert approve.is_disabled()
+    page.reload()
+    page.get_by_text("Checked at").wait_for()
+    assert (page.locator(".letter").inner_text(), outreach.status()) == (generated, "Needs review")
+    page.get_by_text("Change the text").click()
+    page.get_by_label("Message").fill("Von Hand geändert.")
+    page.get_by_role("button", name="Save the text").click()
+    page.locator(".letter", has_text="Von Hand geändert.").wait_for()
+    approve.click()
+    page.get_by_text("Approved. Nothing was sent.").wait_for()
+    page.reload()
+    page.get_by_text("Checked at").wait_for()
+    assert outreach.status() == "Approved (not sent)"
+    assert page.locator(".letter p").inner_text() == "Von Hand geändert."
+
+
 @pytest.mark.parametrize("fault", ["no connection", "server error", "no right"])
 def test_a_decision_that_was_not_saved_is_never_called_saved(outreach, fault):
     pk = outreach.draft(1, 2)

@@ -42,8 +42,9 @@ def browser(monkeypatch):
         browser.close()
 
 
+@pytest.mark.parametrize("language", ["en", "de"])
 @pytest.mark.parametrize("case", ["as planned", "target 30", "other city", "60 days"])
-def test_m6_14_one_page_without_clipping(browser, tmp_path, run_command, config, case):
+def test_m6_14_one_page_without_clipping(browser, tmp_path, run_command, config, case, language):
     config["city"] = "Musterstadt an der Beispielach"
     other = tmp_path / "campaign.json"
     other.write_text(json.dumps(config), encoding="utf-8")
@@ -53,7 +54,7 @@ def test_m6_14_one_page_without_clipping(browser, tmp_path, run_command, config,
         "other city": {"campaign": other},
         "60 days": {"days": "60"},
     }[case]
-    run_command("build_launch_plan", output=tmp_path / "plan", **options)
+    run_command("build_launch_plan", output=tmp_path / "plan", language=language, **options)
     page = browser.new_page(viewport=A4)
     requests = []
     page.on("request", lambda request: requests.append(request.url))

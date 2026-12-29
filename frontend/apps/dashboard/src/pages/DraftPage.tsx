@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import { Page } from "../components/layout/Page";
 import { Source } from "../components/Source";
 import { Synthetic } from "../components/Synthetic";
@@ -55,12 +57,7 @@ export function DraftPage({ draft: id }: { draft: string }) {
                 time: savedAt(draft.reviewed_at),
               })}`}
           </p>
-          {may_review ? (
-            <Review draft={draft} user={user} reload={reload} />
-          ) : (
-            <p>{t("Your account may read drafts but not review them.")}</p>
-          )}
-          {may_edit && <EditText key={draft.seen} draft={draft} user={user} reload={reload} />}
+          <Decision {...{ draft, may_review, may_edit, user, reload }} />
           <details>
             <summary>{t("The whole sequence")}</summary>
             <DraftList drafts={sequence} current={draft.id} />
@@ -72,6 +69,25 @@ export function DraftPage({ draft: id }: { draft: string }) {
         </>
       )}
     </Page>
+  );
+}
+
+interface DecisionProps extends Pick<DraftAnswer, "draft" | "may_review" | "may_edit" | "user"> {
+  reload: () => Promise<void>;
+}
+
+function Decision({ draft, may_review, may_edit, user, reload }: DecisionProps) {
+  const [unsaved, setUnsaved] = useState(false);
+  const shared = { draft, user, reload, unsaved };
+  return (
+    <>
+      {may_review ? (
+        <Review {...shared} />
+      ) : (
+        <p>{t("Your account may read drafts but not review them.")}</p>
+      )}
+      {may_edit && <EditText key={draft.seen} {...shared} setUnsaved={setUnsaved} />}
+    </>
   );
 }
 

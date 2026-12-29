@@ -13,6 +13,7 @@ from pathlib import Path
 
 from crm.contacts import plain_role
 from crm.coverage import same_place
+from crm.examples import without_examples
 from crm.models import Campaign, CampaignRun, DataClass, Evidence, ScoreResult
 from discovery.models import Candidate
 from engines.lead_engine.decision_makers import is_person
@@ -25,17 +26,83 @@ from engines.lead_engine.signals import (
     why_not_fresh,
 )
 
+from .german_text import NUMBER, other_cities, sentences
+from .reasons import WEIGHTS, explain
 from .sources import OWN_PAGES
 from .targets import _place as address_form
 
 CRITERIA = Path(__file__).parent / "research_ranking.json"
 FIELDS = ("site_staff", "address", "contact", "buyer_authority", "canteen", "lunch_gap")
-FIELDS += ("attendance", "signal", "distance_km", "single_workplace")
+FIELDS += ("attendance", "signal", "distance_km", "single_workplace", "closed")
 SCOPES = {"site", "company", "city", "group"}
 COLUMNS = ("site_id", "field", "value", "scope", "source_url", "excerpt", "event_date")
 COLUMNS += ("checked_on", "method")
 LOCAL = ("site", "company")
 LEGAL_NOTICE = r"impressum|imprint|legal-?notice"
+STREET_KIND = r"(?:str|platz|weg|allee|ring|gasse|road)"
+STREET = rf"[\w-]+\.?\s+\d|[\w-]+\s+{STREET_KIND}"
+# "Around 150 people at our site in X" is about X, whatever address the page is filed under.
+WORKPLACE = re.compile(
+    r"\b(?:standort(?:en?)?|werke?|niederlassung(?:en)?|büros?|(?:firmen|haupt)?sitz|zentrale"
+    r"|sites?|offices?|plants?"
+    # After "at", a word with a number behind it is a street.
+    r"|headquarters)\b[^.;,]{0,12}?\b(?:in |at (?!" + STREET + r"))(?P<town>(?-i:[A-ZÄÖÜ])[\w-]+)",
+    re.I,
+)
+# Areas, not towns. A headcount for one of them says nothing against this office.
+AREA = re.compile(
+    r".*(?:land|franken|bayern|sachsen|hessen|pfalz|thüringen|brandenburg|westfalen|württemberg"
+    r"|holstein|vorpommern|gebiet|region)|germany|bavaria|europa|europe|österreich|schweiz|nrw|the",
+    re.I,
+)
+CAPITAL = r"[A-ZÄÖÜ][\w-]+"
+# "in A und B", "in A, B und C" or "our A and B offices".
+TOWN_LIST = re.compile(
+    r"(?P<before>\b(?:in|at|auf|across|our|standorte[nr]?)\s+)?"
+    rf"(?-i:(?P<towns>{CAPITAL}(?:,\s+{CAPITAL})*\s*(?:\b(?:und|and|sowie)\b|&|/)\s*{CAPITAL}))",
+    re.I,
+)
+# "Standort A", "In A arbeiten" or "the A site".
+OFFICE_NAME = re.compile(
+    rf"\b(?:Standort(?:en?)?|Niederlassung(?:en)?|Werke?|Büros?)\s+({CAPITAL})"
+    rf"|\b[Ii]n\s+({CAPITAL})\s+(?:arbeite|beschäftig|sind\b|haben\b|work|employ|we\b)"
+    rf"|\b[Tt]he\s+({CAPITAL})\s+(?:sites?|offices?|plants?|branch)\b"
+)
+# "in A bei B" is A. Where the customers are or the company began is not where people work.
+BESIDE = re.compile(rf"(\b(?:[Ii]n|[Aa]t|Standort)\s+{CAPITAL})\s+(?:bei|near|nahe)\s+\S+")
+NOT_THE_PLACE = re.compile(
+    r"\b(?:kunden|clients|customers|gegründet|founded)(?:\s+\d{4})?\s+in\s+\S+", re.I
+)
+SEVERAL_SITES = re.compile(
+    r"\b(?:\d+|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|mehreren|beiden|allen|two"
+    r"|three|four|five|six|seven|eight|nine|ten|eleven|twelve|several|all|both)\s+(?:standorte|niederlassungen|werken|locations|offices|sites|plants)",
+    re.I,
+)
+# The staff of several offices move into this one.
+JOINED = re.compile(r"zusammenge|vereint|unter einem dach|under one roof|brought together", re.I)
+EVERYWHERE = re.compile(
+    r"\b(?:\w+weit|worldwide|globally|(?:nation|company|group)-?wide"
+    r"|(?:in|across|throughout)\s+(?:ganz\s+)?(?:deutschland|germany|europa|europe))\b",
+    re.I,
+)
+TOTAL = re.compile(r"\b(?:insgesamt|gesamt\w*|(?:in )?total|overall|altogether)\b", re.I)
+CLAUSE = re.compile(r",\s+|\s[–|-]\s|\b(?:und|and|sowie|while|während)\b")
+# German writes every noun like a name: "in Produktion", "Mitarbeiter: 150".
+NO_NAME = re.compile(
+    r".*(?:ung|ion|zeit|schaft|heit|keit|ik|ment)|vertrieb|einkauf|marketing|service|support|it"
+    r"|research|development|sales|finance|engineering|operations|montage|lager|labor|büro|werk"
+    r"|voll-|teil-|schicht\w*"
+    r"|mitarbeite\w+|beschäftigte\w*|angestellte\w*|standort|(?:haupt)?sitz|größe|team|summe"
+    r"|employees|staff|headquarters|head|location",
+    re.I,
+)
+STREET_NAME = re.compile(r".*(?:stra(?:ß|ss)e|str|street|platz|weg|allee|ring|gasse|park)", re.I)
+NOT_PEOPLE = (
+    r"(?!\s*(?:%|€|m²|-?jährig|(?:jahre|years|uhr|prozent|percent|mio|million|euro|quadratmeter"
+    r"|standort|sites\b|countries|länder|nation|kunden|clients|customers)))"
+)
+NOT_PEOPLE = f"(?i:{NOT_PEOPLE})"
+UNCLEAR = "may be for another place: the source names several"
 OUT = {Candidate.Status.AGENCY, Candidate.Status.NON_TARGET, Candidate.Status.DUPLICATE}
 
 
@@ -206,10 +273,181 @@ def contact_kind(role: str, criteria: dict) -> str:
     return "other"
 
 
+def _not_from_here(fact: dict, city: str, region: str) -> str:
+    """Why the quoted words do not give this figure to this office. "" if nothing says so.
+
+    The part of the text with the figure decides. If it names no town, the ones before it do.
+    Later ones may name every office there is.
+    """
+    text = NOT_THE_PLACE.sub(" ", BESIDE.sub(r"\1", fact["excerpt"]))
+    number = f"{int(fact['value'].split('-')[-1]):,}".replace(",", "[., ]?")
+    # The whole figure, with the lower end of a range.
+    figure = re.compile(
+        rf"(?:\b\d[\d.,]*\s*(?:-|–|bis|to)\s*)?(?<![\d.,]){number}(?![.,]?\d){NOT_PEOPLE}"
+    )
+    text = re.sub(r"\b(?:zwischen|between)\s+(\d[\d.,]*)\s+(?:und|and)\s+(?=\d)", r"\1-", text)
+    text = re.sub(r"[.;]\s+(?=(?:Davon|Of (?:these|them|which))\b)", ", ", text)
+    parts = [p for part in sentences(text) for p in re.split(r"\s*;\s*|\s/\s", part)]
+    here = [n for n, part in enumerate(parts) if figure.search(part)]
+    if not here:
+        return _said_of_another(text, None, city, region) or ""
+    answers = []
+    for last in here:
+        if _is_total(parts, last, figure, city):
+            answers.append(UNCLEAR)
+            continue
+        # "Our site in A grows. 150 people work there" is about A, so earlier parts may tell.
+        there = bool(re.search(r"\b(?:dort|there)\b", parts[last], re.I))
+        said = [_said_of_another(parts[last], figure, city, region)]
+        said += [
+            _said_of_another(parts[n], None, city, region, everywhere=there)
+            for n in range(last - 1, -1, -1)
+        ]
+        answers.append(next((answer for answer in said if answer is not None), ""))
+    return "" if "" in answers else answers[0]
+
+
+def _is_total(parts: list[str], last: int, figure: re.Pattern, city: str) -> bool:
+    """Whether the figure counts the whole company: "150 in all, 20 of them in A"."""
+    clause = next((c for c in CLAUSE.split(parts[last]) if figure.search(c)), parts[last])
+    several = SEVERAL_SITES.search(clause) and not JOINED.search(clause)
+    if EVERYWHERE.search(clause) or several:
+        return True
+    if _has_own_town(clause, city):
+        return False
+    ours = (c for part in parts for c in CLAUSE.split(part) if _has_own_town(c, city))
+    counted = any(_figures(c, figure) for c in ours)
+    return bool(counted and TOTAL.search(clause))
+
+
+def _said_of_another(
+    text: str, figure: re.Pattern | None, city: str, region: str, everywhere: bool = True
+) -> str | None:
+    """Whom these words are about: "" for this office, None if they name no town."""
+    own, others = _towns(text, city, region, everywhere)
+    if not own:
+        return f"is for another place, {others[0]}" if others else None
+    if figure is None:
+        return UNCLEAR if others else ""
+    # Only a clause of its own ties a figure to a town: "150 in A, 20 in B".
+    clauses = CLAUSE.split(text)
+    ours = [_has_own_town(clause, city) for clause in clauses]
+    theirs = [_named(clause, others, city, region) for clause in clauses]
+    counts = [_figures(clause, figure) for clause in clauses]
+    holding = [n for n, clause in enumerate(clauses) if figure.search(clause)]
+    if any(
+        ours[n] and not theirs[n] and counts[n] == 1 and not _shared(clauses, theirs, counts, n)
+        for n in holding
+    ):
+        return ""
+    if any(theirs[n] and not ours[n] for n in holding):
+        return f"is for another place, {next(theirs[n] for n in holding if theirs[n])[0]}"
+    # Without another town, a figure beside ours is ours, unless ours has a figure already.
+    alone = not others and not any(o and count for o, count in zip(ours, counts, strict=True))
+    return "" if alone else UNCLEAR
+
+
+def _named(clause: str, others: list[str], city: str, region: str) -> list[str]:
+    """Other towns in a clause. Beside our own town, "in X" and "X: 150" name one as well."""
+    found = [t for t in others if re.search(rf"\b{re.escape(t)}\b", clause)]
+    for m in re.finditer(rf"\b(?:[Ii]n|[Aa]t)\s+({CAPITAL})|^\s*({CAPITAL}):", clause):
+        which = m.lastindex or 0
+        if not _is_own_town(clause[m.start(which) :], city):
+            found.append(m[which])
+    return [t for t in dict.fromkeys(found) if _is_town(t, region)]
+
+
+def _shared(clauses: list[str], theirs: list, counts: list[int], n: int) -> bool:
+    """Whether another town has a part in the figure of clause n, as in "in A and B work 150"."""
+    if any(theirs[k] and not counts[k] for k in range(n)):
+        return True
+    for k in range(n + 1, len(clauses)):
+        if not theirs[k] or counts[k]:
+            continue
+        # "and in B" or "and B" goes on with the same people. "and offices in B" does not.
+        start = clauses[k].strip()
+        if re.match(r"(?:in|at|am|an|im|on)\b", start, re.I) or start.startswith(theirs[k][0]):
+            return True
+    return False
+
+
+def _figures(text: str, figure: re.Pattern) -> int:
+    """How many numbers could count people. Years, postcodes and house numbers do not."""
+    rest = re.sub(
+        r"(?i:stra(?:ß|ss)e|str\.|street|platz|weg|allee|(?<!ee)ring|gasse|road|park)\s+\d+",
+        " ",
+        text,
+    )
+    rest, found = figure.subn(" ", rest)
+    numbers = re.findall(rf"(?<!\d)(?:{NUMBER})(?!\d|[.,]\d){NOT_PEOPLE}", rest)
+    return found + sum(not re.fullmatch(r"(?:19|20)\d\d|\d{5}", number) for number in numbers)
+
+
+def _towns(text: str, city: str, region: str, everywhere: bool) -> tuple[bool, list[str]]:
+    """Whether the text names this office's own town, and which others it names.
+
+    Another town counts as the place of a workplace, or in one list with our own. A large city is
+    known by its name, so "in" before it is enough, where the figure is or where it points to.
+    """
+    found = [(m["town"], text[m.start("town") :]) for m in WORKPLACE.finditer(text)]
+    for m in OFFICE_NAME.finditer(text):
+        which = m.lastindex or 0
+        found.append((m[which], text[m.start(which) :]))
+    others = [town for town, rest in found if not _is_own_town(rest, city)]
+    # "at Berliner Straße 5" names a street.
+    large = rf"((?i:{other_cities(city)}))(?![\s-]+(?i:{STREET_KIND}))"
+    for listed in TOWN_LIST.finditer(text):
+        names = re.findall(r"[\w-]+", re.sub(r"\b(?:und|and|sowie)\b", " ", listed["towns"]))
+        if any(_is_own_town(name, city) for name in names):
+            # Without such a word before it, only a known name in the list is surely a town.
+            sure = [n for n in names if listed["before"] or re.fullmatch(large, n)]
+            others += [name for name in sure if not _is_own_town(name, city)]
+    if everywhere:
+        before = r"\b(?:[Ii]n|[Aa]t|bei|near|nahe)\s+"
+        others += [m[1] for m in re.finditer(before + large, text)]
+    place = r"(?=\s+(?i:site|office|plant|branch|standort|büro|werk|niederlassung|zentrale))"
+    others += [m[1] for m in re.finditer(large + place, text)]
+    others = [town for town in others if _is_town(town, region)]
+    return _has_own_town(text, city), list(dict.fromkeys(others))
+
+
+def _is_town(name: str, region: str) -> bool:
+    if any(kind.fullmatch(name) for kind in (AREA, STREET_NAME, NO_NAME)):
+        return False
+    if re.fullmatch(other_cities(""), name, re.I):
+        return True  # "Köln" is a town, also in the region "Köln-Regbez".
+    return name.casefold() not in {region.casefold(), *region.casefold().split()}
+
+
+def _has_own_town(text: str, city: str) -> bool:
+    return any(_is_own_town(text[m.start() :], city) for m in re.finditer(r"\b[A-ZÄÖÜ]", text))
+
+
+def _is_own_town(text: str, city: str) -> bool:
+    """Whether the text starts with this city, its short form or one of its districts."""
+    words, own = re.findall(r"[\w-]+", text), re.findall(r"[\w-]+", city)
+    # "Bad" alone says nothing, because there are many of them.
+    size = 2 if own[:1] and own[0].casefold() in ("bad", "sankt", "st", "markt") else 1
+    short = " ".join(own[:size])
+    first = words[0].split("-")[0]
+    said = (" ".join(words[: len(own)]), " ".join(words[:size]), first, first.removesuffix("er"))
+    return same_place(said[0], city) or any(same_place(name, short) for name in said[1:])
+
+
+def _closed(facts: list[dict], today: dt.date) -> str:
+    """Whether this very office is closed: yes, no, conflict, or the day on which it will be."""
+    rows = [f for f in facts if f["field"] == "closed" and f["scope"] == "site"]
+    said = {f["value"].casefold() for f in rows}
+    if said != {"yes"}:
+        return "conflict" if said & {"yes", "unclear"} else "no"
+    days = {f["latest"]: f["published"] for f in rows if f["latest"]}
+    return days[min(days)] if days and min(days) > today else "yes"
+
+
 def _headcount(facts: list[dict], low: int, high: int | None) -> dict:
     """Figures for the site, or a company total. The total needs proof of a single workplace."""
     rows = [f for f in facts if f["field"] == "site_staff"]
-    single = _value(facts, "single_workplace") == "yes"
+    single = _value(facts, "single_workplace", LOCAL) == "yes"
     local = [f for f in rows if f["scope"] == "site" or (single and f["scope"] == "company")]
     proven = bool(local)
     local = local or [f for f in rows if f["scope"] == "company"]
@@ -250,18 +488,25 @@ def _headcount(facts: list[dict], low: int, high: int | None) -> dict:
     }
 
 
-def _contact(facts: list[dict], criteria: dict) -> dict:
-    """The best contact, with a name first. Without the name of a person nobody is a contact."""
+def _contact(facts: list[dict], persona: str, criteria: dict) -> dict:
+    """The best contact for this persona, with a name first. A role alone is no contact.
+
+    Somebody with another role earns only the smaller share: a way into the company, no buyer.
+    """
     best = {"role": "", "kind": "none", "contact_scope": "", "contact_url": "", "share": 0.0}
-    best["person"] = ""
+    best["person"], best_value = "", (0.0, False, False)
     rows = [f for f in facts if f["field"] == "contact"]
     for f in sorted(rows, key=lambda f: (f["value"], f["source_url"], f.get("person", ""))):
         person = " ".join(f.get("person", "").split())
         person = person if is_person(person) else ""
         kind = contact_kind(f["value"], criteria)
-        share = criteria["contact_share"].get(kind, 0.0)
+        share = criteria["other_contact_share"] * (kind not in criteria["no_buyers"])
         share *= criteria["contact_scope_share"].get(f["scope"], 0.0) * bool(person)
-        if (share, bool(person)) > (best["share"], bool(best["person"])) or not best["role"]:
+        share = 1.0 if _fits_persona([f], persona, criteria) else share
+        # Among equal shares, the one that makes the office ready for research.
+        value = (share, bool(person) and kind in criteria["ready_contact_kinds"], bool(person))
+        if value > best_value or not best["role"]:
+            best_value = value
             best = {"role": f["value"], "kind": kind, "contact_scope": f["scope"]}
             best |= {"contact_url": f["source_url"], "share": share, "person": person}
     return best
@@ -328,9 +573,9 @@ def _signals(facts: list[dict], wanted: list[str], limits: dict[str, int], today
     return dict(sorted(current.items())), announced, sorted(other)
 
 
-def _value(facts: list[dict], field: str) -> str:
+def _value(facts: list[dict], field: str, scopes: tuple[str, ...] = ("site",)) -> str:
     """The documented answer for this site, unknown, or conflict."""
-    found = {f["value"] for f in facts if f["field"] == field and f["scope"] in LOCAL}
+    found = {f["value"] for f in facts if f["field"] == field and f["scope"] in scopes}
     return "conflict" if len(found) > 1 else next(iter(found), "unknown")
 
 
@@ -368,10 +613,19 @@ def assess(item: Candidate, facts: list[dict], campaign: Campaign, criteria: dic
     }
     facts = [f for f in facts if f["checked_on"] <= today]
     settings = campaign.as_settings()
+    elsewhere = [
+        (f, reason)
+        for f in facts
+        if f["field"] == "site_staff" and f["scope"] in LOCAL
+        if (reason := _not_from_here(f, item.city, campaign.region))
+    ]
+    unused |= {f"site_staff {f['value']} {reason}" for f, reason in elsewhere}
+    facts = [f for f in facts if f not in [row for row, _ in elsewhere]]
+    closed = _closed(facts, today)
     low, high = settings["min_employees_at_site"], settings["max_employees_at_site"]
     km, in_range = _place(item, facts, campaign)
     staff = _headcount(facts, low, high)
-    contact = _contact(facts, criteria)
+    contact = _contact(facts, settings["persona"], criteria)
     authority = _authority(facts, contact["person"])
     current, announced, stale = _signals(
         facts, settings["signal_types"], signal_age_limits(settings), today
@@ -379,7 +633,15 @@ def assess(item: Candidate, facts: list[dict], campaign: Campaign, criteria: dic
     canteen, attendance = _value(facts, "canteen"), _value(facts, "attendance")
     gap = "yes" if canteen == "no" or _value(facts, "lunch_gap") == "yes" else "unknown"
     sourced = [f["value"] for f in facts if f["field"] == "address" and f["scope"] == "site"]
-    address = any(_same_address(item, text) for text in sourced)
+    confirmed = next(
+        (
+            f
+            for f in facts
+            if f["field"] == "address" and f["scope"] == "site" and _same_address(item, f["value"])
+        ),
+        None,
+    )
+    address = confirmed is not None
     if sourced and not address:
         unused.add("address differs from the candidate's street, house number or town")
 
@@ -392,6 +654,10 @@ def assess(item: Candidate, facts: list[dict], campaign: Campaign, criteria: dic
         rejected.append(f"{km} km is outside the {campaign.radius_km} km radius")
     if staff["verdict"] == "outside range":
         rejected.append(f"{staff['staff']} staff here is outside {low} to {high or 'no maximum'}")
+    if closed == "yes":
+        rejected.append("This office is closed")
+    if closed == "conflict":
+        review.append("Sources disagree on whether this office is closed")
     if in_range == "unresolved":
         review.append("Distance is not resolved")
     if staff["verdict"] == "conflict":
@@ -420,21 +686,26 @@ def assess(item: Candidate, facts: list[dict], campaign: Campaign, criteria: dic
     else:
         group = "incomplete" if gaps else "ready"
 
-    points, share = criteria["points"], criteria["confidence_share"].get(staff["confidence"], 0.0)
-    signal_share = min(len(current) / criteria["signals_for_full_points"], 1)
-    parts = {
-        "headcount": points["headcount"] * (share if staff["verdict"] == "pass" else 0),
-        "local_contact": points["local_contact"] * contact["share"],
-        "current_signal": points["current_signal"] * signal_share,
-        "lunch_gap": points["lunch_gap"] * (gap == "yes"),
-        "attendance": points["attendance"] * (attendance == "yes"),
-        "address": points["address"] * address,
-        "documented canteen": criteria["documented_canteen_points"]
-        * (canteen == "yes" and gap != "yes"),
+    weights, share = settings["weights"], criteria["confidence_share"].get(staff["confidence"], 0.0)
+    shares = {
+        "headcount": share if staff["verdict"] == "pass" else 0,
+        "local_contact": contact["share"],
+        "current_signal": min(len(current) / criteria["signals_for_full_points"], 1),
+        "lunch_gap": gap == "yes",
+        "attendance": attendance == "yes",
+        "address": address,
     }
+    canteen_elsewhere = canteen == "unknown" and any(
+        f["field"] == "canteen" and f["value"] == "yes" for f in facts
+    )
+    parts = {part: weights[WEIGHTS[part]] * float(value) for part, value in shares.items()}
+    # A canteen here costs what a lunch gap would earn.
+    parts["documented canteen"] = -weights["lunch_gap"] * float(canteen == "yes" and gap != "yes")
     missing = [
         *gaps,
+        *(["this office will close"] if closed[:1].isdigit() else []),
         *(["canteen status"] if canteen in ("unknown", "conflict") else []),
+        *(["whether the company canteen is here"] if canteen_elsewhere else []),
         *(["lunch gap"] if gap != "yes" else []),
         *(["on-site attendance"] if attendance != "yes" else []),
         *(["current signal"] if not current else []),
@@ -487,6 +758,24 @@ def assess(item: Candidate, facts: list[dict], campaign: Campaign, criteria: dic
         "reasons": "; ".join(reasons),
         "missing": "; ".join(missing),
         "problems": "; ".join([*rejected, *review]),
+        "why": explain(
+            item.name,
+            facts,
+            parts,
+            weights,
+            {
+                "staff": staff,
+                "contact": contact,
+                "signals": current,
+                "canteen": canteen,
+                "canteen_elsewhere": canteen_elsewhere,
+                "closes": closed if closed[:1].isdigit() else "",
+                "address": confirmed["source_url"] if confirmed else "",
+                "attendance": attendance,
+                "persona": settings["persona"],
+                "persona_contact": persona_contact,
+            },
+        ),
         **_fit_and_evidence(facts, staff, canteen, gap, attendance, current, persona_contact),
     }
 
@@ -531,11 +820,17 @@ def build_shortlist(
     return [{"research_rank": rank, **row} for rank, row in enumerate(rows, start=1)]
 
 
+def table(rows: list[dict]) -> list[dict]:
+    """The rows for a file. The reasons with their sources belong to the saved run."""
+    return [{name: value for name, value in row.items() if name != "why"} for row in rows]
+
+
 def summary(campaign: Campaign, rows: list[dict], top: int, rejections: int) -> dict:
     """Counts and reasons without names of people. Fit and leads stay apart from research."""
     live = [r for r in rows if r["group"] != "rejected"]
     ids = {r["site_id"]: r for r in rows}
     runs = CampaignRun.objects.filter(campaign=campaign, data_class=DataClass.RESEARCH)
+    runs = without_examples(runs, "results__site_ref")
     scored = next((r for r in runs if same_place(r.settings["city"], campaign.city)), None)
     results = list(ScoreResult.objects.filter(run=scored)) if scored else []
     automatic = Counter(k for r in live for k in r["signals_automatic"].split("; ") if k)
@@ -560,8 +855,11 @@ def summary(campaign: Campaign, rows: list[dict], top: int, rejections: int) -> 
         },
         "official_fit_eligible": sum(r.eligibility == "eligible" for r in results),
         "official_qualified_leads": sum(r.qualified for r in results),
-        "verified_evidence_rows": Evidence.objects.filter(
-            site__data_class=DataClass.RESEARCH, confidence=Evidence.Confidence.VERIFIED
+        "verified_evidence_rows": without_examples(
+            Evidence.objects.filter(
+                site__data_class=DataClass.RESEARCH, confidence=Evidence.Confidence.VERIFIED
+            ),
+            "site__site_id",
         ).count(),
         "top": [
             {k: r[k] for k in ("research_rank", "company", "research_points", "reasons", "missing")}

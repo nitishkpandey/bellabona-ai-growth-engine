@@ -55,7 +55,8 @@ def fact(site, field, value, **values):
 
 
 def complete(site, staff="80", role="Office Manager"):
-    """35 + 25 points at most: headcount 21 or 30, address 5 and an office contact 25."""
+    """40 points at most: headcount 14 or 20, address 10 and an office contact 10, if the campaign
+    writes to office managers."""
     return [
         fact(site, "site_staff", staff),
         fact(site, "address", "Testweg 1"),
@@ -97,15 +98,17 @@ def test_order_points_and_reasons(places, rank):
         fact("d", "site_staff", "300"),
     ]
     rows, report, _ = rank(facts)
-    # a: 30*0.7 + 25 + 5 = 51. b: 51 + 20/2 = 61. c: 30 + 25*0.8 + 5 = 55. d: 21, incomplete.
+    # The weights of the campaign: size 20, buyer 10, signals 20, delivery 10. It writes to office
+    # managers. a: 20*0.7 + 10 + 10 = 34. b: 34 + 20/2 = 44. c: 20 + 10*0.2 + 10 = 32.
+    # d: 14, incomplete.
     assert [(k, float(r["research_points"]), r["group"]) for k, r in rows.items()] == [
-        ("b", 61, "ready"),
-        ("c", 55, "ready"),
-        ("a", 51, "ready"),
-        ("d", 21, "incomplete"),
+        ("b", 44, "ready"),
+        ("a", 34, "ready"),
+        ("c", 32, "ready"),
+        ("d", 14, "incomplete"),
     ]
     assert rows["d"]["missing"].startswith("address on a source page; named HR")
-    assert [t["company"] for t in report["top"]] == ["b GmbH", "c GmbH", "a GmbH"]
+    assert [t["company"] for t in report["top"]] == ["b GmbH", "a GmbH", "c GmbH"]
     assert "current signal: office_or_hr_vacancy" in report["top"][0]["reasons"]
     assert report["current_signals_automatic"] == {VACANCY: 1}
     assert (report["official_fit_eligible"], report["official_qualified_leads"]) == (0, 0)
@@ -187,9 +190,9 @@ def test_unknown_canteen_is_not_a_lunch_gap(places, rank):
     facts = [f for name in ("unknown", "none", "has") for f in complete(name)]
     facts += [fact("none", "canteen", "no"), fact("has", "canteen", "yes")]
     rows, report, _ = rank(facts)
-    # 51 each, then +15 for the documented gap and -15 for the canteen.
+    # 34 each, then +25 for the documented gap and -25 for the canteen.
     points = {k: float(r["research_points"]) for k, r in rows.items()}
-    assert points == {"none": 66, "unknown": 51, "has": 36}
+    assert points == {"none": 59, "unknown": 34, "has": 9}
     assert (rows["unknown"]["lunch_gap"], report["lunch_gap_documented"]) == ("unknown", 1)
 
 

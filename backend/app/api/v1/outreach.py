@@ -7,11 +7,13 @@ POST /api/v1/outreach/<draft>/review/   decision=approve or reject, seen=<the dr
                                         user=<the "user" of the page>
 
 The list can be narrowed with ?campaign= ?city= ?persona= ?run= and ?employer= (the number of
-its office). A review needs a CSRF token and the rights to change and to review drafts. It is
-refused with 409 if the text changed since "seen", because a decision only counts for the text
-that was on screen, or if another account is signed in than the page shows. Other answers:
-401 without a login, 403 without the right, 404 if there is no such draft or the address makes
-no sense.
+its office). With ?run= it holds all drafts that this run used, in its saved order with "rank",
+and "without_drafts" says why one of its first ten has none.
+
+A review needs a CSRF token and the rights to change and to review drafts. It is refused with 409
+if the text changed since "seen", because a decision only counts for the text that was on screen,
+or if another account is signed in than the page shows. Other answers: 401 without a login, 403
+without the right, 404 if there is no such draft or the address makes no sense.
 """
 
 import re
@@ -20,19 +22,24 @@ from uuid import UUID
 
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import F, QuerySet
 from django.http import HttpRequest, JsonResponse
 from django.urls import reverse
 
 from crm.coverage import same_place
+from crm.examples import without_examples
 from crm.language import t, word
-from crm.models import CampaignRun, Evidence
+from crm.models import CampaignRun, Evidence, ScoreResult
 from crm.safety import EXAMPLE
+from discovery.models import ResearchRank
+from engines.lead_engine.scoring import EXCLUDE
 from engines.outreach_engine.approval import review_shown_text
 from engines.outreach_engine.personalisation import fact_status
+from engines.outreach_engine.sequences import is_same_employer
 from outreach.admin import DraftForm
 from outreach.models import Draft
 
+from .leads import best_ranks
 from .staff import frame, may, shown_name, staff_reads, staff_writes, web_link
 
 MOST = 100  # Employers on one page.
@@ -41,24 +48,41 @@ SEE_DRAFTS = "outreach.view_draft"
 # The same rights as for the buttons in the admin.
 EDIT = (SEE_DRAFTS, "outreach.change_draft")
 REVIEW = (SEE_DRAFTS, "outreach.change_draft", "outreach.review_draft")
+SEE_ORDER = ("discovery.view_researchrank", "crm.view_scoreresult")
 DECISIONS = {"approve": True, "reject": False}
 
 
 @staff_reads(SEE_DRAFTS)
 def drafts(request: HttpRequest) -> JsonResponse:
     try:
-        found = _narrowed(request)
+        found, run = _narrowed(request), _run(request)
     except ValueError:
         return JsonResponse({"error": t("This address makes no sense.")}, status=404)
-    rows = found.select_related("result__run", "result__research_rank").order_by(
-        "-result__run__created_at", "result__rank", "result", "persona", "step", "channel"
+    # One pair per draft and saved result. Without a run, a draft belongs to its first result.
+    uses = Draft.used_in.through.objects.filter(draft__in=found).select_related(
+        "draft__result", "scoreresult__run", "scoreresult__research_rank"
     )
-    sequences = [list(group) for _, group in groupby(rows, lambda d: (d.result.pk, d.persona))]
+    chosen = {"scoreresult__run": run} if run else {"scoreresult": F("draft__result")}
+    uses = uses.filter(**chosen).order_by(
+        "-scoreresult__run__created_at",
+        F("scoreresult__research_rank__rank").asc(nulls_last=True),
+        "scoreresult__rank",
+        "scoreresult",
+        "draft__persona",
+        "draft__step",
+        "draft__channel",
+    )
+    groups = groupby(uses, lambda use: (use.scoreresult.pk, use.draft.persona))
+    sequences = [list(group) for _, group in groups]
+    # The places belong to the run. Whoever may not see them gets the drafts all the same.
+    ranked = bool(run) and all(may(request.user, name) for name in SEE_ORDER)
+    whole = not any(request.GET.get(name) for name in ("employer", "persona", "city", "campaign"))
     return JsonResponse(
         {
             **frame(request.user),
             "total": len(sequences),
-            "sequences": [_sequence(group) for group in sequences[:MOST]],
+            "sequences": [_sequence(group, ranked) for group in sequences[:MOST]],
+            "without_drafts": _without_drafts(run) if run and ranked and whole else [],
         }
     )
 
@@ -165,8 +189,6 @@ def _narrowed(request: HttpRequest) -> QuerySet[Draft]:
     asked, found = request.GET, Draft.objects.all()
     if campaign := asked.get("campaign"):
         found = found.filter(result__run__campaign=_number(campaign))
-    if run := asked.get("run"):
-        found = found.filter(result__run=UUID(run))
     if persona := asked.get("persona"):
         found = found.filter(persona=persona)
     if employer := asked.get("employer"):
@@ -175,7 +197,39 @@ def _narrowed(request: HttpRequest) -> QuerySet[Draft]:
         runs = CampaignRun.objects.filter(results__drafts__isnull=False).distinct()
         here = [item.pk for item in runs if same_place(item.settings["city"], city)]
         found = found.filter(result__run__in=here)
+    if not (asked.get("run") or asked.get("employer")):  # Old examples stay where they were made.
+        found = without_examples(found, "result__site_ref")
     return found
+
+
+def _run(request: HttpRequest) -> CampaignRun | None:
+    asked = request.GET.get("run")
+    return CampaignRun.objects.filter(pk=UUID(asked)).first() if asked else None
+
+
+def _without_drafts(run: CampaignRun) -> list[dict]:
+    """Employers among the first ten without a draft here. Nobody further down replaces them."""
+    drafted = list(ScoreResult.objects.filter(run=run, used_drafts__isnull=False).distinct())
+    ids = {result.pk for result in drafted}
+    return [
+        {
+            "rank": rank.rank,
+            "employer": rank.result.company_name,
+            "reason": _no_draft(rank, drafted),
+        }
+        for rank in best_ranks(run)
+        if rank.result_id not in ids
+    ]
+
+
+def _no_draft(rank: ResearchRank, drafted: list[ScoreResult]) -> str:
+    if rank.result.eligibility == EXCLUDE:
+        return t("excluded: {reason}", reason=t("; ".join(rank.result.eligibility_reasons)))
+    if rank.group != "ready":
+        return t("not ready: {missing}", missing=t(rank.missing))
+    if any(is_same_employer(rank.result, other) for other in drafted):
+        return t("another office of this employer already has drafts")
+    return t("no draft is on file for this run")
 
 
 def _number(text: str) -> int:
@@ -212,16 +266,18 @@ def _short(draft: Draft) -> dict:
     }
 
 
-def _sequence(group: list[Draft]) -> dict:
-    first = group[0]
+def _sequence(group: list, of_one_run: bool) -> dict:
+    result, drafts = group[0].scoreresult, [use.draft for use in group]
+    rank = getattr(result, "research_rank", None)
     return {
-        "employer": first.result.company_name,
-        "city": first.result.run.settings["city"],
-        "persona": first.persona,
-        "preview": first.is_internal_preview,
-        "to_role": _is_to_role(first),
-        "synthetic": _is_invented(first),
-        "drafts": [_short(draft) for draft in sorted(group, key=_day)],
+        "employer": result.company_name,
+        "rank": rank.rank if of_one_run and rank else None,
+        "city": result.run.settings["city"],
+        "persona": drafts[0].persona,
+        "preview": not result.qualified,
+        "to_role": bool(rank and not rank.persona_contact),
+        "synthetic": result.site_ref.startswith(EXAMPLE),
+        "drafts": [_short(draft) for draft in sorted(drafts, key=_day)],
     }
 
 

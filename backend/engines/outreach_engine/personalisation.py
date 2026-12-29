@@ -68,7 +68,7 @@ def save_draft(
         "value": "Fresh office lunch, chosen individually",
         "source": copy["product_source"],
     }
-    return Draft.objects.get_or_create(
+    draft, created = Draft.objects.get_or_create(
         input_key=key,
         defaults={
             **content,
@@ -81,6 +81,8 @@ def save_draft(
             "provenance": [*facts, product, *([selection] if selection else [])],
         },
     )
+    draft.used_in.add(result)  # So each run can show its own drafts, also those used again.
+    return draft, created
 
 
 def create_email_draft(result: ScoreResult) -> tuple[Draft, bool]:

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
 import { t } from "../../language";
@@ -9,11 +9,24 @@ interface Props {
   draft: Draft;
   user: string;
   reload: () => Promise<void>;
+  unsaved: boolean;
+  setUnsaved: (unsaved: boolean) => void;
 }
 
-export function EditText({ draft, user, reload }: Props) {
+const lines = (text: string) => text.replaceAll("\r\n", "\n");
+
+export function EditText({ draft, user, reload, unsaved, setUnsaved }: Props) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+
+  useEffect(() => () => setUnsaved(false), [setUnsaved]); // With this form, its text is gone.
+
+  function compare(event: FormEvent<HTMLFormElement>) {
+    const typed = new FormData(event.currentTarget);
+    const subject = String(typed.get("subject") ?? draft.subject);
+    const same = subject === draft.subject && lines(String(typed.get("body"))) === lines(draft.body);
+    setUnsaved(!same);
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,7 +47,7 @@ export function EditText({ draft, user, reload }: Props) {
   return (
     <details>
       <summary>{t("Change the text")}</summary>
-      <form className="edit" onSubmit={save}>
+      <form className="edit" onSubmit={save} onInput={compare} onReset={() => setUnsaved(false)}>
         {draft.channel === "email" && (
           <label className="field">
             <span>{t("Subject")}</span>
@@ -47,6 +60,11 @@ export function EditText({ draft, user, reload }: Props) {
         </label>
         <div className="review">
           <button disabled={busy}>{t("Save the text")}</button>
+          {unsaved && (
+            <button type="reset" disabled={busy}>
+              {t("Undo the change")}
+            </button>
+          )}
           <p role="status">{problem || t("A changed text needs a new review.")}</p>
         </div>
       </form>

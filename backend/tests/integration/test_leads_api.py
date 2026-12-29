@@ -48,8 +48,9 @@ def test_a_run_lists_its_employers_in_research_order(filled, admin_client):  # n
     rows = [(row["name"], row["state"]) for row in answer["employers"]]
     assert rows == [
         ("Example Ahorn Software GmbH", "ready"),
-        ("Example Celesta Medien GmbH", "ready"),
+        # The campaign writes to HR. Birke has somebody there, Celesta only other roles.
         ("Example Birke Beratung GmbH", "ready"),
+        ("Example Celesta Medien GmbH", "ready"),
         ("Example Distel Finanz AG", "incomplete"),
         ("Example Erle Pharma GmbH", "rejected"),
     ]
@@ -74,9 +75,11 @@ def test_an_employer_has_evidence_reasons_and_missing_facts(built, filled, admin
 
 
 def test_an_office_without_a_place_in_the_order_comes_last(filled, admin_client):  # noqa: F811
-    company = Company.objects.create(company_id="by-hand", name="Von Hand", data_class="research")
+    company = Company.objects.create(
+        company_id="example-hand", name="Von Hand", data_class="research"
+    )
     near = Site.objects.filter(city="Nürnberg").values("city", "search_city", "data_class")[0]
-    Site.objects.create(site_id="by-hand", company=company, **near)
+    Site.objects.create(site_id="example-hand", company=company, **near)
     refresh(admin_client, filled)
     newest = admin_client.get(LIST).json()["runs"][0]
     rows = admin_client.get(f"{LIST}{newest['id']}/").json()["employers"]

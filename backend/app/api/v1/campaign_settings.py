@@ -18,6 +18,7 @@ from django.db import transaction
 from django.http import HttpRequest, JsonResponse
 
 from crm.coverage import main_name, same_place
+from crm.examples import without_examples
 from crm.forms import AREA, CampaignForm, follow_city
 from crm.language import t
 from crm.models import Campaign
@@ -102,6 +103,7 @@ def _cities(campaign: Campaign) -> list[str]:
     """The cities with research on file and the present one, each once and under one name."""
     found = {main_name(campaign.city): campaign.city}
     usable = DiscoveryRun.objects.filter(campaign=campaign, coverage_warning="")
+    usable = without_examples(usable, "candidates__candidate_id")
     for city in usable.values_list("city", flat=True).distinct():
         if not any(same_place(city, known) for known in found.values()):
             found[main_name(city)] = city

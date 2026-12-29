@@ -14,13 +14,15 @@ interface Props {
   draft: Draft;
   user: string;
   reload: () => Promise<void>;
+  /** The text on screen differs from the saved one, so a decision would be about another text. */
+  unsaved: boolean;
 }
 
 /**
  * The decision counts for the text and the account that are on screen: `seen` and `user`.
  * Afterwards the page asks the server again how the draft stands.
  */
-export function Review({ draft, user, reload }: Props) {
+export function Review({ draft, user, reload, unsaved }: Props) {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState("");
   const [problem, setProblem] = useState("");
@@ -40,17 +42,21 @@ export function Review({ draft, user, reload }: Props) {
 
   // A saved decision is only reported while the draft still stands that way.
   const result = saved === draft.status ? RESULTS[saved] : undefined;
-  const told = result ? t(result) : problem;
+  const told = unsaved
+    ? t("You changed the text but did not save it. Save it or undo the change before you decide.")
+    : result
+      ? t(result)
+      : problem;
 
   return (
     <div className="review">
       {draft.status !== "approved" && (
-        <button type="button" className="main" disabled={busy} onClick={() => decide("approve")}>
+        <button type="button" className="main" disabled={busy || unsaved} onClick={() => decide("approve")}>
           {t("Approve this text")}
         </button>
       )}
       {draft.status !== "rejected" && (
-        <button type="button" disabled={busy} onClick={() => decide("reject")}>
+        <button type="button" disabled={busy || unsaved} onClick={() => decide("reject")}>
           {t("Reject this text")}
         </button>
       )}

@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 from django.conf import settings as project
+from django.utils import timezone
 
 from core.llm.local_model import ModelProblem
 from engines.outreach_engine import voice
@@ -269,6 +270,76 @@ def test_a_spoken_refusal_ends_at_once(campaign, spoken):
         keep("synthetic_refusal_turns.json", phone.log)
     assert (phone.call.outcome, phone.call.next_action) == ("refused", "none")
     assert SimulatedBooking.objects.count() == 0
+
+
+# Written after the rules were changed and never used to improve them.
+INTERRUPTED = [
+    (
+        "de",
+        "Wird das hier gerade aufgezeichnet?",
+        "Ja, Augenblick, ich mache nur schnell die Tür zu.",
+        ("Ja, damit bin ich einverstanden.", "Nein, das möchte ich nicht."),
+        "Unser Büro haben wir 2017 bezogen.",
+    ),
+    (
+        "en",
+        "Is this being recorded?",
+        "Yes, one moment, somebody is at the door.",
+        ("Yes, please go on recording.", "No, I do not want that."),
+        "We moved into this office in the summer of 2017.",
+    ),
+]
+
+
+@pytest.mark.parametrize("language, doubt, wait, answers, moved", INTERRUPTED)
+@pytest.mark.parametrize("agrees", [True, False])
+def test_a_spoken_interruption_is_asked_again_before_recording_goes_on(
+    campaign, spoken, language, doubt, wait, answers, moved, agrees
+):
+    phone = Phone(voice.create_call(campaign, "Musterwerk", language), spoken)
+    phone.start()
+    try:
+        question = phone.say(doubt)
+        assert phone.call.state["paused"]
+        assert phone.say(wait).endswith(question)
+        assert phone.call.state["paused"] and phone.call.outcome == "open"
+        phone.say(answers[0] if agrees else answers[1])
+        if agrees:
+            assert not phone.call.state["paused"] and phone.call.outcome == "open"
+            phone.say(moved)
+            assert phone.call.state["attendance"] is None
+        else:
+            assert phone.call.outcome == "consent_withdrawn"
+        assert voice.recording_folder(phone.call).exists() == agrees
+    finally:
+        keep(f"synthetic_interruption_{language}_{agrees}.json", phone.log)
+
+
+@pytest.mark.parametrize(
+    "language, limit, yes",
+    [
+        ("de", "Ja, bis zehn Uhr habe ich Zeit.", "Ja, genau dieser Termin passt mir."),
+        ("en", "Yes, I am free until ten o'clock.", "Yes, exactly that time works for me."),
+    ],
+)
+def test_a_spoken_limit_books_nothing_until_the_exact_yes(campaign, spoken, language, limit, yes):
+    call = voice.create_call(campaign, "Musterwerk", language)
+    phone = Phone(call, spoken)
+    phone.start()
+    call.refresh_from_db()
+    call.state.update(attendance=90, lunch="delivery", decides="yes", stage="slot", proposals=1)
+    now = timezone.localtime()
+    slot = voice.read_script(call).calendar.next_slot(now)
+    call.state["slot"] = slot.isoformat()
+    call.save()
+    try:
+        phone.say(limit)
+        assert SimulatedBooking.objects.count() == 0 and phone.call.outcome == "open"
+        assert phone.call.state["slot"] == slot.isoformat()
+        phone.say(yes)
+        assert SimulatedBooking.objects.count() == 1
+    finally:
+        keep(f"synthetic_limit_{language}.json", phone.log)
 
 
 def test_silence_is_not_turned_into_words(tmp_path):

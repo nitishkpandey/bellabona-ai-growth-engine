@@ -8,6 +8,7 @@
     "id": 1, "city": "Musterstadt", "persona": "HR",
     "state": "completed",      or "no_saved_run": nothing was ranked for this city and persona
     "run_id": "29da237e-...",  null without a saved run, and so are the four numbers below
+    "research": true,          whether any company is on file, in any city
     "companies": 5,            companies researched
     "ready": 3,                ready for outreach research
     "drafts": 12,              drafts on file, null for a person who may not open drafts
@@ -79,9 +80,12 @@ def _campaign(campaign: Campaign, user) -> dict:
         "persona": campaign.persona,
         "state": "completed" if run else "no_saved_run",
         "run_id": str(run.pk) if run else None,
+        "research": shown["research"],
         "companies": shown["companies"] if run else None,
         "ready": shown["ready"] if run else None,
-        "drafts": shown["drafts"] if run and may_see_drafts(user) else None,
+        "drafts": (shown["drafts_of_run"] or shown["drafts"])
+        if run and may_see_drafts(user)
+        else None,
         "qualified": shown["qualified"] if run else None,
         "saved_at": run.created_at.isoformat() if run else None,
         "synthetic": is_invented(run) if run else None,
@@ -135,6 +139,8 @@ def _links(shown: dict, user) -> dict:
     may_see_runs = user.has_perm("crm.view_campaignrun")
     campaign = shown["campaign"]
     target = {"campaign": pk, "city": campaign.city, "persona": campaign.persona}
+    if shown["drafts_of_run"]:
+        target = {"run": run.pk}  # In the order of the run that this page shows.
     drafts = f"{reverse('dashboard-outreach')}?{urlencode(target)}"
     return {
         "run": reverse("dashboard-run", args=[run.pk]) if run and may_see_runs else None,

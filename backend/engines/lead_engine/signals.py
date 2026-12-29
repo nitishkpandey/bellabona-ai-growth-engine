@@ -21,6 +21,28 @@ from .german_text import JOB_TITLE_MARK, MONTH, MONTHS, city_pattern, has, other
 VACANCY, MOVE = "office_or_hr_vacancy", "office_opening_or_move"
 
 
+def closing_day(text: str) -> str | None:
+    """The first day or month in the dates on file. "" without any, None if nobody can read them."""
+    parts = [part.strip() for part in text.split(";")]
+    parts = [part for part in parts if part and not part.startswith("reported on ")]
+    try:
+        for part in parts:
+            if not re.fullmatch(r"\d{4}-\d\d(-\d\d)?", part):
+                return None
+            dt.date.fromisoformat(part if len(part) == 10 else f"{part}-01")
+    except ValueError:
+        return None  # Such as 31 February.
+    return min(parts, default="")
+
+
+def is_over(day: str, today: dt.date) -> bool:
+    """Whether a day, or the last day of a month, has come. Without a date it has."""
+    if len(day) == 7:
+        year, month = int(day[:4]), int(day[5:])
+        day += f"-{calendar.monthrange(year, month)[1]}"
+    return day <= str(today)
+
+
 @dataclass(frozen=True)
 class Signal:
     type: str

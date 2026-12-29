@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+from django.conf import settings
+
 from .models import Campaign
 
 CITY_NAMES = json.loads((Path(__file__).parent / "city_names.json").read_text(encoding="utf-8"))
@@ -36,3 +38,17 @@ def coverage_warning(campaign: Campaign) -> str:
         f"collected for {campaign.source_city} ({campaign.source_region}) and were not reused. "
         "Import research for the new area first."
     )
+
+
+def mapped_cities() -> dict[str, dict]:
+    """The cities that a run can start in: name, region and the page of their map."""
+    return json.loads((settings.CAMPAIGNS_DIR / "cities.json").read_text(encoding="utf-8"))
+
+
+def use_map_of(campaign: Campaign, city: str) -> dict | None:
+    """The map a new search in this city needs. None if the table does not have the city."""
+    area = next((area for name, area in mapped_cities().items() if same_place(name, city)), None)
+    if area:
+        page = f"https://download.geofabrik.de/europe/germany/{area['map']}.html"
+        campaign.regional_extract = campaign.candidate_source = page
+    return area

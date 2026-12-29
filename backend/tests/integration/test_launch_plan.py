@@ -9,10 +9,11 @@ from decimal import Decimal
 import pytest
 from django.conf import settings
 from django.core.management import CommandError
+from django.urls import reverse
 
-from crm.models import CampaignRun, Company, DataClass, ScoreResult, Site
+from crm.models import Campaign, CampaignRun, Company, DataClass, ScoreResult, Site
 from engines.lead_engine.scoring import SiteFacts, score_site
-from planning import report
+from planning import report, wording
 
 pytestmark = pytest.mark.django_db
 HTML, PDF, AUDIT = report.FILES
@@ -409,5 +410,61 @@ def test_the_route_names_each_rate_in_the_order_of_the_funnel(build, edited):
 def test_introductions_are_a_condition_next_to_the_unchanged_base(build):
     _, page, audit = build()
     text = text_of(page)
-    assert "By introductions: 219 requests, not 30, reach 20 for €7,700, if" in text
+    assert "By introductions: 221 requests, not 30, reach 20 for €7,544, if" in text
     assert audit["forecast"]["base"]["qualified_companies"] == 6
+
+
+NUMBER = r"\d+(?:[.,]\d+)*"
+
+
+@pytest.mark.parametrize("options", [{}, {"target": "30"}, {"days": "60"}, {"ad_budget": "0"}])
+def test_the_german_plan_says_the_same_with_the_same_numbers(build, options, monkeypatch):
+    _, english, audit = build(**options)
+    missing, words = [], wording.german()
+
+    class Recorder(dict):
+        def get(self, key, default=None):
+            if key not in self:
+                missing.append(key)
+            return super().get(key, default)
+
+    monkeypatch.setattr(wording, "german", lambda: Recorder(words))
+    _, german, same_audit = build(language="de", **options)
+    assert set(missing) <= {"Meta", "LinkedIn", "{imprints}"}  # Names, and a gap for the note.
+    assert same_audit == audit  # One forecast. Its record stays in English.
+    assert '<html lang="de">' in german and '<html lang="en">' in english
+    assert not re.search(r"\{\w*\}|€\d|\bNone\b", text_of(german))
+    amounts = [
+        sorted(re.sub(r"\D", "", found) for found in re.findall(pattern, page))
+        for pattern, page in (
+            (rf"€({NUMBER})", text_of(english)),
+            (rf"({NUMBER})\s€", text_of(german)),
+        )
+    ]
+    assert amounts[0] == amounts[1] and len(amounts[0]) > 30
+
+
+def test_no_german_sentence_loses_a_value():
+    for english, german in wording.german().items():
+        places = [sorted(re.findall(r"\{\w+\}", text)) for text in (english, german)]
+        assert places[0] == places[1], english
+
+
+@pytest.mark.parametrize(("language", "title"), [("en", "30-Day Growth Plan"), ("de", "30-Tage-")])
+def test_the_page_follows_the_chosen_language_and_writes_nothing(
+    admin_client, campaign, language, title
+):
+    admin_client.cookies["lang"] = language
+    before = Campaign.objects.values().get()
+    page = admin_client.get(reverse("admin:campaign_launch_plan", args=[campaign.pk]))
+    text = page.content.decode()
+    assert f'<html lang="{language}">' in text and title in text
+    assert ("Was das" in text or "was das Budget" in text) == (language == "de")
+    assert Campaign.objects.values().get() == before and not CampaignRun.objects.exists()
+
+
+def test_the_german_pdf_is_one_page_too(build, folder):
+    if not any(shutil.which(browser) for browser in report.BROWSERS):
+        pytest.skip("No Chrome here.")
+    build(language="de", no_pdf=False)
+    assert (folder / "launch_plan.pdf").is_file()

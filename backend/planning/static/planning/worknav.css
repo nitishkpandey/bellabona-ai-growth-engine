@@ -18,7 +18,6 @@
 .worknav a:hover { border-color: #d5dcd7; }
 .worknav a[aria-current] { border-color: #043020; font-weight: 700; }
 .worknav a:focus-visible { outline: 3px solid #0a5b3d; outline-offset: -3px; }
-.workbar .only { background: #fff0ed; margin: 0; max-width: none; padding: 8px var(--edge); }
 @media (max-width: 767px) {
   .worknav { padding: 0 8px; }
   .worknav ul { display: grid; gap: 0; grid-template-columns: repeat(3, 1fr); }

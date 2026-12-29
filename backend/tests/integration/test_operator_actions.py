@@ -2,38 +2,81 @@
 
 import json
 import shutil
+import uuid
 
 import pytest
 from django.contrib.auth.models import Permission, User
+from django.core.management import CommandError
 from django.urls import reverse
+from django.utils import timezone
 
 from creative.models import CreativeVersion, PerformanceResult
+from crm.management.commands._shared import find_run
 from crm.models import Campaign, CampaignRun, Company, Contact, Evidence, Site
 from discovery.models import Candidate, ResearchRank
 from engines.lead_engine.verification import run_campaign
 from inbound.models import Lead
 from outreach.models import Draft, VoiceCall
 from planning.refresh import refresh as refresh_directly
+from tests.examples import EMPLOYERS
+from tests.examples import load as load_examples
 from tests.integration.test_voice_page import speech_tools  # noqa: F401
 
 
 @pytest.fixture
 def filled(db, settings, tmp_path, tmp_path_factory, run_command, speech_tools):  # noqa: F811
-    """A new database after the first start: the campaign, example companies and ads."""
+    """A database after the first start, with ads, and with the invented employers of the tests."""
     settings.VAR_DIR, drawn = tmp_path, tmp_path_factory.getbasetemp() / "drawn-ads"
     if drawn.exists():  # Drawing them for every test would take long.
         shutil.copytree(drawn, tmp_path / "creatives")
     # Four ads instead of 60, which take two minutes to draw.
     settings.LAUNCH_ADS = {str(settings.TEST_DATA_DIR / "ads.json"): "launch-1"}
     run_command("fill_empty_database")
+    load_examples()
     if not drawn.exists():
         shutil.copytree(tmp_path / "creatives", drawn)
     return Campaign.objects.get()
 
 
+@pytest.fixture
+def make_real_office(filled):
+    def make():
+        company = Company.objects.create(company_id="real", name="Real GmbH", data_class="research")
+        values = {"site_id": "real", "city": filled.city, "search_city": filled.city}
+        return Site.objects.create(company=company, data_class="research", **values)
+
+    return make
+
+
 def refresh(client, campaign):
     page = client.post(reverse("admin:campaign_refresh", args=[campaign.pk]), follow=True)
     return page.content.decode(), CampaignRun.objects.latest("created_at")
+
+
+def test_a_double_click_makes_one_run_and_a_later_click_another(admin_client, filled):
+    address = reverse("admin:campaign_refresh", args=[filled.pk])
+    before = CampaignRun.objects.count()
+    first, second = str(uuid.uuid4()), str(uuid.uuid4())
+    admin_client.post(address, {"request": first})
+    drafts = Draft.objects.count()
+    again = admin_client.post(address, {"request": first}, follow=True)
+    assert "already" in again.content.decode()
+    assert (CampaignRun.objects.count(), Draft.objects.count()) == (before + 1, drafts)
+    admin_client.post(address, {"request": second})
+    assert CampaignRun.objects.count() == before + 2
+
+
+def test_a_request_of_another_campaign_or_without_sense_makes_no_run(admin_client, filled):
+    address = reverse("admin:campaign_refresh", args=[filled.pk])
+    values = {f.name: getattr(filled, f.name) for f in Campaign._meta.fields if f.name != "id"}
+    other = Campaign.objects.create(**{**values, "city": "Bremen", "version": "x"})
+    request = str(uuid.uuid4())
+    admin_client.post(address, {"request": request})
+    before = CampaignRun.objects.count()
+    elsewhere = reverse("admin:campaign_refresh", args=[other.pk])
+    assert admin_client.post(elsewhere, {"request": request}).status_code == 400
+    assert admin_client.post(address, {"request": "x"}).status_code == 400
+    assert CampaignRun.objects.count() == before
 
 
 def save_campaign(client, campaign, **changes):
@@ -56,22 +99,49 @@ def test_a_new_database_can_be_loaded_again_and_keeps_changes(filled, run_comman
     assert not Evidence.objects.exclude(source_url__startswith="https://example.com/").exists()
 
 
-def test_examples_never_join_other_records(research, run_command):
-    """Real research, or a request of a visitor, is never mixed with invented companies."""
+def test_a_new_database_holds_no_company_and_says_so(db, run_command, admin_client):
     run_command("fill_empty_database")
-    assert not Site.objects.filter(site_id__startswith="example-").exists()
+    for model in (Company, Site, Candidate, Contact, CampaignRun, Draft, Lead):
+        assert not model.objects.exists(), model
+    (shown,) = admin_client.get("/api/v1/overview/").json()["campaigns"]
+    assert (shown["state"], shown["research"]) == ("no_saved_run", False)
+    assert admin_client.get("/api/v1/leads/").json()["total"] == 0
+    assert admin_client.get("/api/v1/outreach/").json()["total"] == 0
 
 
-def test_a_database_with_a_request_gets_no_examples(campaign, run_command):
-    Lead.objects.create(
-        submission_key="a" * 32,
-        company="Testfirma",
-        name="Test",
-        email="a@example.com",
-        headcount=5,
-    )
-    run_command("fill_empty_database")
-    assert not Site.objects.exists() and not CampaignRun.objects.exists()
+def test_real_research_sets_the_invented_employers_aside(filled, admin_client, make_real_office):
+    """In the same database. What was done with them stays, but nothing new is made from them."""
+    draft = Draft.objects.first()
+    assert draft
+    person = User.objects.get(username="admin")
+    review = {"status": "approved", "reviewed_by": person, "reviewed_at": timezone.now()}
+    Draft.objects.filter(pk=draft.pk).update(**review)
+    examples, before = CampaignRun.objects.get(), Draft.objects.count()
+    assert admin_client.get("/api/v1/outreach/").json()["total"] == 3
+    make_real_office()
+    with pytest.raises(CommandError, match="No research run found"):
+        find_run(None)  # What the draft commands ask. Not the run with the examples.
+    (shown,) = admin_client.get("/api/v1/overview/").json()["campaigns"]
+    assert (shown["state"], shown["research"], shown["run_id"]) == ("no_saved_run", True, None)
+    assert admin_client.get("/api/v1/outreach/").json()["total"] == 0
+    _, run = refresh(admin_client, filled)
+    assert [result.company_name for result in run.results.all()] == ["Real GmbH"]
+    (shown,) = admin_client.get("/api/v1/overview/").json()["campaigns"]
+    assert (shown["companies"], shown["synthetic"]) == (1, False)
+    # The old run is still there with its results, drafts and the review, and is marked.
+    assert examples.results.count() == 5 and Draft.objects.count() == before
+    assert Draft.objects.get(pk=draft.pk).status == "approved"
+    runs = {row["id"]: row for row in admin_client.get("/api/v1/leads/").json()["runs"]}
+    assert (runs[str(examples.pk)]["synthetic"], runs[str(run.pk)]["synthetic"]) == (True, False)
+    old = admin_client.get(f"/api/v1/outreach/?run={examples.pk}").json()
+    assert old["total"] == 3 and all(item["synthetic"] for item in old["sequences"])
+    # No other list, page or command goes back to them.
+    settings_page = admin_client.get(f"/api/v1/campaigns/{filled.pk}/").json()
+    assert "Bremen" not in str(settings_page["choices"]["cities"])
+    admin_list = reverse("admin:outreach_draft_changelist")
+    assert "Example " not in admin_client.get(admin_list).content.decode()
+    of_the_run = admin_client.get(f"{admin_list}?result__run__id__exact={examples.pk}")
+    assert "Example " in of_the_run.content.decode()
 
 
 def test_every_persona_gets_drafts_for_employers_worth_researching(filled, admin_client):
@@ -319,8 +389,8 @@ def test_related_tables_need_their_own_right(filled, client, right, shown, permi
     assert shown in client.get(page).content.decode()
 
 
-def test_the_examples_name_no_real_address(settings):
-    text = (settings.CAMPAIGNS_DIR / "examples.json").read_text(encoding="utf-8")
+def test_the_examples_name_no_real_address():
+    text = EMPLOYERS.read_text(encoding="utf-8")
     names = [e["name"] for c in json.loads(text)["cities"] for e in c["employers"]]
     assert names and all(name.startswith("Example ") for name in names) and "http" not in text
 

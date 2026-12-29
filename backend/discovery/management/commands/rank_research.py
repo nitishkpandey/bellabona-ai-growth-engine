@@ -94,10 +94,10 @@ class Command(BaseCommand):
             raise CommandError(f"The criteria cannot be used: {error!r}") from error
         report = shortlist.summary(campaign, rows, top, rejections)
         folder.mkdir(parents=True, mode=0o700)
-        _write_private(folder / "research_ranking.csv", _csv(rows))
+        _write_private(folder / "research_ranking.csv", _csv(shortlist.table(rows)))
         for group in ("ready", "incomplete", "review", "rejected"):
             chosen = [r for r in rows if r["group"] == group]
-            _write_private(folder / f"{group}.csv", _csv(chosen))
+            _write_private(folder / f"{group}.csv", _csv(shortlist.table(chosen)))
         text = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
         _write_private(folder / "summary.json", text)
         groups = ", ".join(f"{name} {count}" for name, count in report["groups"].items())

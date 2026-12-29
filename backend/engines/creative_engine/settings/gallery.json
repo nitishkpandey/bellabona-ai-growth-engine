@@ -1,0 +1,29 @@
+{
+  "note": "Entwürfe für eine Fallstudie. Nicht veröffentlicht und nicht von Bella&Bona freigegeben.",
+  "human_review": [
+    "Rechtschreibung, Ton und Witz der Texte",
+    "Ob jede Aussage stimmt, auch in Bildern und zwischen den Zeilen",
+    "Ob Farben, Schrift und Name so verwendet werden dürfen",
+    "Ob der Preis mit oder ohne Mehrwertsteuer gilt",
+    "Ob Bella&Bona am Zielort liefert",
+    "Ob sich die Ideen wirklich unterscheiden und der Film verständlich ist"
+  ],
+  "title": "Anzeigen",
+  "campaign": "Kampagne",
+  "texts": "Texte dazu:",
+  "brief": "Briefing",
+  "data": "Daten:",
+  "table": "Tabelle",
+  "report": "Prüfbericht",
+  "passed": "{passed} von {requested} Anzeigen haben die automatische Prüfung bestanden. Kein Mensch hat sie bisher freigegeben. Erstellt in {seconds} Sekunden, {reused} davon unverändert übernommen, ohne bezahlte Dienste.",
+  "sheets": "Übersichten:",
+  "to_review": "Muss noch ein Mensch prüfen",
+  "check": "Prüfung",
+  "check_passed": "Automatische Prüfung bestanden, menschliche Prüfung offen",
+  "check_failed": "Abgelehnt:",
+  "idea": "Idee",
+  "hook": "Aufhänger",
+  "cta": "Aufforderung",
+  "without_source": "Ohne Quelle, bitte prüfen",
+  "picture": "Bild"
+}

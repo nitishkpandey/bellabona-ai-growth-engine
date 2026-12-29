@@ -3,6 +3,7 @@ from pathlib import Path
 from django.conf import settings
 from django.core.management import BaseCommand, CommandError
 from django.db import DatabaseError
+from django.utils import translation
 
 from planning import report
 from planning.economics import PlanProblem
@@ -19,11 +20,17 @@ class Command(BaseCommand):
             "--campaign", type=Path, default=settings.CAMPAIGNS_DIR / "campaign.json"
         )
         parser.add_argument("--assumptions", type=Path, default=report.ASSUMPTIONS)
-        parser.add_argument("--output", type=Path, default=settings.BASE_DIR / "var" / "planning")
+        parser.add_argument("--language", choices=("en", "de"), default="en")
+        parser.add_argument(
+            "--output", type=Path, help="Default: var/planning, and var/planning/de in German."
+        )
         parser.add_argument("--no-pdf", action="store_true", help="Write only HTML and audit.")
         parser.add_argument("--browser", help="Path of the Chrome that prints the PDF.")
 
     def handle(self, *args, campaign, assumptions, output, no_pdf, browser, **options):
+        language = options["language"]
+        planning = settings.VAR_DIR / "planning"
+        output = output or (planning / "de" if language == "de" else planning)
         given = {
             "target_qualified": options["target"],
             "duration_days": options["days"],
@@ -38,8 +45,9 @@ class Command(BaseCommand):
             }
             if not place.get("city"):
                 raise PlanProblem("The campaign needs a city.")
-            page, audit = report.build(values, place, self._so_far(place["city"]))
-            report.write(page, audit, output.resolve(), pdf=not no_pdf, browser=browser)
+            with translation.override(language):
+                page, audit = report.build(values, place, self._so_far(place["city"]))
+                report.write(page, audit, output.resolve(), pdf=not no_pdf, browser=browser)
         except PlanProblem as problem:
             raise CommandError(str(problem)) from problem
         base = page["base"]

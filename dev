@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
-"""Start the CRM and the lunch calculator on this computer. Ctrl+C stops both.
+"""Start the CRM and the lunch calculator on this computer. Ctrl+C stops everything.
 
-    ./dev         the one app with its one database, backend/var/crm.sqlite3 or BACKEND_DB
+    ./dev               the one app with its one database, backend/var/crm.sqlite3 or BACKEND_DB
+    ./dev --no-restart  the same, but a changed file does not start it again. For showing it
 
-It prepares the database and starts two local servers. It reads no website, loads no model and
-sends nothing. "pnpm dev" calls this file. When the program's files change while it runs, it stops
-and starts itself again, so that old and new code never answer together.
+It prepares the database and starts two local servers. If the speech tools are in local/, it also
+starts the language model for the voice agent. It reads no website and sends nothing. "pnpm dev"
+calls this file. When the program's files change while it runs, it stops and starts itself again,
+so that old and new code never answer together.
 """
 
 from __future__ import annotations  # Also for the older Python of macOS.
 
+import contextlib
+import hashlib
 import os
+import re
 import shutil
 import signal
 import socket
@@ -25,9 +30,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 BACKEND = ROOT / "backend"
 DASHBOARD = ROOT / "frontend" / "apps" / "dashboard"
+NODE = "  Install Node.js 22.12 or newer (https://nodejs.org) and pnpm 12 (https://pnpm.io).\n"
 PYTHON = BACKEND / ".venv" / "bin" / "python"
 HOST = "127.0.0.1"
 CRM, FORM = 8000, 8001
+MODEL = 11567  # As in local/local.sh.
 START_WITHIN = 30
 QUIET = 1.5  # Seconds without another change before starting again.
 RESTARTED = "DEV_RESTARTED"
@@ -93,31 +100,112 @@ def wait_until_quiet() -> None:
             seen, since = now, time.monotonic()
 
 
-def keep_a_copy() -> None:
-    """Before the tables of an existing database change, save it beside itself."""
+def database_file() -> Path:
     var = Path(os.environ.get("BACKEND_VAR") or BACKEND / "var")
     database = Path(os.environ.get("BACKEND_DB") or var / "crm.sqlite3")
-    database = database if database.is_absolute() else BACKEND / database
+    return database if database.is_absolute() else BACKEND / database
+
+
+def unfinished_change(database: Path) -> Path:
+    """Exists from the copy before a change of the tables until that change has succeeded.
+
+    First line: that copy. It stays until then, whatever happens in between. Second line: what the
+    last failed attempt left behind. It is missing if that attempt was cut off.
+    """
+    return database.with_suffix(".unfinished")
+
+
+def note(unfinished: Path, copy: str, left: str = "") -> None:
+    part = unfinished.with_suffix(".unfinished.part")
+    part.write_text(f"{copy}\n{left}")
+    os.replace(part, unfinished)  # Never half a note.
+
+
+def contents(database: Path) -> str:
+    """Changes with every change of the data, but not when the database is only read."""
+    found = hashlib.sha256()
+    try:
+        with contextlib.closing(sqlite3.connect(database)) as opened:
+            for line in opened.iterdump():
+                found.update(line.encode())
+    except (sqlite3.Error, UnicodeError):
+        return ""  # Unknown. Then the next start makes another copy.
+    return found.hexdigest()
+
+
+def migrate() -> None:
+    """If it fails, note how it left the database. Work done after that needs a copy of its own."""
+    database = database_file()
+    unfinished = unfinished_change(database)
+    try:
+        manage("migrate", "-v0")
+    except BaseException:
+        if unfinished.exists():
+            with contextlib.suppress(OSError):  # A full disk must not hide why it failed.
+                note(unfinished, unfinished.read_text().split("\n")[0], contents(database))
+        raise
+
+
+def finished(database: Path) -> None:
+    """Both servers run, so old copies can go. Before that, nobody can tell which one is good."""
+    unfinished = unfinished_change(database)
+    if not unfinished.exists():
+        return
+    first = unfinished.read_text().split("\n")[0]
+    if not first:
+        unfinished.unlink()  # It does not say which copy to keep, so all stay this time.
+        return
+    own = re.compile(re.escape(database.stem) + r"-20\d\d-\d\d-\d\d-\d{6}(_\d+)?\.sqlite3")
+    copies = [c for c in (database.parent / "backups").glob("*") if own.fullmatch(c.name)]
+    copies.sort(key=lambda c: (c.stat().st_mtime_ns, c.name))  # Names repeat when a clock changes.
+    for copy in copies[:-COPIES]:
+        if copy.name != first:
+            copy.unlink()
+    unfinished.unlink()
+
+
+def keep_a_copy() -> None:
+    """Before the tables of an existing database change, save it beside itself."""
+    database = database_file()
     if not database.exists() or not database.stat().st_size:
         return
     check = [PYTHON, "manage.py", "migrate", "--check"]
+    unfinished = unfinished_change(database)
+    folder = database.parent / "backups"
     if subprocess.run(check, cwd=BACKEND, capture_output=True).returncode == 0:
         return
-    folder = database.parent / "backups"
+    name, _, left = unfinished.read_text().partition("\n") if unfinished.exists() else ("", "", "")
+    first = folder / name if name and (folder / name).is_file() else None
+    if first:
+        print(f"The last start failed. The copy from before it is in {first}")
+        if left and left == contents(database):
+            note(unfinished, name)  # This attempt can be cut off as well.
+            return  # Nobody worked in between, so another copy would hold nothing new.
     folder.mkdir(exist_ok=True)
-    copy = folder / f"{database.stem}-{time.strftime('%Y-%m-%d-%H%M%S')}.sqlite3"
-    copy.touch(mode=0o600)
-    with sqlite3.connect(database) as old, sqlite3.connect(copy) as new:
-        old.backup(new)
-    own = f"{database.stem}-20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9].sqlite3"
-    for old_copy in sorted(folder.glob(own))[:-COPIES]:
-        old_copy.unlink()
+    now, number = f"{database.stem}-{time.strftime('%Y-%m-%d-%H%M%S')}", 1
+    copy = folder / f"{now}.sqlite3"
+    while copy.exists():  # A clock set back gives the same second twice.
+        number += 1
+        copy = folder / f"{now}_{number}.sqlite3"
+    part = folder / f"{database.stem}.part"  # A copy that stops halfway must not count as one.
+    part.unlink(missing_ok=True)
+    part.touch(mode=0o600)
+    try:
+        with sqlite3.connect(database) as old, sqlite3.connect(part) as new:
+            old.backup(new)
+    except sqlite3.DatabaseError as error:
+        part.unlink()
+        sys.exit(f"{database} cannot be read ({error}). Earlier copies are in {folder}")
+    times = [time.time(), *(c.stat().st_mtime + 1 for c in folder.glob("*.sqlite3"))]
+    os.utime(part, (max(times), max(times)))  # The newest, also after the clock was set back.
+    os.replace(part, copy)
+    note(unfinished, (first or copy).name)
     print(f"The database gets new tables or columns. A copy is in {copy}")
 
 
 def prepare() -> None:
     keep_a_copy()
-    manage("migrate", "-v0")
+    migrate()
     manage("fill_empty_database")
     admins = "User.objects.filter(is_superuser=True, is_active=True).exists()"
     if ask(f"from django.contrib.auth.models import User; print({admins})"):
@@ -132,14 +220,14 @@ def prepare() -> None:
 
 
 def build_dashboard() -> None:
-    """Build the staff dashboard if its files changed. Without Node, use what is there."""
+    """Build the staff dashboard if its files changed. Without Node, use an earlier build."""
     made = DASHBOARD / "dist" / "index.html"
     parts = [ROOT / "pnpm-lock.yaml", DASHBOARD / "index.html", DASHBOARD / "package.json"]
     parts += [DASHBOARD / "vite.config.ts", *(DASHBOARD / "src").rglob("*.*")]
     if made.exists() and made.stat().st_mtime >= max(part.stat().st_mtime for part in parts):
         return
     if shutil.which("pnpm") and (ROOT / "node_modules").is_dir():
-        print("Building the dashboard.", flush=True)  # It may fail: the app starts anyway.
+        print("Building the dashboard.", flush=True)  # It may fail: an earlier build is used then.
         # The build runs other people's packages, so it gets no password or key.
         secret = ("DJANGO_SUPERUSER_", "BACKEND_")
         env = {name: value for name, value in os.environ.items() if not name.startswith(secret)}
@@ -148,13 +236,39 @@ def build_dashboard() -> None:
         print("The dashboard could not be built. The reason is above.")
     if made.exists():
         print("The dashboard is older than its source. To rebuild it, see README.md.")
-    else:
-        print("The dashboard is not built, so the simple overview is used. See README.md.")
+        return
+    steps = "" if shutil.which("node") and shutil.which("pnpm") else NODE
+    sys.exit(
+        f"The dashboard was never built here. In {ROOT}\n{steps}"
+        "  pnpm install --frozen-lockfile\n  pnpm build\nThen start again."
+    )
 
 
 def serve(port: int, *words: str) -> subprocess.Popen:
     address = f"{HOST}:{port}"
     command = [PYTHON, "manage.py", "runserver", address, "--noreload", "-v0", *words]
+    return subprocess.Popen(command, cwd=BACKEND, start_new_session=True)
+
+
+def serve_model() -> subprocess.Popen | None:
+    """The language model of the voice agent, if its tools are here and nobody started it yet."""
+    script = ROOT / "local" / "local.sh"
+    if not script.exists() or not is_free(MODEL):
+        return None  # A model that somebody else started is used and never stopped.
+    quiet = subprocess.DEVNULL
+    return subprocess.Popen(["/bin/sh", script], stdout=quiet, stderr=quiet, start_new_session=True)
+
+
+def warm_up(model: subprocess.Popen | None) -> subprocess.Popen | None:
+    """Load the model now, so that the first sentence of a call does not wait for it."""
+    until = time.monotonic() + 10
+    while is_free(MODEL) and time.monotonic() < until:
+        if model and model.poll() is not None:
+            print("The voice agent's language model does not start. Everything else works.")
+            return None
+        time.sleep(0.2)
+    print("Loading the language model for the voice agent.", flush=True)
+    command = [PYTHON, "manage.py", "prepare_voice"]
     return subprocess.Popen(command, cwd=BACKEND, start_new_session=True)
 
 
@@ -182,13 +296,15 @@ def older_copy() -> int | None:
                 continue
             parent = "".join(_lines(["ps", "-o", "ppid=", "-p", server])).strip()
             above = "".join(_lines(["ps", "-o", "command=", "-p", parent]))
-            return int(parent if above.rstrip().endswith("dev") else server)
+            return int(parent if above.rstrip().endswith(("dev", "dev --no-restart")) else server)
     return None
 
 
 def _lines(command: list[str]) -> list[str]:
     try:
-        return subprocess.run(command, capture_output=True, text=True, timeout=10).stdout.split("\n")
+        return subprocess.run(command, capture_output=True, text=True, timeout=10).stdout.split(
+            "\n"
+        )
     except (OSError, subprocess.TimeoutExpired):
         return []
 
@@ -245,10 +361,13 @@ def stop(servers: list[subprocess.Popen]) -> None:
 
 def main() -> None:
     words = sys.argv[1:]
-    if words:
+    if words not in ([], ["--no-restart"]):
         sys.exit(__doc__)
     if not PYTHON.exists():
-        sys.exit("First run: cd backend && uv sync --frozen --python 3.12")
+        sys.exit(
+            "The Python packages are missing. Install uv, then run\n"
+            f"  cd '{BACKEND}' && uv sync --frozen --python 3.12\nThen start again."
+        )
     again = bool(os.environ.pop(RESTARTED, ""))
     free_the_ports()
     os.environ["FORM_URL"] = f"http://{HOST}:{FORM}/"
@@ -256,6 +375,7 @@ def main() -> None:
     for sign in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(sign, stop_now)
     servers: list[subprocess.Popen] = []
+    voice: list[subprocess.Popen | None] = []  # If these stop, the rest of the app goes on.
     made_from = fingerprint()  # Before building, so that an edit meanwhile counts.
     try:
         build_dashboard()
@@ -267,13 +387,17 @@ def main() -> None:
         crm = f"http://{HOST}:{CRM}/admin/"
         wait_for(servers[0], crm)
         wait_for(servers[1], os.environ["FORM_URL"])
+        finished(database_file())
         print(f"\nDashboard, sign in: {crm.replace('/admin/', '/dashboard/')}")
         print(f"Lunch calculator:   {os.environ['FORM_URL']}")
-        print("Nothing is sent, called or published. Ctrl+C stops both servers.", flush=True)
+        print("Nothing is sent, called or published. Ctrl+C stops everything.", flush=True)
+        voice.append(serve_model())
+        if (ROOT / "local" / "local.sh").exists():
+            voice.append(warm_up(voice[0]))
         again = False  # It runs. If a server stops now, something else is wrong.
         while all(server.poll() is None for server in servers):
             time.sleep(0.5)
-            if fingerprint() != made_from:
+            if not words and fingerprint() != made_from:
                 print("\nThe program's files changed. Starting again with them.", flush=True)
                 break
         else:
@@ -282,12 +406,13 @@ def main() -> None:
         print("\nStopping.")
         return
     except (subprocess.CalledProcessError, SystemExit) as error:
-        if not again:
+        # Building the dashboard by hand is no change that would wake this up again.
+        if not again or not (DASHBOARD / "dist" / "index.html").exists():
             sys.exit(getattr(error, "returncode", None) or getattr(error, "code", 1))
         print(error)  # Half-finished code. It must not end a program that ran before.
         print("The changed program does not start. Waiting for the next change. Ctrl+C ends it.")
     finally:
-        stop(servers)
+        stop([*servers, *filter(None, voice)])
     start_again(made_from)
 
 

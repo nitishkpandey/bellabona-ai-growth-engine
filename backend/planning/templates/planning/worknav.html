@@ -7,4 +7,4 @@
 </div>
 <nav class="worknav" aria-label="Growth Engine"><ul>
 {% for link in links %}<li><a href="{{ link.url }}"{% if in_place %} data-en="{{ link.english }}" data-de="{{ link.german }}"{% endif %}{% if link.current %} aria-current="{{ link.current }}"{% endif %}>{{ link.label }}</a></li>
-{% endfor %}</ul></nav>{% if note %}<p class="only">{{ note }}</p>{% endif %}</div>{% endif %}
+{% endfor %}</ul></nav></div>{% endif %}

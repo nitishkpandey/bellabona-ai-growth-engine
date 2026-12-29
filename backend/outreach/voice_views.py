@@ -103,12 +103,13 @@ def page(request: HttpRequest, pk: int) -> HttpResponse:
     call = _call(request, pk)
     voice.withdraw_unanswered()
     call.refresh_from_db()
-    # After a reload the consent still stands, so an open call can go on or be ended.
+    # After a reload the consent still stands for a while, so an open call can go on or be ended.
     words = _words(call)
     context = {
         "call": call,
         "language": voice.language_of(call),
         "words": words,
+        "consent_stands": voice.consent_stands(call),
         "all_calls": section_url(VOICE),
         **_result(call),
     }
@@ -136,7 +137,7 @@ def consent(request: HttpRequest, pk: int) -> JsonResponse:
 @require_POST
 def turn(request: HttpRequest, pk: int, number: int) -> JsonResponse:
     call = _call(request, pk)
-    if not call.consent_at:  # Refused before the recording is even read.
+    if not voice.consent_stands(call):  # Refused before the recording is even read.
         return JsonResponse({"error": _words(call)["no_consent"]}, status=403)
     if int(request.headers.get("Content-Length") or 0) > MAX_BYTES:
         return JsonResponse({"error": _words(call)["too_long"]}, status=413)

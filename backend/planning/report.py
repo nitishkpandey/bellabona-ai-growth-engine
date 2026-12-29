@@ -13,6 +13,8 @@ from django.conf import settings
 from django.template.loader import render_to_string
 
 from crm.coverage import same_place
+from crm.examples import without_examples
+from crm.language import decimal_mark, euros, is_german
 from crm.models import CampaignRun, DataClass
 
 from .economics import (
@@ -24,6 +26,7 @@ from .economics import (
     round_up,
     split,
 )
+from .wording import say
 
 ASSUMPTIONS = settings.BASE_DIR / "planning" / "assumptions.json"
 BROWSERS = (
@@ -32,6 +35,14 @@ BROWSERS = (
     "chromium",
 )
 FILES = ("launch_plan.html", "launch_plan.pdf", "assumptions_audit.json")
+
+
+NOT_RESEARCHED = {
+    "ready_note": "No research done in {city}: no company, contact or volume is known.",
+    "imprint_note": "Record the source of every address.",
+    "gate": "Delivery to {city} is not confirmed. Confirm start date, area and capacity in "
+    "week 1. Ads, letters and calls wait for that.",
+}
 
 
 def read_json(path: Path) -> dict:
@@ -58,11 +69,15 @@ def market_for(city: str, assumptions: dict) -> dict:
         "researched": 0,
         "ready": 0,
         "qualified": None,
-        "ready_note": f"No research done in {city}: no company, contact or volume is known.",
-        "imprint_note": "Record the source of every address.",
-        "gate": f"Delivery to {city} is not confirmed. Confirm start date, area and capacity "
-        "in week 1. Ads, letters and calls wait for that.",
+        **{key: text.format(city=city) for key, text in NOT_RESEARCHED.items()},
     }
+
+
+def _shown_market(market: dict) -> dict:
+    """In the language of the page. The audit keeps the English wording."""
+    texts = NOT_RESEARCHED if market["discovered"] is None else market
+    shown = {key: say(texts[key], city=market["name"]) for key in NOT_RESEARCHED}
+    return {**market, "name": say(market["name"]), **shown}
 
 
 def qualified_so_far(city: str) -> int | None:
@@ -71,6 +86,7 @@ def qualified_so_far(city: str) -> int | None:
     Research records only: demonstration and simulated ones never count.
     """
     runs = CampaignRun.objects.filter(data_class=DataClass.RESEARCH)
+    runs = without_examples(runs, "results__site_ref")
     run = next((run for run in runs if same_place(run.settings["city"], city)), None)
     if run is None:
         return None
@@ -78,7 +94,7 @@ def qualified_so_far(city: str) -> int | None:
 
 
 def euro(value: Decimal | int | None, places: int = 0) -> str:
-    return "undefined" if value is None else f"€{value:,.{places}f}"
+    return say("undefined") if value is None else euros(value, places)
 
 
 def whole_euros(parts: list[Decimal]) -> list[int]:
@@ -95,14 +111,23 @@ def whole_euros(parts: list[Decimal]) -> list[int]:
 def count(value: Decimal | int | None) -> str:
     """A whole number, or one decimal for small expected values."""
     if value is None:
-        return "unknown"
+        return say("unknown")
     if value == int(value) or value >= 20:
-        return f"{value:,.0f}"
-    return f"{value:.1f}" if value >= Decimal("0.05") or not value else "<0.1"
+        return decimal_mark(f"{value:,.0f}")
+    return decimal_mark(f"{value:.1f}" if value >= Decimal("0.05") or not value else "<0.1")
 
 
 def percent(value: Decimal) -> str:
-    return f"{value * 100:.1f}".removesuffix(".0") + "%"
+    number = decimal_mark(f"{value * 100:.1f}".removesuffix(".0"))
+    return number + ("\u00a0%" if is_german() else "%")
+
+
+def _in_a_sentence(label: str) -> str:
+    """The name of a cost between others. "Contingency (10%)" is made up while calculating."""
+    name, bracket, share = label.partition(" (")
+    if is_german():
+        return say(name) + bracket + share.replace("%", "\u00a0%")
+    return label.lower()
 
 
 def _funnel(forecast: Forecast, assumptions: dict) -> list[dict]:
@@ -112,11 +137,11 @@ def _funnel(forecast: Forecast, assumptions: dict) -> list[dict]:
     reasons |= {name: outbound[f"{name}_reason"] for name in ("letter", "call")}
     return [
         {
-            "label": channel.label,
-            "reason": reasons[channel.id],
+            "label": say(channel.label),
+            "reason": say(reasons[channel.id]),
             "steps": [
                 {
-                    "name": stage.name,
+                    "name": say(stage.name),
                     "volume": count(stage.volume),
                     "share": None if stage.share is None else percent(stage.share),
                 }
@@ -143,7 +168,7 @@ def _shown_budget(forecast: Forecast) -> dict:
     return {
         "total": total,
         "tools": tools,
-        "ads": [(line.label, part) for line, part in zip(lines, amounts, strict=True)],
+        "ads": [(say(line.label), part) for line, part in zip(lines, amounts, strict=True)],
         "other": total - tools - ads,
         "cash": total - labour - own,
         "labour": labour,
@@ -167,11 +192,11 @@ def _weeks(model: Model, forecast: Forecast, words: dict) -> list[dict]:
     for i, (week, end) in enumerate(zip(weeks, model.phase_ends, strict=True)):
         result.append(
             {
-                "title": week["title"],
+                "title": say(week["title"]),
                 "days": f"{start}-{end}",
                 "spend": spend[i],
                 "ads": shown_ads[i],
-                **{key: week[key].format(**words) for key in ("do", "deliver", "decide")},
+                **{key: say(week[key], **words) for key in ("do", "deliver", "decide")},
             }
         )
         start = end + 1
@@ -189,7 +214,7 @@ def _route(model: Model) -> dict:
     ends = model.phase_ends
     paid = [c for c in route.forecast.channels if c.ad_spend]
     result = {
-        "scenario": name,
+        "scenario": say(name),
         "ad_budget": budget,
         "spend": route.forecast.costs.total(),
         "cash": route.forecast.costs.total(kind="cash"),
@@ -209,7 +234,7 @@ def _route(model: Model) -> dict:
     enquiry = rates[0] * rates[1]
     broken = [x for x in model.broken_by_one_rate(name, Decimal(budget)) if x[2] < model.target]
     return result | {
-        "channel": main.label,
+        "channel": say(main.label),
         "price": euro(Decimal(str(block["cost_per_click_eur"][name])), 2),
         "rates": [percent(rate) for rate in rates],
         "introduced": percent(Decimal(str(referral["introduced"][name]))),
@@ -251,20 +276,24 @@ def _words(model: Model, forecast: Forecast, market: dict, minimum: dict) -> dic
     ends = model.phase_ends
     return {
         "city": market["name"],
-        "ready": count(model.ready) if market["discovered"] is not None else "all",
+        "ready": count(model.ready) if market["discovered"] is not None else say("all"),
         "suitable": count(round(letter[1].volume)),
         "letters": count(round(letter[2].volume)),
         "requests": count(referral[0].volume),
         "clicks_w2": count(round(clicks * shares[1])),
         "pause": euro(2 * search.ad_cost_per_lead)
         if search and search.ad_cost_per_lead
-        else "any budget",
+        else say("any budget"),
         "half": count(max(1, forecast.companies // 2)),
-        "message_sample": f"{euro(test.ad_spend * tested)} on {test.label}, about "
-        f"{count(round(test.stages[0].volume * tested))} clicks"
+        "message_sample": say(
+            "{spend} on {channel}, about {clicks} clicks",
+            spend=euro(test.ad_spend * tested),
+            channel=say(test.label),
+            clicks=count(round(test.stages[0].volume * tested)),
+        )
         if test
-        else "Not funded",
-        "ads_start": "Start ads and the message test." if clicks else "No ads are funded.",
+        else say("Not funded"),
+        "ads_start": say("Start ads and the message test." if clicks else "No ads are funded."),
         "launch_day": ends[0] + 1,
         "learn_end": ends[2],
         "last_day": ends[3],
@@ -274,7 +303,7 @@ def _words(model: Model, forecast: Forecast, market: dict, minimum: dict) -> dic
         "min_clicks": count(minimum["clicks"]),
         "significance": percent(Decimal(str(minimum["significance_level"]))),
         "min_leads": count(minimum["leads"]),
-        "cost_ratio": minimum["highest_cost_ratio"],
+        "cost_ratio": decimal_mark(str(minimum["highest_cost_ratio"])),
         "imprints": market["imprint_note"],
     }
 
@@ -291,9 +320,10 @@ def build(assumptions: dict, campaign: dict, so_far: int | None) -> tuple[dict, 
             **ads["minimum"],
             **{key: ads[key] for key in ("highest_cost_ratio", "significance_level")},
         }
-        words = _words(model, base, market, minimum)
+        shown_market = _shown_market(market)
+        words = _words(model, base, shown_market, minimum)
         experiments = [
-            {key: text.format(**words) for key, text in item.items()}
+            {key: say(text, **words) for key, text in item.items()}
             for item in assumptions["experiments"]
         ]
         monthly = base.costs.monthly(model.engines)
@@ -301,8 +331,8 @@ def build(assumptions: dict, campaign: dict, so_far: int | None) -> tuple[dict, 
             so_far = market["qualified"]
         page = {
             "campaign": campaign,
-            "city": market["name"],
-            "market": market,
+            "city": shown_market["name"],
+            "market": shown_market,
             "days": model.days,
             "ad_days": model.ad_days,
             "target": model.target,
@@ -314,10 +344,13 @@ def build(assumptions: dict, campaign: dict, so_far: int | None) -> tuple[dict, 
             "shown": _shown_budget(base),
             "route": _route(model),
             "introductions": _introductions(model),
-            "largest": sorted(
-                (x for x in base.costs.lines if x.group == "other"), key=lambda x: -x.total
-            )[:3],
-            "engines": [(assumptions["engines"][key], monthly[key]) for key in model.engines],
+            "largest": [
+                (_in_a_sentence(line.label), line.total)
+                for line in sorted(
+                    (x for x in base.costs.lines if x.group == "other"), key=lambda x: -x.total
+                )[:3]
+            ],
+            "engines": [(say(assumptions["engines"][key]), monthly[key]) for key in model.engines],
             "batch": sum(
                 (x.monthly for x in base.costs.lines if x.engines and x.batch), Decimal(0)
             ),
@@ -335,17 +368,22 @@ def build(assumptions: dict, campaign: dict, so_far: int | None) -> tuple[dict, 
             "weeks": _weeks(model, base, words),
             "experiments": experiments,
             "compliance": [
-                {**rule, "handling": rule["handling"].format(**words)}
+                {
+                    **rule,
+                    "rule": say(rule["rule"]),
+                    "law": say(rule["law"]),
+                    "handling": say(rule["handling"], **words),
+                }
                 for rule in assumptions["compliance"]
             ],
             "doubled": if_cost_doubles(base.costs.total(), base.companies, model.target),
-            "doubling": assumptions["doubling"],
-            "recovery": assumptions["recovery"],
-            "risks": [risk.format(**words) for risk in assumptions["risks"]],
+            "doubling": say(assumptions["doubling"]),
+            "recovery": say(assumptions["recovery"]),
+            "risks": [say(risk, **words) for risk in assumptions["risks"]],
         }
     except KeyError as problem:
         raise PlanProblem(f"The settings lack the value {problem}.") from problem
-    except (TypeError, AttributeError, IndexError) as problem:
+    except (TypeError, AttributeError, IndexError, ValueError) as problem:
         raise PlanProblem(f"The settings have an unexpected shape: {problem}.") from problem
     return page, _audit(assumptions, campaign, market, model, forecasts, so_far)
 

@@ -45,7 +45,7 @@ def employers(places):  # noqa: F811
 
 
 def researched(site, points="low", role="Office Manager", **values):
-    """Ready for research. A dated headcount earns 30 points, an undated one 21."""
+    """Ready for research. A dated headcount earns 20 points, an undated one 14."""
     rows = complete(site, role=role)
     rows[1]["value"] = f"Testweg {site.removeprefix('osm-n')}"
     if points == "high":
@@ -96,7 +96,7 @@ def test_the_research_order_reaches_the_crm_and_stays_an_estimate(employers, sav
     first, last = employers(2)
     text, run = save([*researched(first), *researched(last, "high")])
     ranks = [(r.result.site_ref, r.rank, float(r.points)) for r in run.research_ranks.all()]
-    assert ranks == [(last, 1, 60), (first, 2, 51)]
+    assert ranks == [(last, 1, 40), (first, 2, 34)]
     assert "estimated" in text and "not verified" in text
     # The official result is untouched by the estimate.
     results = ScoreResult.objects.filter(run=run)
@@ -108,7 +108,7 @@ def test_previews_follow_the_saved_order_and_say_so(employers, save, preview):
     save([*researched(first), *researched(second), *researched(last, "high")])
     text, rows = preview(limit=1)
     assert chosen(rows) == [last]
-    assert {(r["research_rank"], r["research_points"]) for r in rows} == {("1", "60.00")}
+    assert {(r["research_rank"], r["research_points"]) for r in rows} == {("1", "40.00")}
     assert {r["selected_by"] for r in rows} == {"estimated research order, not verified"}
     assert {(r["use"], r["outbound_allowed"]) for r in rows} == {("internal preview", "no")}
     assert "PREVIEW" in text and "estimated research order" in text
@@ -841,7 +841,7 @@ def test_automatic_signals_reach_the_ranking(employers, save, tmp_path):
     assert plain.research_ranks.first().result.site_ref == first
     text, run = save(facts, signals=str(findings))
     best = run.research_ranks.first()
-    assert (best.result.site_ref, float(best.points)) == (last, 61)
+    assert (best.result.site_ref, float(best.points)) == (last, 44)
     assert f"Signal left out: {last}: {MOVE}: old" in text
     assert Evidence.objects.get(field="signal").confidence == "reported"
     for broken in ("nothing\n1", columns + "\n" + row.format(last, MOVE, "soon")):

@@ -37,16 +37,39 @@ def test_deleting_a_contact_leaves_no_name_in_the_admin_log(admin_client, resear
     assert not Contact.objects.filter(pk=contact.pk).exists()
 
 
-def test_export_needs_permission_to_see_contacts(client, research):
+RIGHTS = {"view_campaignrun", "view_scoreresult", "view_contact"}
+
+
+@pytest.mark.parametrize("missing", [None, *sorted(RIGHTS)])
+def test_both_exports_need_the_same_three_permissions(client, research, missing):
+    """The file names companies, their scores and a contact, so each right is needed."""
     run = run_campaign(research, "research")
     user = get_user_model().objects.create_user("limited", password="x-long-pass", is_staff=True)
-    user.user_permissions.add(Permission.objects.get(codename="view_campaignrun"))
+    # Changing a run includes seeing it in the admin, but not in this file.
+    given = {*RIGHTS, "change_campaignrun"} - {missing}
+    user.user_permissions.set(Permission.objects.filter(codename__in=given))
     client.force_login(user)
-    url = reverse("admin:crm_campaignrun_changelist")
+    listed = reverse("admin:crm_campaignrun_changelist")
     data = {"action": "export_csv", "_selected_action": [run.pk]}
-    assert "text/csv" not in client.post(url, data)["Content-Type"]
-    user.user_permissions.add(Permission.objects.get(codename="view_contact"))
-    assert "text/csv" in client.post(url, data)["Content-Type"]
+    answers = {
+        "admin": client.post(listed, data, follow=True),
+        "dashboard": client.get(reverse("api-run-export", args=[run.pk])),
+    }
+    names = [*Contact.objects.values_list("name", flat=True)]
+    names += run.results.values_list("site_ref", flat=True)
+    for place, answer in answers.items():
+        text = answer.content.decode()
+        if missing:
+            assert "text/csv" not in answer["Content-Type"], place
+            assert not [name for name in names if name in text], place
+        else:
+            assert answer.status_code == 200 and "text/csv" in answer["Content-Type"], place
+            assert all(site in text for site in run.results.values_list("site_ref", flat=True))
+    assert answers["dashboard"].status_code == (403 if missing else 200)
+    if missing != "view_campaignrun":  # Neither page offers what it would refuse.
+        assert ("export_csv" in client.get(listed).content.decode()) == (not missing)
+        (row,) = client.get("/api/v1/leads/").json()["runs"]
+        assert bool(row["links"]["export"]) == (not missing)
 
 
 def test_export_file_is_private_to_the_owner(research, run_command, tmp_path):

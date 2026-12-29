@@ -109,6 +109,7 @@ class ResearchRank(ImmutableModel):
     evidence_quality = models.TextField(blank=True, help_text="How much of the fit is known.")
     reasons = models.TextField(blank=True)
     missing = models.TextField(blank=True)
+    why = models.JSONField(default=dict, blank=True, help_text="Facts and gaps with their points.")
     as_of = models.DateField(help_text="Day that decided whether a fact was current.")
 
     class Meta(ImmutableModel.Meta):

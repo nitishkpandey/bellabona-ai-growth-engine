@@ -296,3 +296,23 @@ def test_the_forms_work_after_signing_in_again_in_another_tab(dashboard):
     dashboard.page.get_by_role("button", name="Rank and draft for Nürnberg, HR").click()
     dashboard.page.get_by_text("New run").wait_for()
     assert dashboard.page.url == f"{HOME}?campaign={dashboard.real['campaigns'][0]['id']}"
+
+
+def test_a_double_click_makes_one_run_and_a_later_click_another(dashboard):
+    page = dashboard.page
+
+    def runs():
+        return page.request.get(API.replace("/overview/", "/leads/")).json()["runs"]
+
+    def click(times):
+        dashboard.open()
+        button = page.get_by_role("button", name="Rank and draft for Nürnberg, HR")
+        button.click(click_count=times, no_wait_after=True)
+        page.get_by_text(re.compile("New run for|was already made")).first.wait_for()
+        page.wait_for_timeout(500)
+
+    before = len(runs())
+    click(times=2)
+    assert len(runs()) == before + 1
+    click(times=1)
+    assert len(runs()) == before + 2

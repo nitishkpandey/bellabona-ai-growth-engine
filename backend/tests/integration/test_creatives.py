@@ -659,3 +659,36 @@ def test_every_text_without_a_source_is_listed_for_a_person(make, batch):
     page = (result.folder / "index.html").read_text(encoding="utf-8")
     assert "Ohne Quelle, bitte prüfen" in page and page.count("Mittags kocht der Mond.") >= 2
     assert "Mittags kocht der Mond." in (result.folder / "index.csv").read_text(encoding="utf-8")
+
+
+def test_the_gallery_speaks_the_language_of_its_ads(tmp_path):
+    brief = project.TEST_DATA_DIR / "ads.en.json"
+    result = export.make_batch(brief, "english", CAMPAIGN, set())
+    page = (result.folder / "index.html").read_text(encoding="utf-8")
+    assert '<html lang="en">' in page and "A person still has to check" in page
+    assert "review by a person open" in page and "No person has approved them yet" in page
+    data = json.loads((result.folder / "index.json").read_text(encoding="utf-8"))
+    german = copywriter.load_settings("gallery")
+    for text in (german["note"], *german["human_review"], german["to_review"], "Aufhänger"):
+        assert text not in page and text not in str(data), text
+    assert re.search(r"Made in \d+\.\d+ seconds", page)
+
+
+def test_an_older_german_gallery_of_english_ads_is_corrected_without_touching_the_ads(monkeypatch):
+    brief = project.TEST_DATA_DIR / "ads.en.json"
+    with monkeypatch.context() as before:
+        before.setattr(export, "_language", lambda creatives: "de")
+        folder = export.make_batch(brief, "older", CAMPAIGN, set()).folder
+    assert '<html lang="de">' in (folder / "index.html").read_text(encoding="utf-8")
+    ads = json.loads((folder / "index.json").read_text(encoding="utf-8"))["creatives"]
+    kept = {path: path.stat() for path in folder.rglob("*") if path.suffix in (".png", ".mp4")}
+    assert export.correct_gallery("older", CAMPAIGN["offer"]["cta"]) is True
+    assert '<html lang="en">' in (folder / "index.html").read_text(encoding="utf-8")
+    assert json.loads((folder / "index.json").read_text(encoding="utf-8"))["creatives"] == ads
+    assert {path: path.stat() for path in kept} == kept
+    assert sorted(path.name for path in folder.parent.iterdir()) == ["older"]
+    assert export.correct_gallery("older", CAMPAIGN["offer"]["cta"]) is False
+    assert export.correct_gallery("never-made", CAMPAIGN["offer"]["cta"]) is False
+    (folder / "notes.txt").write_text("somebody's own")
+    with pytest.raises(copywriter.BriefProblem):
+        export.correct_gallery("older", CAMPAIGN["offer"]["cta"])

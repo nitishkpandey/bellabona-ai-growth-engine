@@ -5,7 +5,7 @@ const byId = (id) => document.getElementById(id);
 const words = JSON.parse(byId("words").textContent);  // In the language of the call.
 const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, name) => values[name]);
 const LOUD = 0.015, SILENCE_MS = 900, MAX_MS = 25000, NOTHING_MS = 9000;
-let audio, stream, capture = null, over = false;
+let audio, stream, capture = null, over = false, stopped = false, playing = null, deleting = false;
 let turn = Number(document.body.dataset.turn || 0);
 
 function show(text, live = false) {
@@ -39,8 +39,21 @@ async function play(sound) {
   const bytes = Uint8Array.from(atob(sound), (c) => c.charCodeAt(0));
   const source = audio.createBufferSource();
   source.buffer = await audio.decodeAudioData(bytes.buffer);
+  if (stopped) return;  // Stopped while the sound was being prepared.
   source.connect(audio.destination);
+  cutOff();  // Never two voices at once.
+  playing = source;
   await new Promise((resolve) => { source.onended = resolve; source.start(); });
+}
+
+function cutOff() {
+  if (playing) playing.stop();
+}
+
+function silence() {
+  // A button ended the call: cut the sentence off, and play nothing that still arrives.
+  stopped = true;
+  cutOff();
 }
 
 function listen() {
@@ -76,6 +89,8 @@ function hangUp() {
   if (stream) stream.getTracks().forEach((track) => track.stop());
   if (byId("controls")) byId("controls").hidden = true;
   if (byId("begin")) byId("begin").hidden = true;
+  if (byId("consent")) byId("consent").hidden = true;
+  if (byId("resume")) byId("resume").hidden = true;
   byId("delete").textContent = words.delete_later;  // The call is over.
   show(words.ended);
 }
@@ -112,9 +127,14 @@ async function talk() {
     try {
       data = await send(path, recording).catch(() => send(path, recording));
     } catch (error) {
+      if (stopped) return;
       hangUp();
       byId("controls").hidden = false;
       show(`${error.message} ${words.open_after_error}`);
+      return;
+    }
+    if (stopped) {  // The button has ended the call. This statement may have deleted it as well.
+      if (data.ended) showResult(data);
       return;
     }
     turn = data.turn;
@@ -139,28 +159,39 @@ if (byId("controls")) {
     audio = new AudioContext();
     try {
       const data = await send("disclosure/");
+      if (stopped) return;  // Ended meanwhile, so nothing is asked any more.
       log("assistant", data.text);
       byId("consent").hidden = false;
       await play(data.sound).catch(() => {});
-    } catch (error) { show(error.message); byId("begin").disabled = false; }
+    } catch (error) {
+      if (stopped) return;
+      show(error.message);
+      byId("begin").disabled = false;
+    }
   };
   if (byId("disagree")) byId("disagree").onclick = async () => {
     byId("consent").hidden = true;
+    cutOff();  // The question is answered.
     try {
-      await answer(await send("consent/", new URLSearchParams({ agreed: "no" })));
+      const data = await send("consent/", new URLSearchParams({ agreed: "no" }));
+      if (!stopped) await answer(data);
+      else if (data.ended) showResult(data);
     } catch (error) {
+      if (stopped) return;
       byId("consent").hidden = false;
       show(words.no_not_saved);
     }
   };
   if (byId("agree")) byId("agree").onclick = async () => {
     byId("consent").hidden = true;
+    cutOff();  // The question is answered.
     try {
       const data = await send("consent/", new URLSearchParams({ agreed: "yes" }));
       if (!(await openMicrophone())) return;
       await answer(data);
       await talk();
     } catch (error) {
+      if (stopped) return;
       hangUp();
       await end(words.cancelled + reason(error));
     }
@@ -172,15 +203,17 @@ if (byId("controls")) {
       if (!(await openMicrophone())) return;
       await talk();
     } catch (error) {
+      if (stopped) return;  // Whoever ended the call does not get it back.
       hangUp();
       byId("controls").hidden = false;
-      byId("resume").disabled = false;
+      byId("resume").disabled = byId("resume").hidden = false;
       over = false;
       show(words.microphone_missing + reason(error));
     }
   };
   byId("done").onclick = () => capture && capture();
   byId("stop").onclick = async () => {
+    silence();
     hangUp();
     if (byId("resume")) byId("resume").disabled = true;
     if (capture) capture();
@@ -189,6 +222,7 @@ if (byId("controls")) {
 }
 
 if (byId("delete")) byId("delete").onclick = async () => {  // Also there after the call.
+  silence();
   hangUp();
   if (byId("resume")) byId("resume").disabled = true;
   if (capture) capture();
@@ -197,13 +231,17 @@ if (byId("delete")) byId("delete").onclick = async () => {  // Also there after 
 
 async function end(message, remove = false) {
   // Tell the server. If that fails, say so and keep the button, or the call would stay open.
+  if (remove) deleting = true;
   try {
     const data = await send("stop/", new URLSearchParams({ delete: remove ? "yes" : "no" }));
+    if (deleting && !remove) return;  // Deleted meanwhile, and the page says so.
     log("assistant", data.text);
     showResult(data);
     show(message);
     byId("deletion").hidden = remove;  // After a normal end the recording can still be deleted.
   } catch (error) {
+    if (deleting && !remove) return;
+    deleting = false;
     if (byId("controls")) byId("controls").hidden = false;
     byId("deletion").hidden = false;
     if (remove) return show(words.delete_failed);
@@ -217,6 +255,7 @@ function reason(error) {
 
 async function openMicrophone() {
   // Only after consent: from the consent button, or when a call with consent goes on.
+  if (over) return false;  // Ended while the consent was still on its way.
   byId("deletion").hidden = false;
   const opened = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
