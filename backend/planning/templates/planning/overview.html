@@ -23,7 +23,7 @@
 {% if item.run %}
 <p>{% t "Showing the saved run" %} <a href="{% url "admin:crm_campaignrun_change" item.run.pk %}">{{ item.run.pk }}</a>, {{ item.run.created_at|date:"j M Y H:i" }}</p>
 {% if item.changed %}<p class="help">{% t "The campaign was changed after this run. Rank again to see results for its settings of today." %}</p>{% endif %}
-{% if item.order_from %}<p class="help">{% t "This run has no research order. The order comes from the earlier run {run} and its settings." run=item.order_from.pk %}</p>{% endif %}
+{% if item.order_from %}<p class="help">{% t "This run has no research order. The order comes from an earlier run and its settings." %}</p>{% endif %}
 {% if item.run.coverage_warning %}<p class="errornote">{{ item.run.coverage_warning|t }}</p>{% endif %}
 <p class="numbers"><span data-count="companies"><b>{{ item.companies }}</b> {% t "companies researched" %}</span><span data-count="ready"><b>{{ item.ready }}</b> {% t "ready for outreach research" %}</span>{% if overview.may_see_drafts %}<span data-count="drafts"><a href="{% url "admin:outreach_draft_changelist" %}?{{ item.drafts_query }}"><b>{{ item.drafts }}</b> {% t "drafts on file for {persona}" persona=item.campaign.persona %}</a></span>{% endif %}<span data-count="qualified"><b>{{ item.qualified }}</b> {% t "qualified leads" %}</span>{% if item.forecast %}<span>{% t "Launch plan: {companies} of {target} forecast for {spend}, not a result" companies=item.forecast.companies target=item.forecast.target spend=item.forecast.spend|euros %}</span>{% endif %}</p>
 {% if item.top %}

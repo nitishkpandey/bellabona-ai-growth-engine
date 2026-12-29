@@ -1,27 +1,33 @@
 """What an operator can do on the start page and the pages behind it. All records are invented."""
 
 import json
+import shutil
 
 import pytest
 from django.contrib.auth.models import Permission, User
-from django.core.management import CommandError
 from django.urls import reverse
 
 from creative.models import CreativeVersion, PerformanceResult
-from crm.models import Campaign, CampaignRun, Company, Evidence, Site
-from discovery.models import ResearchRank
+from crm.models import Campaign, CampaignRun, Company, Contact, Evidence, Site
+from discovery.models import Candidate, ResearchRank
 from engines.lead_engine.verification import run_campaign
 from inbound.models import Lead
 from outreach.models import Draft, VoiceCall
-from planning.management.commands import load_demo
 from planning.refresh import refresh as refresh_directly
 from tests.integration.test_voice_page import speech_tools  # noqa: F401
 
 
 @pytest.fixture
-def demo(db, settings, tmp_path, run_command, speech_tools):  # noqa: F811
-    settings.VAR_DIR = tmp_path
-    run_command("load_demo")
+def filled(db, settings, tmp_path, tmp_path_factory, run_command, speech_tools):  # noqa: F811
+    """A new database after the first start: the campaign, example companies and ads."""
+    settings.VAR_DIR, drawn = tmp_path, tmp_path_factory.getbasetemp() / "drawn-ads"
+    if drawn.exists():  # Drawing them for every test would take long.
+        shutil.copytree(drawn, tmp_path / "creatives")
+    # Four ads instead of 60, which take two minutes to draw.
+    settings.LAUNCH_ADS = {str(settings.TEST_DATA_DIR / "ads.json"): "launch-1"}
+    run_command("fill_empty_database")
+    if not drawn.exists():
+        shutil.copytree(tmp_path / "creatives", drawn)
     return Campaign.objects.get()
 
 
@@ -40,31 +46,23 @@ def save_campaign(client, campaign, **changes):
     assert client.post(page, {**data, **changes}).status_code == 302
 
 
-def test_the_demo_can_be_loaded_again_and_keeps_changes(demo, run_command):
+def test_a_new_database_can_be_loaded_again_and_keeps_changes(filled, run_command):
     counts = [model.objects.count() for model in (Site, Evidence, Draft, CampaignRun)]
     Campaign.objects.update(persona="CFO")
-    run_command("load_demo")
+    run_command("fill_empty_database")
     assert [m.objects.count() for m in (Site, Evidence, Draft, CampaignRun)] == counts
     assert Campaign.objects.get().persona == "CFO"
-    assert {c.name[:5] for c in Company.objects.all()} == {"Demo "}
+    assert {c.name[:5] for c in Company.objects.all()} == {"Examp"}
     assert not Evidence.objects.exclude(source_url__startswith="https://example.com/").exists()
 
 
-def test_the_demo_never_mixes_with_research_or_the_working_crm(research, settings, run_command):
-    with pytest.raises(CommandError, match="holds other records"):
-        run_command("load_demo")
-    settings.DATABASES["default"]["NAME"], before = (
-        settings.VAR_DIR / "crm.sqlite3",
-        settings.DATABASES["default"]["NAME"],
-    )
-    try:
-        with pytest.raises(CommandError, match="separate database"):
-            run_command("load_demo")
-    finally:
-        settings.DATABASES["default"]["NAME"] = before
+def test_examples_never_join_other_records(research, run_command):
+    """Real research, or a request of a visitor, is never mixed with invented companies."""
+    run_command("fill_empty_database")
+    assert not Site.objects.filter(site_id__startswith="example-").exists()
 
 
-def test_the_demo_refuses_a_database_with_requests(campaign, run_command):
+def test_a_database_with_a_request_gets_no_examples(campaign, run_command):
     Lead.objects.create(
         submission_key="a" * 32,
         company="Testfirma",
@@ -72,57 +70,49 @@ def test_the_demo_refuses_a_database_with_requests(campaign, run_command):
         email="a@example.com",
         headcount=5,
     )
-    with pytest.raises(CommandError, match="Use an empty one"):
-        run_command("load_demo")
+    run_command("fill_empty_database")
+    assert not Site.objects.exists() and not CampaignRun.objects.exists()
 
 
-@pytest.mark.parametrize(
-    ("allowed", "working", "drafts"), [(True, False, 6), (False, False, 0), (True, True, 0)]
-)
-def test_only_the_demo_drafts_for_unverified_employers(
-    demo, admin_client, settings, monkeypatch, allowed, working, drafts
-):
-    """Neither another database nor the setting alone is enough for the working CRM."""
+def test_every_persona_gets_drafts_for_employers_worth_researching(filled, admin_client):
+    """Also where nobody with this role is known: then the draft is written to the role."""
     Campaign.objects.update(persona="CFO")
-    settings.ALLOW_PREVIEWS = allowed
-    monkeypatch.setattr("planning.refresh.is_working_database", lambda: working)
-    page, run = refresh(admin_client, demo)
+    page, run = refresh(admin_client, filled)
     assert run.settings["persona"] == "CFO"
-    assert f"{drafts} drafts for {drafts // 6} employers" in page
-    assert Draft.objects.filter(persona="CFO").count() == drafts
-    if not drafts:
-        assert "5 are not verified" in page
+    assert "18 drafts, 18 of them new. Employers with drafts: 3." in page
+    assert "Written to the role, because no CFO is known there yet: 2" in page
+    drafts = Draft.objects.filter(persona="CFO")
+    assert drafts.count() == 18 and all(draft.is_internal_preview for draft in drafts)
+    named = {draft.result.site_ref for draft in drafts if "Celesta" in draft.result.company_name}
+    assert named == {"example-celesta"}
 
 
-def test_a_verified_employer_without_a_contact_for_the_persona_gets_no_draft(demo, admin_client):
-    site = Site.objects.get(site_id="demo-ahorn")  # Its only contact works in HR.
+def test_a_verified_employer_without_a_contact_is_written_to_the_role(filled, admin_client):
+    site = Site.objects.get(site_id="example-ahorn")  # Its only contact works in HR.
     staff = site.evidence.get(field="site_staff")
     site.evidence.filter(pk=staff.pk).update(confidence="verified")
     Site.objects.filter(pk=site.pk).update(site_staff=int(staff.value))
-    _, run = refresh(admin_client, demo)
-    assert run.results.get(site_ref="demo-ahorn").eligibility == "eligible"
     Campaign.objects.update(persona="CFO")
-    page, run = refresh(admin_client, demo)
-    assert run.results.get(site_ref="demo-ahorn").eligibility == "eligible"
-    assert not Draft.objects.filter(persona="CFO").exists()
-    assert "1 have no known contact for CFO" in page
+    _, run = refresh(admin_client, filled)
+    assert run.results.get(site_ref="example-ahorn").eligibility == "eligible"
+    drafts = Draft.objects.filter(persona="CFO", result__site_ref="example-ahorn")
+    assert drafts.count() == 6 and not drafts.exclude(status="pending").exists()
 
 
-def test_the_overview_says_when_its_results_are_older_than_the_campaign(demo, admin_client):
+def test_the_overview_says_when_its_results_are_older_than_the_campaign(filled, admin_client):
     def page():
         return admin_client.get("/admin/").content.decode()
 
-    first = CampaignRun.objects.get()
     assert "changed after this run" not in page() and "order comes from" not in page()
     Campaign.objects.update(min_employees_at_site=200)
     assert "changed after this run" in page()
     later = run_campaign(Campaign.objects.get(), "research")  # A run without a research order.
     assert "changed after this run" not in page()
     assert f'Showing the saved run <a href="/admin/crm/campaignrun/{later.pk}' in page()
-    assert "order comes from the earlier run" in page() and str(first.pk) in page()
+    assert "order comes from an earlier run" in page()
 
 
-def test_the_demo_starts_again_after_ordinary_edits(demo, run_command):
+def test_a_new_database_starts_again_after_ordinary_edits(filled, run_command):
     copy = Campaign.objects.get()
     copy.pk, copy.version = None, "second"
     copy.save()
@@ -134,50 +124,52 @@ def test_the_demo_starts_again_after_ordinary_edits(demo, run_command):
         search_city="Nürnberg",
         data_class="research",
     )
-    run_command("load_demo")
+    run_command("fill_empty_database")
     assert CampaignRun.objects.count() == 1
 
 
-def test_drafts_stay_on_the_page_of_their_first_run_and_are_counted_once(demo, admin_client):
-    refresh(admin_client, demo)
+def test_drafts_stay_on_the_page_of_their_first_run_and_are_counted_once(filled, admin_client):
+    refresh(admin_client, filled)
     overview = admin_client.get("/admin/").content.decode()
-    assert "<b>12</b> drafts on file for HR" in overview
+    assert "<b>18</b> drafts on file for HR" in overview
     later, first = CampaignRun.objects.all()
     pages = [
         admin_client.get(reverse("admin:crm_campaignrun_change", args=[run.pk])).content.decode()
         for run in (first, later)
     ]
-    assert "12 drafts first written in this run" in pages[0]
+    assert "18 drafts first written in this run" in pages[0]
     assert "0 drafts first written in this run" in pages[1]
 
 
-def test_the_draft_link_finds_the_same_city_under_another_name(demo, admin_client):
+def test_the_draft_link_finds_the_same_city_under_another_name(filled, admin_client):
     Campaign.objects.update(city="Nuremberg", source_city="Nuremberg")
     page = admin_client.get("/admin/")
     query = page.context["overview"]["campaigns"][0]["drafts_query"]
     found = admin_client.get(f"{reverse('admin:outreach_draft_changelist')}?{query}")
-    assert found.context["cl"].result_count == 12
+    assert found.context["cl"].result_count == 18
 
 
-@pytest.mark.parametrize(("words", "found"), [("demo-ahorn", 6), ("demo-ahor", 0), ("Ahorn", 6)])
-def test_drafts_are_found_by_company_name_or_the_whole_place_id(demo, admin_client, words, found):
+@pytest.mark.parametrize(
+    ("words", "found"), [("example-ahorn", 6), ("example-ahor", 0), ("Ahorn", 6)]
+)
+def test_drafts_are_found_by_company_name_or_the_whole_place_id(filled, admin_client, words, found):
     """The link of a result searches its place ID, which may begin like another one."""
     page = admin_client.get(f"{reverse('admin:outreach_draft_changelist')}?q={words}")
     assert page.context["cl"].result_count == found
 
 
-def test_a_ranking_uses_one_state_of_the_campaign(demo):
+def test_a_ranking_uses_one_state_of_the_campaign(filled):
     """Another tab may save a new persona after this page was loaded."""
     Campaign.objects.update(persona="CFO")
-    done = refresh_directly(demo, previews=True)  # The object still says HR.
+    done = refresh_directly(filled)  # The object still says HR.
     assert done.run.settings["persona"] == "CFO"
     ranks = ResearchRank.objects.filter(run=done.run, persona_contact=True)
-    assert [rank.result.site_ref for rank in ranks] == ["demo-celesta"]
+    assert [rank.result.site_ref for rank in ranks] == ["example-celesta"]
 
 
-def test_a_persona_without_wording_is_ranked_but_not_drafted(demo, admin_client):
+def test_a_persona_without_wording_is_ranked_but_not_drafted(filled, admin_client):
     Campaign.objects.update(persona="Head of Fun")
-    page, run = refresh(admin_client, demo)
+    page, run = refresh(admin_client, filled)
     assert "No approved copy for persona Head of Fun" in page
     assert (
         run.settings["persona"] == "Head of Fun"
@@ -185,9 +177,9 @@ def test_a_persona_without_wording_is_ranked_but_not_drafted(demo, admin_client)
     )
 
 
-def test_a_refresh_needs_a_post_and_the_right_to_change_campaigns(demo, admin_client, client):
-    address = reverse("admin:campaign_refresh", args=[demo.pk])
-    plan = reverse("admin:campaign_launch_plan", args=[demo.pk])
+def test_a_refresh_needs_a_post_and_the_right_to_change_campaigns(filled, admin_client, client):
+    address = reverse("admin:campaign_refresh", args=[filled.pk])
+    plan = reverse("admin:campaign_launch_plan", args=[filled.pk])
     assert admin_client.get(address).status_code == 405
     person = User.objects.create_user("reader", is_staff=True)
     rights = (
@@ -216,33 +208,33 @@ def test_a_refresh_needs_a_post_and_the_right_to_change_campaigns(demo, admin_cl
     ],
 )
 def test_a_new_city_brings_its_source_only_if_research_is_on_file(
-    demo, admin_client, changes, expected
+    filled, admin_client, changes, expected
 ):
-    save_campaign(admin_client, demo, **changes)
-    demo.refresh_from_db()
-    assert (demo.city, demo.region, demo.source_city, demo.source_region) == expected
+    save_campaign(admin_client, filled, **changes)
+    filled.refresh_from_db()
+    assert (filled.city, filled.region, filled.source_city, filled.source_region) == expected
 
 
-def test_a_city_can_be_left_and_entered_again(demo, admin_client):
+def test_a_city_can_be_left_and_entered_again(filled, admin_client):
     """A newer empty discovery changes nothing, and a city without any uses its last run."""
-    found = demo.discoveries.get(city="Bremen")
+    found = filled.discoveries.get(city="Bremen")
     found.pk, found.coverage_warning = None, "No companies here."
     found.save()
-    save_campaign(admin_client, demo, city="Bremen")
-    demo.refresh_from_db()
-    assert (demo.region, demo.source_city) == ("Bremen", "Bremen")
-    demo.discoveries.filter(city="Nürnberg").delete()
-    save_campaign(admin_client, demo, city="Nürnberg")
-    demo.refresh_from_db()
-    assert (demo.region, demo.source_city, demo.source_region) == (
+    save_campaign(admin_client, filled, city="Bremen")
+    filled.refresh_from_db()
+    assert (filled.region, filled.source_city) == ("Bremen", "Bremen")
+    filled.discoveries.filter(city="Nürnberg").delete()
+    save_campaign(admin_client, filled, city="Nürnberg")
+    filled.refresh_from_db()
+    assert (filled.region, filled.source_city, filled.source_region) == (
         "Mittelfranken",
         "Nürnberg",
         "Mittelfranken",
     )
 
 
-def test_a_call_is_created_only_by_a_person_with_the_right(demo, admin_client, client):
-    address = reverse("admin:outreach_voicecall_simulate", args=[demo.pk])
+def test_a_call_is_created_only_by_a_person_with_the_right(filled, admin_client, client):
+    address = reverse("admin:outreach_voicecall_simulate", args=[filled.pk])
     assert admin_client.get(address).status_code == 405
     client.force_login(User.objects.create_user("clerk", is_staff=True))
     assert client.post(address).status_code == 403
@@ -253,8 +245,10 @@ def test_a_call_is_created_only_by_a_person_with_the_right(demo, admin_client, c
     assert call.site.data_class == "synthetic"
 
 
-def test_the_call_page_can_say_what_is_missing(demo, admin_client, settings, tmp_path, monkeypatch):
-    admin_client.post(reverse("admin:outreach_voicecall_simulate", args=[demo.pk]))
+def test_the_call_page_can_say_what_is_missing(
+    filled, admin_client, settings, tmp_path, monkeypatch
+):
+    admin_client.post(reverse("admin:outreach_voicecall_simulate", args=[filled.pk]))
     address = reverse("admin:outreach_voicecall_status", args=[VoiceCall.objects.get().pk])
     tool = tmp_path / "tool"
     tool.touch()
@@ -265,13 +259,13 @@ def test_the_call_page_can_say_what_is_missing(demo, admin_client, settings, tmp
     settings.VOICE = {**settings.VOICE, "speak_model": tmp_path / "gone.onnx"}
     monkeypatch.setattr("outreach.voice_views.has_model", lambda ai: False)
     missing = admin_client.get(address).json()["missing"]
-    assert "gone.onnx" in missing[0] and demo.as_settings()["ai"]["model"] in missing[1]
+    assert "gone.onnx" in missing[0] and filled.as_settings()["ai"]["model"] in missing[1]
 
 
 def test_an_ad_file_is_shown_only_while_it_is_what_was_registered(
-    demo, admin_client, client, settings
+    filled, admin_client, client, settings
 ):
-    version = CreativeVersion.objects.get(creative_id="DEMO-HR-1")
+    version = CreativeVersion.objects.get(creative_id="TEST-HR-1")
 
     def get(name, who=admin_client):
         return who.get(reverse("admin:creative_creativeversion_file", args=[version.pk, name]))
@@ -280,12 +274,12 @@ def test_an_ad_file_is_shown_only_while_it_is_what_was_registered(
     client.force_login(User.objects.create_user("clerk", is_staff=True))
     assert get("static.png", client).status_code == 403
     assert get("brief.json").status_code == 404 and get("..").status_code == 404
-    folder = settings.VAR_DIR / "creatives" / "demo-ads" / "approved" / "DEMO-HR-1"
+    folder = settings.VAR_DIR / "creatives" / "launch-1" / "approved" / "TEST-HR-1"
     (folder / "static.png").write_bytes(b"changed")
     assert get("static.png").status_code == 404
 
 
-def test_a_recommendation_belongs_to_the_ad_on_the_page(demo, admin_client):
+def test_a_recommendation_belongs_to_the_ad_on_the_page(filled, admin_client):
     for version in CreativeVersion.objects.all():
         page = admin_client.get(
             reverse("admin:creative_creativeversion_change", args=[version.pk])
@@ -298,7 +292,7 @@ def test_a_recommendation_belongs_to_the_ad_on_the_page(demo, admin_client):
         change = round(100 * (own.clicks / own.impressions * shown / clicks - 1))
         side = "above" if change > 0 else "below"
         assert f"The click through rate is {abs(change)}% {side} the comparison" in page
-        assert ("<strong>Promising</strong>" in page) == (version.creative_id == "DEMO-HR-1")
+        assert ("<strong>Promising</strong>" in page) == (version.creative_id == "TEST-HR-1")
         others = CreativeVersion.objects.exclude(pk=version.pk)
         assert not any(other.variant_id in page for other in others)
 
@@ -311,21 +305,66 @@ def test_a_recommendation_belongs_to_the_ad_on_the_page(demo, admin_client):
         ("view_creativeversion", "impressions", "view_performanceresult"),
     ],
 )
-def test_related_tables_need_their_own_right(demo, client, right, shown, permission):
+def test_related_tables_need_their_own_right(filled, client, right, shown, permission):
     person = User.objects.create_user("clerk", is_staff=True)
     person.user_permissions.set(Permission.objects.filter(codename=right))
     client.force_login(person)
-    result = CampaignRun.objects.latest("created_at").results.get(site_ref="demo-ahorn")
+    result = CampaignRun.objects.latest("created_at").results.get(site_ref="example-ahorn")
     page = reverse("admin:crm_scoreresult_change", args=[result.pk])
     if right == "view_creativeversion":
-        version = CreativeVersion.objects.get(creative_id="DEMO-HR-1")
+        version = CreativeVersion.objects.get(creative_id="TEST-HR-1")
         page = reverse("admin:creative_creativeversion_change", args=[version.pk])
     assert shown not in client.get(page).content.decode()
     person.user_permissions.add(Permission.objects.get(codename=permission))
     assert shown in client.get(page).content.decode()
 
 
-def test_the_demo_file_names_no_real_address():
-    text = (load_demo.settings.CAMPAIGNS_DIR / "demo.json").read_text(encoding="utf-8")
+def test_the_examples_name_no_real_address(settings):
+    text = (settings.CAMPAIGNS_DIR / "examples.json").read_text(encoding="utf-8")
     names = [e["name"] for c in json.loads(text)["cities"] for e in c["employers"]]
-    assert names and all(name.startswith("Demo ") for name in names) and "http" not in text
+    assert names and all(name.startswith("Example ") for name in names) and "http" not in text
+
+
+def test_every_employer_that_is_ready_gets_drafts_and_not_only_ten(filled, admin_client):
+    ready = Site.objects.get(site_id="example-ahorn")
+    facts = list(ready.evidence.all())
+    for number in range(12):
+        company = Company.objects.create(
+            company_id=f"example-more-{number}",
+            name=f"Example More{number} GmbH",
+            data_class="research",
+        )
+        site = Site.objects.get(pk=ready.pk)
+        site.pk, site.site_id, site.company = None, company.company_id, company
+        site.address = f"Testweg {100 + number}"
+        site.save()
+        place = Candidate.objects.get(candidate_id="example-ahorn")
+        place.pk, place.candidate_id, place.name = None, company.company_id, company.name
+        place.address = site.address
+        place.save()
+        person = Contact.objects.get(company=ready.company)
+        person.pk, person.company = None, company
+        person.source_url = f"https://example.com/more-{number}/contact"
+        person.save()
+        for fact in facts:
+            values = {f.name: getattr(fact, f.name) for f in fact._meta.fields if f.name != "id"}
+            values["source_url"] = f"https://example.com/more-{number}/{fact.field}"
+            if fact.field in ("listed_address", "address"):
+                values["value"] = site.address
+            Evidence.objects.create(**{**values, "site": site})
+    page, run = refresh(admin_client, filled)
+    assert "Employers with drafts: 15." in page and "Also ready, but" not in page
+    assert Draft.objects.filter(result__run=run).values("result").distinct().count() >= 12
+
+
+def test_ads_kept_from_a_campaign_with_another_price_are_drawn_again(
+    campaign, run_command, settings, tmp_path
+):
+    settings.VAR_DIR = tmp_path
+    ads = str(settings.TEST_DATA_DIR / "ads.json")
+    settings.LAUNCH_ADS = {ads: "kept"}
+    run_command("make_creatives", ads, output="kept", campaign=campaign.version)
+    Campaign.objects.update(offer_min_cents=800)
+    text = run_command("fill_empty_database")
+    assert "Drawing the ads" in text
+    assert CreativeVersion.objects.count() == 4

@@ -17,6 +17,7 @@ from inbound.models import identifier
 SETTINGS = Path(__file__).parent / "settings"
 FORMATS = ("static", "carousel", "video")
 EXPERIMENT_TEXT = ("parent_creative_id", "changed_variable", "reason", "hypothesis")
+LANGUAGES = ("de", "en")
 CHANGEABLE = ("hook", "cta", "campaign")  # campaign: only the new price or button.
 STORY_TEXT = ("story", "persona", "angle", "hook", "layout", "theme")
 # Fields of each layout: how many texts it needs. None stands for one single text.
@@ -68,15 +69,35 @@ class Creative:
     facts: list[str]
     scene: dict
     experiment: dict = field(default_factory=dict)  # Where a variant comes from.
+    language: str = "de"
 
 
-def load_settings(name: str) -> dict:
-    return json.loads((SETTINGS / f"{name}.json").read_text(encoding="utf-8"))
+def as_content(creative: Creative) -> dict:
+    """The parts of an ad. German is not named, because the first ads were made without it."""
+    parts = asdict(creative)
+    if creative.language == "de":
+        del parts["language"]
+    return parts
 
 
-def price_words(offer: dict) -> str:
-    low, high = (f"{offer[f'{end}_cents'] / 100:.2f}".replace(".", ",") for end in ("min", "max"))
-    return f"{low} bis {high} €"
+def load_settings(name: str, language: str = "de") -> dict:
+    """The settings, with their texts and rules in the language of the ad."""
+    found = json.loads((SETTINGS / f"{name}.json").read_text(encoding="utf-8"))
+    if language != "de":
+        found |= json.loads((SETTINGS / f"{name}.{language}.json").read_text(encoding="utf-8"))
+    return found
+
+
+def price_words(offer: dict, language: str = "de") -> str:
+    low, high = (f"{offer[f'{end}_cents'] / 100:.2f}" for end in ("min", "max"))
+    if language == "en":
+        return f"€{low} to €{high}"
+    return f"{low} bis {high} €".replace(".", ",")
+
+
+def usual_cta(language: str, campaign_cta: str) -> str:
+    """The campaign's button is German. Other languages have their own."""
+    return campaign_cta if language == "de" else load_settings("brand", language)["cta"]
 
 
 def _is_text(value: object) -> bool:
@@ -146,10 +167,12 @@ def read_batch(path: Path, default_cta: str) -> tuple[str, list[Creative]]:
     for number, story in enumerate(data["stories"], 1):
         where = f"Story {number}"
         required = {*STORY_TEXT, "facts", "scene", "creatives"}
-        story = _only(story, required, {"cta"}, where)
+        story = _only(story, required, {"cta", "language"}, where)
         for name in STORY_TEXT:
             _need(_is_text(story[name]), f"{where}: {name} must be a text.")
-        cta = story.get("cta", default_cta)
+        language = story.get("language", "de")
+        _need(language in LANGUAGES, f"{where}: unknown language {language}.")
+        cta = story.get("cta", usual_cta(language, default_cta))
         _need(_is_text(cta), f"{where}: cta must be a text.")
         _need(story["theme"] in brand["themes"], f"{where}: unknown theme {story['theme']}.")
         facts = story["facts"]
@@ -177,7 +200,9 @@ def read_batch(path: Path, default_cta: str) -> tuple[str, list[Creative]]:
             if "experiment" in item:
                 _check_experiment(item["experiment"], key)
             texts = {name: story[name] for name in STORY_TEXT}
-            found.append(Creative(**item, **texts, cta=cta, facts=facts, scene=scene))
+            found.append(
+                Creative(**item, **texts, cta=cta, facts=facts, scene=scene, language=language)
+            )
     # File systems on macOS and Windows treat "A" and "a" as the same folder.
     keys = [creative.creative_id.lower() for creative in found]
     double = sorted({key for key in keys if keys.count(key) > 1})
@@ -194,17 +219,18 @@ def _free_texts(creative: Creative) -> list[str]:
 
 def check_copy(creative: Creative, campaign: dict, known_companies: set[str]) -> list[str]:
     """Reasons why this creative must not be made. An empty list means no known mistake."""
-    brand, facts = load_settings("brand"), load_settings("facts")
+    language = creative.language
+    brand, facts = load_settings("brand", language), load_settings("facts", language)
     reasons = []
     if creative.persona not in brand["personas"]:
         reasons.append(f"no approved wording for persona {creative.persona}")
-    if creative.cta != campaign["offer"]["cta"]:
+    if creative.cta != usual_cta(language, campaign["offer"]["cta"]):
         if creative.cta not in brand["ctas"]:
             reasons.append("the call to action is not approved")
         elif creative.persona not in brand["ctas"][creative.cta]:
             reasons.append(f"the call to action does not fit the persona {creative.persona}")
     if campaign["locale"] != "de-DE" or campaign["offer"]["currency"] != "EUR":
-        reasons.append("the wording only fits German ads with prices in euros")
+        reasons.append("the wording only fits ads in Germany with prices in euros")
     reasons += [f"unknown fact {name}" for name in creative.facts if name not in facts["facts"]]
     delivered = any(same_place(campaign["city"], city) for city in facts["delivery_confirmed_in"])
     needed = [name for name in creative.facts if facts["facts"].get(name, {}).get("delivery")]
@@ -223,8 +249,10 @@ def check_copy(creative: Creative, campaign: dict, known_companies: set[str]) ->
         if any(re.search(rf"\b{re.escape(n)}\b", text, re.I) for n in known_companies):
             reasons.append(f"customer or company that is not confirmed: {text}")
         named = any(name.lower() in text.lower() for name in names_of(campaign["city"]))
-        here = named and re.search(r"liefer|küche|koch", text, re.I)
-        promised = re.search(r"\b(wir |ge)?liefer(n|t|ung(en)?)\b", text, re.I)
+        here = named and re.search(r"liefer|küche|koch|deliver|kitchen|cook", text, re.I)
+        promised = re.search(
+            r"\b(wir |ge)?liefer(n|t|ung(en)?)\b|\bdeliver(y|ies|s|ed)?\b", text, re.I
+        )
         if not delivered and (here or promised):
             reasons.append(f"delivery in {campaign['city']} is not confirmed: {text}")
     return list(dict.fromkeys(reasons))
@@ -235,7 +263,9 @@ def texts_without_source(creative: Creative) -> list[str]:
 
     No rule can tell whether these texts are true, so a person gets them one by one.
     """
-    texts, ours = _free_texts(creative), load_settings("brand")["personas"].get(creative.persona)
+    texts = _free_texts(creative)
+    ours = load_settings("brand", creative.language)["personas"]
+    ours = ours.get(creative.persona)
     return list(dict.fromkeys([texts[1], *texts[3:], *([ours] if ours else [])]))
 
 
@@ -249,8 +279,8 @@ def registered_texts_without_source(words: dict) -> list[str]:
 
 
 def check_spelling(creative: Creative) -> list[str]:
-    """Simple slips only. Whether the German is good is for a person to judge."""
-    rules = load_settings("facts")["spelling"]
+    """Simple slips only. Whether the text is good is for a person to judge."""
+    rules = load_settings("facts", creative.language)["spelling"]
     return [
         f"{rule['reason']}: {text}"
         for text in _free_texts(creative)
@@ -280,14 +310,15 @@ def find_duplicates(creatives: list[Creative]) -> dict[str, str]:
 
 def prepare(creative: Creative, campaign: dict) -> dict:
     """All texts of one ad with the campaign's price filled in."""
-    price = price_words(campaign["offer"])
+    price = price_words(campaign["offer"], creative.language)
 
     def fill(value):
         if isinstance(value, list):
             return [fill(item) for item in value]
         return value.replace("{price}", price)
 
-    facts, brand = load_settings("facts")["facts"], load_settings("brand")
+    facts = load_settings("facts", creative.language)["facts"]
+    brand = load_settings("brand", creative.language)
     return {
         "hook": fill(creative.hook),
         "cta": fill(creative.cta),

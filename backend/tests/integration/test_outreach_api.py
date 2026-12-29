@@ -12,7 +12,7 @@ from crm.models import Campaign, CampaignRun, ScoreResult, Site
 from engines.outreach_engine import voice
 from outreach.models import Draft, SimulatedBooking, VoiceCall
 from tests.integration.test_campaign_api import stored
-from tests.integration.test_operator_actions import demo, refresh, save_campaign  # noqa: F401
+from tests.integration.test_operator_actions import filled, refresh, save_campaign  # noqa: F401
 from tests.integration.test_voice_page import speech_tools  # noqa: F401
 
 LIST, CALLS = "/api/v1/outreach/", "/api/v1/voice/"
@@ -40,12 +40,12 @@ def clerk_with(client, *names):
     return clerk
 
 
-def test_the_list_shows_one_sequence_per_employer(demo, admin_client):  # noqa: F811
+def test_the_list_shows_one_sequence_per_employer(filled, admin_client):  # noqa: F811
     answer = admin_client.get(LIST).json()
-    assert (answer["total"], len(answer["sequences"])) == (2, 2)
+    assert (answer["total"], len(answer["sequences"])) == (3, 3)
     first = answer["sequences"][0]
     assert (first["employer"], first["city"], first["persona"]) == (
-        "Demo Ahorn Software GmbH",
+        "Example Ahorn Software GmbH",
         "Nürnberg",
         "HR",
     )
@@ -55,39 +55,44 @@ def test_the_list_shows_one_sequence_per_employer(demo, admin_client):  # noqa: 
     assert days == [1, 2, 5, 7, 10, 12]
     assert {draft["status"] for draft in first["drafts"]} == {"pending"}
     assert first["preview"] is True
+    # Celesta has only a CFO on file, so its HR drafts are written to the role.
+    assert [item["to_role"] for item in answer["sequences"]] == [
+        "Celesta" in item["employer"] for item in answer["sequences"]
+    ]
 
 
-def test_the_list_follows_its_address(demo, admin_client, settings):  # noqa: F811
-    settings.ALLOW_PREVIEWS = True
+def test_the_list_follows_its_address(filled, admin_client, settings):  # noqa: F811
     hr = CampaignRun.objects.get()
-    save_campaign(admin_client, demo, persona="CFO")
-    refresh(admin_client, demo)
-    save_campaign(admin_client, demo, persona="HR", city="Bremen")
-    refresh(admin_client, demo)
+    save_campaign(admin_client, filled, persona="CFO")
+    refresh(admin_client, filled)
+    save_campaign(admin_client, filled, persona="HR", city="Bremen")
+    refresh(admin_client, filled)
 
     def employers(**query):
         answer = admin_client.get(LIST, query).json()
         return {(item["employer"], item["persona"]) for item in answer["sequences"]}
 
-    ahorn = ("Demo Ahorn Software GmbH", "HR")
-    hr_nuremberg = {ahorn, ("Demo Birke Beratung GmbH", "HR")}
-    assert employers(city="Nuremberg", persona="HR", campaign=demo.pk) == hr_nuremberg
-    assert employers(city="Nürnberg", persona="CFO") == {("Demo Celesta Medien GmbH", "CFO")}
-    assert employers(city="Bremen") == {("Demo Fichte Logistik GmbH", "HR")}
+    ahorn = ("Example Ahorn Software GmbH", "HR")
+    names = ("Ahorn Software", "Birke Beratung", "Celesta Medien")
+    hr_nuremberg = {(f"Example {name} GmbH", "HR") for name in names}
+    cfo_nuremberg = {(name, "CFO") for name, _ in hr_nuremberg}
+    assert employers(city="Nuremberg", persona="HR", campaign=filled.pk) == hr_nuremberg
+    assert employers(city="Nürnberg", persona="CFO") == cfo_nuremberg
+    assert employers(city="Bremen") == {("Example Fichte Logistik GmbH", "HR")}
     assert employers(run=str(hr.pk)) == hr_nuremberg
     office = ScoreResult.objects.filter(company_name=ahorn[0])[0].site_id
-    assert employers(employer=office) == {ahorn}
+    assert employers(employer=office) == {ahorn, (ahorn[0], "CFO")}
     assert employers(city="Hamburg") == employers(campaign=999) == set()
     for wrong in ({"campaign": "x"}, {"campaign": "9" * 30}, {"run": "x"}):
         assert admin_client.get(LIST, wrong).status_code == 404
 
 
-def test_every_link_leads_to_as_many_drafts_as_it_says(demo, admin_client):  # noqa: F811
+def test_every_link_leads_to_as_many_drafts_as_it_says(filled, admin_client):  # noqa: F811
     """Also after somebody has given an office another reference."""
-    site = Site.objects.get(site_id="demo-ahorn")
+    site = Site.objects.get(site_id="example-ahorn")
     site.site_id = "renamed"
     site.save()
-    refresh(admin_client, demo)
+    refresh(admin_client, filled)
     (campaign,) = admin_client.get("/api/v1/overview/").json()["campaigns"]
     said = [(campaign["drafts"], campaign["links"]["drafts"])]
     for run in admin_client.get("/api/v1/leads/").json()["runs"]:
@@ -102,7 +107,7 @@ def test_every_link_leads_to_as_many_drafts_as_it_says(demo, admin_client):  # n
         assert sum(len(item["drafts"]) for item in listed) == number, link
 
 
-def test_a_draft_comes_with_its_sources_and_its_sequence(demo, admin_client):  # noqa: F811
+def test_a_draft_comes_with_its_sources_and_its_sequence(filled, admin_client):  # noqa: F811
     draft = first_draft()
     answer = admin_client.get(page(draft)).json()
     shown = answer["draft"]
@@ -114,11 +119,11 @@ def test_a_draft_comes_with_its_sources_and_its_sequence(demo, admin_client):  #
     certainty = {source["field"]: source["certainty"] for source in shown["sources"]}
     assert certainty["product_description"] == certainty["selection"] == "stated in the source"
     links = [source["source"] for source in shown["sources"]]
-    assert any(link and link.startswith("https://example.com/demo-") for link in links)
+    assert any(link and link.startswith("https://example.com/example-") for link in links)
 
 
 @pytest.mark.parametrize(("decision", "status"), [("approve", "approved"), ("reject", "rejected")])
-def test_a_decision_is_saved_with_its_reviewer(demo, admin_client, admin_user, decision, status):  # noqa: F811
+def test_a_decision_is_saved_with_its_reviewer(filled, admin_client, admin_user, decision, status):  # noqa: F811
     draft = first_draft()
     assert decide(admin_client, draft, decision).status_code == 200
     draft.refresh_from_db()
@@ -131,7 +136,7 @@ def test_a_decision_is_saved_with_its_reviewer(demo, admin_client, admin_user, d
     assert Draft.objects.exclude(pk=draft.pk).exclude(status="pending").count() == 0
 
 
-def test_a_decision_only_counts_for_the_text_on_screen(demo, admin_client):  # noqa: F811
+def test_a_decision_only_counts_for_the_text_on_screen(filled, admin_client):  # noqa: F811
     seen = first_draft()
     changed = Draft.objects.get(pk=seen.pk)
     changed.body += " Neu."
@@ -145,14 +150,14 @@ def test_a_decision_only_counts_for_the_text_on_screen(demo, admin_client):  # n
     assert changed.status == "pending"
 
 
-def test_a_decision_is_never_credited_to_another_account(demo, admin_client):  # noqa: F811
+def test_a_decision_is_never_credited_to_another_account(filled, admin_client):  # noqa: F811
     draft = first_draft()
     assert decide(admin_client, draft, user="somebody-else").status_code == 409
     draft.refresh_from_db()
     assert draft.status == "pending" and not LogEntry.objects.exists()
 
 
-def test_a_review_needs_the_token_and_both_rights(demo, client, admin_user):  # noqa: F811
+def test_a_review_needs_the_token_and_both_rights(filled, client, admin_user):  # noqa: F811
     draft = first_draft()
     strict = Client(enforce_csrf_checks=True)
     strict.force_login(admin_user)
@@ -181,7 +186,7 @@ def a_booked_call():
     return call
 
 
-def test_calls_show_their_result_and_where_to_start(demo, admin_client):  # noqa: F811
+def test_calls_show_their_result_and_where_to_start(filled, admin_client):  # noqa: F811
     call = a_booked_call()
     answer = admin_client.get(CALLS).json()
     (only,) = answer["calls"]
@@ -189,12 +194,12 @@ def test_calls_show_their_result_and_where_to_start(demo, admin_client):  # noqa
     assert only["summary"] == call.summary
     assert only["booked_for"].startswith("2027-01-05T")
     (start,) = answer["start"]
-    assert start["url"] == reverse("admin:outreach_voicecall_simulate", args=[demo.pk])
+    assert start["url"] == reverse("admin:outreach_voicecall_simulate", args=[filled.pk])
     for link in only["links"].values():
         assert admin_client.get(link).status_code == 200
 
 
-def test_calls_show_no_more_than_the_admin(demo, client):  # noqa: F811
+def test_calls_show_no_more_than_the_admin(filled, client):  # noqa: F811
     a_booked_call()
     clerk_with(client, "view_voicecall")
     answer = client.get(CALLS).json()
@@ -203,7 +208,7 @@ def test_calls_show_no_more_than_the_admin(demo, client):  # noqa: F811
 
 
 @pytest.mark.parametrize("address", [LIST, CALLS, "draft"])
-def test_reading_needs_the_right_and_changes_nothing(demo, client, admin_client, address):  # noqa: F811
+def test_reading_needs_the_right_and_changes_nothing(filled, client, admin_client, address):  # noqa: F811
     address = page(first_draft()) if address == "draft" else address
     assert client.get(address).status_code == 401
     clerk_with(client, "view_campaign")
@@ -215,7 +220,7 @@ def test_reading_needs_the_right_and_changes_nothing(demo, client, admin_client,
     assert stored() == before
 
 
-def test_an_unknown_draft_is_not_found(demo, admin_client):  # noqa: F811
+def test_an_unknown_draft_is_not_found(filled, admin_client):  # noqa: F811
     assert admin_client.get(f"{LIST}999999/").status_code == 404
     decision = {"decision": "approve", "user": "admin"}
     assert admin_client.post(f"{LIST}999999/review/", decision).status_code == 404

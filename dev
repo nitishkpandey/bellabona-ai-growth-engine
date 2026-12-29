@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """Start the CRM and the lunch calculator on this computer. Ctrl+C stops both.
 
-    ./dev         your own CRM database, var/crm.sqlite3 or BACKEND_DB
-    ./dev demo    a separate database with invented employers, ads and results
+    ./dev         the one app with its one database, backend/var/crm.sqlite3 or BACKEND_DB
 
 It prepares the database and starts two local servers. It reads no website, loads no model and
-sends nothing. "pnpm dev" and "pnpm dev demo" call this file.
+sends nothing. "pnpm dev" calls this file. When the program's files change while it runs, it stops
+and starts itself again, so that old and new code never answer together.
 """
+
+from __future__ import annotations  # Also for the older Python of macOS.
 
 import os
 import shutil
 import signal
 import socket
+import sqlite3
 import subprocess
 import sys
 import time
@@ -26,6 +29,12 @@ PYTHON = BACKEND / ".venv" / "bin" / "python"
 HOST = "127.0.0.1"
 CRM, FORM = 8000, 8001
 START_WITHIN = 30
+QUIET = 1.5  # Seconds without another change before starting again.
+RESTARTED = "DEV_RESTARTED"
+CODE = {".py", ".html", ".json", ".js", ".css", ".tsx", ".ts", ".toml", ".lock", ".yaml"}
+NOT_CODE = {".venv", "node_modules", "dist", "var", "tests", "__pycache__"}
+NOT_CODE |= {".ruff_cache", ".pytest_cache"}
+COPIES = 2  # Older ones go, so that an erased person does not stay on file in them.
 DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # Never through a proxy.
 
 
@@ -59,12 +68,57 @@ def ask(code: str) -> bool:
     return found.stdout.strip() == "True"
 
 
-def prepare(demo: bool) -> None:
+def fingerprint() -> dict[str, tuple[int, int]]:
+    """Every file the running app was made from. A deleted file changes this too."""
+    found = {}
+    for top in (ROOT / "backend", ROOT / "campaigns", ROOT / "frontend"):
+        for folder, below, names in os.walk(top):
+            below[:] = [name for name in below if name not in NOT_CODE]
+            for path in (Path(folder, name) for name in names if Path(name).suffix in CODE):
+                try:
+                    stat = path.stat()
+                except FileNotFoundError:
+                    continue  # Replaced at this moment. The next look sees it.
+                found[str(path)] = stat.st_mtime_ns, stat.st_size
+    own = Path(__file__).stat()
+    return found | {"dev": (own.st_mtime_ns, own.st_size)}
+
+
+def wait_until_quiet() -> None:
+    """A checkout or commit changes many files. Start again once, after the last one."""
+    seen, since = fingerprint(), time.monotonic()
+    while time.monotonic() - since < QUIET or (ROOT / ".git" / "index.lock").exists():
+        time.sleep(0.3)
+        if (now := fingerprint()) != seen:
+            seen, since = now, time.monotonic()
+
+
+def keep_a_copy() -> None:
+    """Before the tables of an existing database change, save it beside itself."""
+    var = Path(os.environ.get("BACKEND_VAR") or BACKEND / "var")
+    database = Path(os.environ.get("BACKEND_DB") or var / "crm.sqlite3")
+    database = database if database.is_absolute() else BACKEND / database
+    if not database.exists() or not database.stat().st_size:
+        return
+    check = [PYTHON, "manage.py", "migrate", "--check"]
+    if subprocess.run(check, cwd=BACKEND, capture_output=True).returncode == 0:
+        return
+    folder = database.parent / "backups"
+    folder.mkdir(exist_ok=True)
+    copy = folder / f"{database.stem}-{time.strftime('%Y-%m-%d-%H%M%S')}.sqlite3"
+    copy.touch(mode=0o600)
+    with sqlite3.connect(database) as old, sqlite3.connect(copy) as new:
+        old.backup(new)
+    own = f"{database.stem}-20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9].sqlite3"
+    for old_copy in sorted(folder.glob(own))[:-COPIES]:
+        old_copy.unlink()
+    print(f"The database gets new tables or columns. A copy is in {copy}")
+
+
+def prepare() -> None:
+    keep_a_copy()
     manage("migrate", "-v0")
-    if demo:
-        manage("load_demo")
-    elif not ask("from crm.models import Campaign; print(Campaign.objects.exists())"):
-        manage("import_campaign")
+    manage("fill_empty_database")
     admins = "User.objects.filter(is_superuser=True, is_active=True).exists()"
     if ask(f"from django.contrib.auth.models import User; print({admins})"):
         return
@@ -117,6 +171,61 @@ def wait_for(server: subprocess.Popen, url: str) -> None:
     sys.exit(f"{url} did not answer within {START_WITHIN} seconds.")
 
 
+def older_copy() -> int | None:
+    """The process of an earlier ./dev from this folder that still holds a port."""
+    for port in (CRM, FORM):
+        listening = ["lsof", "-nP", f"-iTCP@{HOST}:{port}", "-sTCP:LISTEN", "-t"]
+        for server in _lines(listening):
+            command = "".join(_lines(["ps", "-o", "command=", "-p", server]))
+            where = _lines(["lsof", "-a", "-p", server, "-d", "cwd", "-Fn"])
+            if f"manage.py runserver {HOST}:{port}" not in command or f"n{BACKEND}" not in where:
+                continue
+            parent = "".join(_lines(["ps", "-o", "ppid=", "-p", server])).strip()
+            above = "".join(_lines(["ps", "-o", "command=", "-p", parent]))
+            return int(parent if above.rstrip().endswith("dev") else server)
+    return None
+
+
+def _lines(command: list[str]) -> list[str]:
+    try:
+        return subprocess.run(command, capture_output=True, text=True, timeout=10).stdout.split("\n")
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+
+
+def free_the_ports() -> None:
+    taken = [port for port in (CRM, FORM) if not is_free(port)]
+    if not taken:
+        return
+    ports = " and ".join(map(str, taken))
+    if not (older := older_copy()):
+        sys.exit(f"Port {ports} is in use by another program. Stop that program first.")
+    print(f"This app is already running, as process {older}.")
+    if not sys.stdin.isatty():
+        sys.exit(f"Stop it first: kill {older}")
+    if input("Stop it and start again? [y/N] ").strip().lower() not in ("y", "yes", "j", "ja"):
+        sys.exit("Nothing changed. The running copy stays.")
+    os.kill(older, signal.SIGTERM)
+    until = time.monotonic() + 10
+    while time.monotonic() < until:
+        if is_free(CRM) and is_free(FORM):
+            return
+        time.sleep(0.2)
+    sys.exit(f"Port {ports} is still in use. Stop process {older} yourself.")
+
+
+def start_again(made_from: dict) -> None:
+    """A new process with the new code. Its signals work as in the first one."""
+    for sign in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sign, signal.SIG_DFL)  # The servers are stopped, so ending is safe.
+    while fingerprint() == made_from:
+        time.sleep(0.5)
+    wait_until_quiet()
+    os.environ[RESTARTED] = "1"
+    sys.stdout.flush()
+    os.execv(sys.executable, [sys.executable, str(Path(__file__).resolve())])  # noqa: S606
+
+
 def stop(servers: list[subprocess.Popen]) -> None:
     """Each server has its own process group, so nothing it started stays behind."""
     for sign in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
@@ -136,27 +245,21 @@ def stop(servers: list[subprocess.Popen]) -> None:
 
 def main() -> None:
     words = sys.argv[1:]
-    if words not in ([], ["demo"]):
+    if words:
         sys.exit(__doc__)
     if not PYTHON.exists():
         sys.exit("First run: cd backend && uv sync --frozen --python 3.12")
-    if taken := [port for port in (CRM, FORM) if not is_free(port)]:
-        sys.exit(f"Port {' and '.join(map(str, taken))} is in use. Stop that program first.")
-    demo = bool(words)
-    if demo:
-        # Never BACKEND_DB, which may still name a database with real records.
-        os.environ["BACKEND_DB"] = os.environ.get("DEMO_DB", str(BACKEND / "var" / "demo.sqlite3"))
-        os.environ["ALLOW_PREVIEWS"] = "1"
-    else:
-        os.environ.pop("ALLOW_PREVIEWS", None)
+    again = bool(os.environ.pop(RESTARTED, ""))
+    free_the_ports()
     os.environ["FORM_URL"] = f"http://{HOST}:{FORM}/"
     # Also for Ctrl+C, because a script may start this with Ctrl+C switched off.
     for sign in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(sign, stop_now)
     servers: list[subprocess.Popen] = []
+    made_from = fingerprint()  # Before building, so that an edit meanwhile counts.
     try:
         build_dashboard()
-        prepare(demo)
+        prepare()
         for name in [name for name in os.environ if name.startswith("DJANGO_SUPERUSER_")]:
             del os.environ[name]  # The servers need no password.
         servers.append(serve(CRM))
@@ -166,17 +269,26 @@ def main() -> None:
         wait_for(servers[1], os.environ["FORM_URL"])
         print(f"\nDashboard, sign in: {crm.replace('/admin/', '/dashboard/')}")
         print(f"Lunch calculator:   {os.environ['FORM_URL']}")
-        print(f"Database:           {'demo, all records invented' if demo else 'your own CRM'}")
         print("Nothing is sent, called or published. Ctrl+C stops both servers.", flush=True)
+        again = False  # It runs. If a server stops now, something else is wrong.
         while all(server.poll() is None for server in servers):
             time.sleep(0.5)
-        sys.exit("A server stopped, so the other one is stopped too.")
+            if fingerprint() != made_from:
+                print("\nThe program's files changed. Starting again with them.", flush=True)
+                break
+        else:
+            sys.exit("A server stopped, so the other one is stopped too.")
     except KeyboardInterrupt:
         print("\nStopping.")
-    except subprocess.CalledProcessError as error:
-        sys.exit(error.returncode)
+        return
+    except (subprocess.CalledProcessError, SystemExit) as error:
+        if not again:
+            sys.exit(getattr(error, "returncode", None) or getattr(error, "code", 1))
+        print(error)  # Half-finished code. It must not end a program that ran before.
+        print("The changed program does not start. Waiting for the next change. Ctrl+C ends it.")
     finally:
         stop(servers)
+    start_again(made_from)
 
 
 if __name__ == "__main__":

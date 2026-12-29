@@ -10,7 +10,7 @@ import time
 import uuid
 from collections import Counter
 from collections.abc import Iterator
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 
 import imageio_ffmpeg
@@ -30,6 +30,7 @@ from inbound.models import identifier
 from .copywriter import (
     BriefProblem,
     Creative,
+    as_content,
     check_copy,
     check_spelling,
     find_duplicates,
@@ -61,7 +62,7 @@ CSV_FIELDS = [
 ]
 NOTE = "Entwürfe für eine Fallstudie. Nicht veröffentlicht und nicht von Bella&Bona freigegeben."
 HUMAN_REVIEW = [
-    "Rechtschreibung, Ton und Witz der deutschen Texte",
+    "Rechtschreibung, Ton und Witz der Texte",
     "Ob jede Aussage stimmt, auch in Bildern und zwischen den Zeilen",
     "Ob Farben, Schrift und Name so verwendet werden dürfen",
     "Ob der Preis mit oder ohne Mehrwertsteuer gilt",
@@ -154,7 +155,7 @@ def _install(work: Path, folder: Path) -> None:
 
 
 def _content(creative: Creative, words: dict) -> bytes:
-    return json.dumps([asdict(creative), words], sort_keys=True, ensure_ascii=False).encode()
+    return json.dumps([as_content(creative), words], sort_keys=True, ensure_ascii=False).encode()
 
 
 def content_digest(creative: Creative, words: dict) -> str:
@@ -326,7 +327,7 @@ def _make(
         "digests": {name: file_digest(work / name) for name in names},
         "fingerprint": fingerprint,
         "content_digest": content,
-        "form_link": f"?creative_id={key}",
+        "form_link": f"?creative_id={key}" + ("" if creative.language == "de" else "&lang=en"),
         "tracking_parameter": f"creative_id={key}",
         "measured": measured,
         "reused": reused,

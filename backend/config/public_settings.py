@@ -51,8 +51,6 @@ SECRET_KEY = _key
 ALLOWED_HOSTS = _hosts
 CSRF_TRUSTED_ORIGINS = [f"https://{host}" for host in _hosts]
 DATABASES["default"]["NAME"] = _db  # noqa: F405
-# Overwrites deleted requests in the file instead of only forgetting them.
-DATABASES["default"]["OPTIONS"]["init_command"] += "PRAGMA secure_delete=ON;"  # noqa: F405
 VISITOR_ADDRESS = f"HTTP_{_header}"
 HOSTING = {
     "operator": _given["PUBLIC_OPERATOR"],

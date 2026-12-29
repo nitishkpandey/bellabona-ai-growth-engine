@@ -95,7 +95,7 @@ def test_the_facts_can_be_ranked_again_by_hand(city, run_command, tmp_path):
     assert first.read_text() == second.read_text()
 
 
-def test_problems_are_found_before_anything_is_read(city, campaign, settings, tmp_path):
+def test_problems_are_found_before_anything_is_read(city, campaign, tmp_path):
     (tmp_path / "used").mkdir()
     for folder in ("used", "../x", "UPPER"):
         with pytest.raises(CommandError, match="folder"):
@@ -124,15 +124,6 @@ def test_problems_are_found_before_anything_is_read(city, campaign, settings, tm
     campaign.save()
     with pytest.raises(CommandError, match="Astronaut"):
         city("other")
-    settings.DATABASES["default"]["NAME"], name = (
-        str(tmp_path / "crm.sqlite3"),
-        settings.DATABASES["default"]["NAME"],
-    )
-    try:
-        with pytest.raises(CommandError, match="BACKEND_DB"):
-            city("other")
-    finally:
-        settings.DATABASES["default"]["NAME"] = name
     assert (city.web.calls, DiscoveryRun.objects.count()) == ([], 0)
 
 
@@ -251,7 +242,8 @@ def test_another_persona_finds_its_contact_in_the_same_database(many, campaign):
     campaign.save()
     _, report = many(sample=2, folder="cfo")
     assert "Finanzleiter" in contacts.values_list("role", flat=True)
-    assert report["drafts"]["employers"] == 1
+    assert report["drafts"]["employers"] == 2  # The other one is written to the role.
+    assert report["no_known_contact_for_persona"] == 1
     contacts.get(role="Finanzleiter").delete()
     many(sample=2, folder="erased")
     assert "Finanzleiter" not in contacts.values_list("role", flat=True)

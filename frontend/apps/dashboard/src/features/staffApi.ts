@@ -55,7 +55,7 @@ export function currentToken(): string {
 /** One change on the server. `problem` is empty only if the server confirmed it. */
 export async function change(
   url: string,
-  fields: Record<string, string>,
+  fields: Record<string, string> | URLSearchParams,
 ): Promise<{ problem: string; signedOut: boolean }> {
   try {
     const response = await fetch(url, {

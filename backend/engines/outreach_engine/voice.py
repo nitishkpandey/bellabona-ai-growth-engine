@@ -88,7 +88,7 @@ def create_call(campaign: Campaign, company_name: str, language: str = "de") -> 
         raise ValidationError("The wording only covers prices in euros.")
     key = f"voice-{uuid.uuid4().hex[:12]}"
     company = Company.objects.create(
-        data_class=DataClass.SYNTHETIC, company_id=key, name=f"{company_name} (simulation)"
+        data_class=DataClass.SYNTHETIC, company_id=key, name=company_name
     )
     site = Site.objects.create(
         data_class=DataClass.SYNTHETIC,

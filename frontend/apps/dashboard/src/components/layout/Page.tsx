@@ -24,7 +24,7 @@ export function Page<T extends Frame>({ section, url, list, title, children }: P
   const name = answer ? title(answer) : t(NAMES[section]);
 
   useEffect(() => {
-    document.title = `${name} | ${t("Growth engine CRM")}`;
+    document.title = `${name} | Growth Engine CRM`;
   }, [name, language]);
 
   return (

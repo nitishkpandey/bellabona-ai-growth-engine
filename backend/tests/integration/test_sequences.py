@@ -166,12 +166,14 @@ def test_unverified_records_need_the_preview_option(employers, draft_run):
     assert "PREVIEW" in text
 
 
-def test_preview_is_refused_in_the_working_crm(employers, draft_run, settings, monkeypatch):
+def test_an_unverified_employer_is_only_drafted_as_a_preview(employers, draft_run):
+    """The one database holds real research, so every such draft must carry its label."""
     employers(1, staff=None)
-    monkeypatch.setitem(settings.DATABASES["default"], "NAME", settings.VAR_DIR / "crm.sqlite3")
-    with pytest.raises(CommandError, match="BACKEND_DB"):
-        draft_run(include_unverified=True)
+    draft_run()
     assert Draft.objects.count() == 0
+    draft_run(include_unverified=True)
+    assert Draft.objects.exists()
+    assert all(draft.is_internal_preview for draft in Draft.objects.all())
 
 
 def test_second_site_and_second_record_of_a_company_are_left_out(employers, draft_run):

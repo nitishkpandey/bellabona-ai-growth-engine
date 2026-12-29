@@ -25,7 +25,7 @@ export function OutreachPage() {
       list="sequences"
       title={() => t("Outreach drafts")}
     >
-      {({ sequences, total, all_records }) => {
+      {({ sequences, total }) => {
         const narrowed = asked();
         return (
           <>
@@ -53,7 +53,7 @@ export function OutreachPage() {
             {total > sequences.length && (
               <p>
                 {t("These are {shown} of {total} sequences.", { shown: sequences.length, total })}{" "}
-                <a href={all_records}>{t("All drafts in the CRM tables")}</a>
+                {t("Open a saved run or an employer to see its own.")}
               </p>
             )}
           </>
@@ -65,7 +65,7 @@ export function OutreachPage() {
 
 /** The first message that still needs a decision. The other steps are one click away. */
 function OneSequence({ sequence }: { sequence: Sequence }) {
-  const { employer, city, persona, preview, synthetic, drafts } = sequence;
+  const { employer, city, persona, preview, to_role, synthetic, drafts } = sequence;
   const next = drafts.find(({ status }) => status === "pending") ?? drafts[0];
   const others = drafts.filter((draft) => draft !== next);
   const approved = drafts.filter(({ status }) => status === "approved").length;
@@ -74,8 +74,9 @@ function OneSequence({ sequence }: { sequence: Sequence }) {
     <section className="sequence">
       <h2>{employer}</h2>
       <p>
-        {city}, {persona}.{synthetic && ` ${t("Invented demo employer.")}`}
+        {city}, {persona}.{synthetic && ` ${t("Invented example.")}`}
         {preview && ` ${t("Internal preview: not a qualified lead.")}`}
+        {to_role && ` ${t("No {persona} known there yet.", { persona })}`}
       </p>
       {next && <DraftList drafts={[next]} />}
       <p>

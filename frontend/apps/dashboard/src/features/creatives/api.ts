@@ -6,14 +6,25 @@ export interface AdRow {
   creative_id: string;
   hook: string;
   angle: string;
-  /** One of the invented examples of the demo, not of the launch batch. */
-  demo: boolean;
+  language: "de" | "en";
   persona: string;
   format: string;
   platform: string;
   released: { by: string; at: string } | null;
   pictures: string[];
+  videos: string[];
 }
+
+const NAMES: Record<string, string> = {
+  static: "Picture",
+  carousel: "Carousel",
+  video: "Video",
+  meta: "Meta",
+  linkedin: "LinkedIn",
+};
+
+/** The kinds of ads come as saved words. On German pages they arrive translated. */
+export const shown = (kind: string) => NAMES[kind] ?? kind;
 
 export interface AdResult {
   source: string;
@@ -33,7 +44,6 @@ export interface BriefRow {
 
 export interface Ad extends AdRow {
   variant_id: string;
-  videos: string[];
   missing_files: boolean;
   brief: BriefRow[];
   /** What was changed against the parent, and why. Empty for a first ad. */
@@ -43,7 +53,8 @@ export interface Ad extends AdRow {
   results: AdResult[] | null;
   results_problem: string;
   parent: { id: number; creative_id: string } | null;
-  record: string;
+  /** The same ad in the other language. */
+  translation: { id: number; language: "de" | "en" } | null;
 }
 
 export interface AdsAnswer extends Frame {

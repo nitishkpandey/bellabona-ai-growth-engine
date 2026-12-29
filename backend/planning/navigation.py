@@ -59,6 +59,7 @@ SECTIONS = (
         "dashboard-inbound",
     ),
 )
+VOICE = SECTIONS[3]
 
 
 def is_built() -> bool:

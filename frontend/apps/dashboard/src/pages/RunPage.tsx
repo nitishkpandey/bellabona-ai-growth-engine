@@ -14,7 +14,7 @@ export function RunPage({ run: id }: { run: string }) {
       list="employers"
       title={({ run }) => `${run.city}, ${run.persona}`}
     >
-      {({ run, warning, employers }) => {
+      {({ run, warning, settings, employers }) => {
         const several = employers.length !== run.companies; // Some have more than one office.
         return (
           <>
@@ -65,12 +65,22 @@ export function RunPage({ run: id }: { run: string }) {
             ) : (
               <Nobody city={run.city} />
             )}
-            <p className="more">
-              {employers.length > 0 && run.links.export && (
+            {employers.length > 0 && run.links.export && (
+              <p className="more">
                 <a href={run.links.export}>{t("Download as CSV")}</a>
-              )}
-              <a href={run.links.record}>{t("Settings of this run in the CRM tables")}</a>
-            </p>
+              </p>
+            )}
+            <details>
+              <summary>{t("Settings of this run")}</summary>
+              <dl className="brief">
+                {settings.map(({ name, value }) => (
+                  <div key={name}>
+                    <dt>{name}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
           </>
         );
       }}

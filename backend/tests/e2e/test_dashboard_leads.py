@@ -66,10 +66,10 @@ def test_from_the_list_to_an_employer_and_back_to_the_same_campaign(leads):
     assert "Research-ready is not a lead yet" in seen
     leads.page.get_by_text("What the columns mean").click()
     assert "Research alone never reaches" in leads.page.locator("main").inner_text()
-    assert "Invented demo data" in seen
+    assert "Invented examples" in seen
     leads.follow("Nürnberg, HR")
     assert leads.page.url == f"{LEADS}{leads.run}/"
-    leads.follow("Demo Ahorn Software GmbH")
+    leads.follow("Example Ahorn Software GmbH")
     assert leads.page.url == f"{LEADS}{leads.run}/{leads.first}/"
     leads.follow("Back to Nürnberg, HR")
     assert leads.page.url == f"{LEADS}{leads.run}/"
@@ -99,7 +99,7 @@ def test_an_employer_answers_two_separate_questions(leads):
     assert "Ready to prepare outreach?" in ready.inner_text()
     assert "Research-ready" in ready.inner_text() and "buyer authority" in ready.inner_text()
     assert "A qualified lead?" in lead.inner_text() and "0 of 100" in lead.inner_text()
-    source = leads.page.locator("a[href='https://example.com/demo-ahorn/canteen']")
+    source = leads.page.locator("a[href='https://example.com/example-ahorn/canteen']")
     assert source.inner_text().startswith("example.com")
     assert source.get_attribute("rel") == "noopener noreferrer"
     assert "these employers are invented" in seen
@@ -171,12 +171,12 @@ def test_several_offices_of_one_employer_are_explained(leads):
     assert "1 employers 5 offices 3 offices research-ready" in seen
 
 
-def test_without_the_right_a_person_can_sign_out_and_runs_lead_to_the_tables(leads):
+def test_without_the_right_a_person_can_sign_out_and_runs_are_no_links(leads):
     first = {**leads.list["runs"][-1], "companies": None}
     leads.answer("", {**leads.list, "runs": [first]})
     leads.open(LEADS)
-    link = leads.page.get_by_role("link", name="Nürnberg, HR")
-    assert link.get_attribute("href") == first["links"]["record"]
+    assert leads.page.get_by_role("rowheader", name="Nürnberg, HR").count() == 1
+    assert leads.page.get_by_role("link", name="Nürnberg, HR").count() == 0
     leads.page.unroute(API)
     leads.page.route(API, lambda route: route.fulfill(status=403, body="{}"))
     leads.open(LEADS, "Your account may not open this page")

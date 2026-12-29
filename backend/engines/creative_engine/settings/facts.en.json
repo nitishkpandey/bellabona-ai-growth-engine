@@ -1,0 +1,31 @@
+{
+  "note": "English wording of the facts in facts.json. The sources are the same German pages and the brief. A person has to check the translation.",
+  "facts": {
+    "choice": {"text": "Everyone picks their own dish.", "source": "https://bellabona.com/", "quote": "Mitarbeitende wählen ihre Gerichte selbst."},
+    "kitchen": {"text": "Cooked in Bella&Bona’s own kitchens.", "source": "https://bellabona.com/", "quote": "Jeden Morgen in unseren eigenen Küchen gekocht, mit wechselndem Speiseplan"},
+    "browser": {"text": "Order in the browser, no app needed.", "source": "https://bellabona.com/", "quote": "Ihr könnt Office Lunch komplett im Browser bestellen – ohne App-Download"},
+    "plan": {"text": "Delivered to the office on a fixed schedule.", "source": "https://bellabona.com/", "quote": "liefert nach einem wiederkehrenden Plan direkt ins Büro", "delivery": true},
+    "price": {"text": "{price} per meal", "source": "Case study brief and campaign settings", "quote": "€7.90–€10.40 per meal"}
+  },
+  "spelling": [
+    {"pattern": "\\b(\\w+) \\1\\b", "reason": "spelling: repeated word"},
+    {"pattern": "\\s[.,!?:;]| {2,}|[.,!?;:](?=[A-Za-z])|[!?.,]{2,}", "reason": "spelling: spaces or punctuation"},
+    {"pattern": "\\b(im|dont|wont|cant|isnt|doesnt|theres|whats|youre)\\b", "reason": "spelling: apostrophe missing"},
+    {"pattern": "[äöüß]|\\b(und|oder|nicht|mittagessen|büro|euer|eure)\\b", "reason": "German word in an English ad"}
+  ],
+  "forbidden": [
+    {"pattern": "[€$£]|\\beuros?\\b|\\beur\\b|\\bcents?\\b|\\d[.,]\\d{2}(?!\\d)|\\d\\s*(per|each|a)\\b", "reason": "wrong price: amounts only come from the campaign, write {price}"},
+    {"pattern": "%|\\bper ?cent\\b|\\d+\\s*x\\b", "reason": "unsupported number"},
+    {"pattern": "\\b(free|discount\\w*|voucher\\w*|coupon\\w*|gifts?|trial\\w*|sav(e|es|ed|ing|ings)|cheap\\w*|bargain\\w*|affordable|today only|guarante\\w*|tax.free)\\b", "reason": "unsupported offer"},
+    {"pattern": "\\b(best|leading|number one|no\\. ?1|award\\w*|unique|unbeatable|finest)\\b", "reason": "unsupported claim"},
+    {"pattern": "\\b(health\\w*|nutritious|allergen.free|allergy.friendly)\\b", "reason": "unsupported health claim"},
+    {"pattern": "\\b(customers?|clients?|references?|satisfied|delighted|trust(s|ed)? (us|by)|loved by|experiences? with)\\b|\\b(gmbh|ag|se|kg|ohg|ug|e\\. ?v\\.|inc|ltd|llc|plc)(?!\\w)", "reason": "customer or company that is not confirmed"},
+    {"pattern": "\\balready (with|use|using|on board)\\b|\\brely on\\b|\\b\\d+ (teams?|offices?|firms?|companies|businesses)\\b", "reason": "customer or company that is not confirmed"},
+    {"pattern": "\\b(climate.\\w+|carbon\\w*|co2\\w*|sustainab\\w*|eco\\w*|green(er)?|organic\\w*|regional\\w*|local(ly)?)\\b", "reason": "unsupported environmental claim"},
+    {"pattern": "\\b(in|within) (just |only )?\\d+ (min|minutes?|hours?|days?)\\b|\\bcancel\\w*\\b|\\b(no|without) (contract|minimum\\w*|commitment)\\b", "reason": "unsupported service promise"},
+    {"pattern": "\\b(productiv\\w*|motivat\\w*|sick days?|turnover|retention)\\b", "reason": "unsupported effect"},
+    {"pattern": "\\b(hundreds|thousands|dozens)\\b|\\d (of|out of) \\d", "reason": "unsupported number"},
+    {"pattern": "[„“”»«\"★⭐]|\\b(reviews?|testimonials?|rated|stars|recommend\\w*|says|raves)\\b", "reason": "review or endorsement"},
+    {"pattern": "[–—-]\\s*[A-Z][a-z]+ [A-Z][a-z]*\\.?\\s*$", "reason": "review or endorsement", "match_case": true}
+  ]
+}

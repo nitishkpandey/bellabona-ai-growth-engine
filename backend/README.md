@@ -4,7 +4,7 @@ A private, local CRM with four engines around it: employer research, outreach dr
 
 ## Set up and start
 
-Run from `backend/`. The first setup needs a package cache or internet. The local demo uses public company examples with fictional contact labels. Use an empty demo database. Never mix these examples into a live research export. For your own research, pass your private CSV path instead. Discovery downloads and website audits use the network.
+Run from `backend/`. The first setup needs a package cache or internet. These commands use public company examples with fictional contact labels. Use an empty database for them: set `BACKEND_DB` to a new file. Never mix these examples into a live research export. For your own research, pass your private CSV path instead. Discovery downloads and website audits use the network.
 
 ```sh
 uv sync --frozen --python 3.12
@@ -18,7 +18,7 @@ uv run --offline python manage.py runserver 127.0.0.1:8000
 
 Open http://127.0.0.1:8000/dashboard/. Never bind the server to another address. The dashboard shows each campaign with its saved run, best places, forecast and open work. Everyone sees only the blocks whose tables they may open. It is a React app in `../frontend/apps/dashboard`; Django serves its built files behind the staff login. All its numbers come from `GET /api/v1/overview/`, which needs the same login, only reads, and is described in `app/api/v1/campaigns.py`. After a change, run `pnpm build` in the main folder and reload. While it is not built, the admin's own start page, http://127.0.0.1:8000/admin/, takes its place.
 
-To start the CRM and the calculator together, use `./dev` in the repository's main folder. `./dev demo` opens a separate database with invented employers. The [main README](../README.md) describes both and has a short tour.
+To start the CRM and the calculator together, use `./dev` in the repository's main folder. The [main README](../README.md) describes it.
 
 ## Everyday commands
 
@@ -40,7 +40,7 @@ Imports can be repeated safely. An import that disagrees with the CRM stops and 
 
 **Add a city:** use `run_city` below, or import research with `import_sites FILE --search-city CITY`, then set the campaign's city, region, source city and source region. Until then a run shows a coverage warning and no results.
 
-## Demo: draft, approve, edit
+## Draft, approve, edit
 
 1. `run_scoring`, then `draft_email` (or `draft_email --site datev-pa`). If the run has a saved research order, the best company in it comes first. Running it again finds the same draft.
 2. In the admin open Drafts. Check the text against its sources and choose "Approve this text" or "Reject this text".
@@ -49,7 +49,7 @@ Imports can be repeated safely. An import that disagrees with the CRM stops and 
 
 A draft for a company that is not a qualified lead is labelled as an internal preview. Reviewing needs the permission "Can approve or reject drafts". The wording lives in `engines/outreach_engine/copy/email_de.json`.
 
-## Demo: message sequences
+## Message sequences
 
 `draft_sequences` drafts three emails and three LinkedIn messages for the ten best-ranked employers of a saved run:
 
@@ -70,7 +70,7 @@ uv run --offline python manage.py draft_sequences --folder my-sequences
 - Rank, score, eligibility, buyer and run ID in the export belong to the selected run. The admin shows the run a draft was first made from.
 - The wording and suggested days are in `engines/outreach_engine/copy/sequence_de.json`. These are fixed templates: no AI model writes them. The days are suggestions only and nothing is scheduled or sent.
 
-## Demo: simulated voice call
+## Simulated voice call
 
 A voice agent talks to a person at this computer who plays an invented prospect, in German or in English. You choose the language before the call, and the page, the questions, the spoken replies and the result on the page follow it. Both languages use the same call: same consent, questions, objections, booking and CRM record. The CRM entry itself is always in English. There is no telephone, calendar or outside service. Speech recognition (Whisper), the language model (Qwen on Ollama) and the voice (Piper for German, the voice built into macOS for English) all run locally. If one voice is missing, the other language still works.
 
@@ -86,7 +86,7 @@ Terminal 2:
 uv run --offline python manage.py migrate
 uv run --offline python manage.py createsuperuser   # only once
 uv run --offline python manage.py prepare_voice     # wait for "ready"
-uv run --offline python manage.py create_voice_call --company Musterwerk
+uv run --offline python manage.py create_voice_call --company "Acme Office"
 uv run --offline python manage.py runserver 127.0.0.1:8000
 ```
 
@@ -114,7 +114,7 @@ The English voice is `Samantha`; `VOICE_ENGLISH` names another one from `say -v 
 
 Settings: `VOICE_HOME` (speech tools, by default the ignored folder `local/` in the project) and `VOICE_MODEL_URL` (only an address on this computer is accepted). The persona, prices and model come from the campaign, and each call keeps the values it started with.
 
-## Demo: ads from a brief
+## Ads from a brief
 
 One command turns a German brief into finished ads: a static picture, a carousel and a short video. Nothing is published and no AI service is used.
 
@@ -140,32 +140,32 @@ open var/creatives/launch-1/index.html
 - Ten stories are planned in `creative/briefs/story_plan.json`. All ten are in `creative/briefs/launch.json`, each as a static ad, a carousel and a video. `pilot.json` holds the first two only.
 - The program draws all pictures. The fonts Figtree and Caveat use the SIL Open Font License, included in `creative/assets/`.
 
-## Demo: from results to the next ads
+## From results to the next ads
 
 All numbers here are invented and marked as simulated. Nothing is published. The steps need the finished batch `launch-1` from above and give the same result every time, because they start with a new database and use no language model:
 
 ```sh
-export BACKEND_DB="$PWD/var/feedback-demo.sqlite3"   # must not exist yet
+export BACKEND_DB="$PWD/var/feedback-trial.sqlite3"   # must not exist yet
 uv run --offline python manage.py migrate
 uv run --offline python manage.py import_campaign
 uv run --offline python manage.py register_creatives launch-1
-uv run --offline python manage.py simulate_performance --source demo-a --seed 7 --start 2027-01-04 --end 2027-01-17 --batch launch-1
-uv run --offline python manage.py import_performance var/experiments/demo-a.csv
-uv run --offline python manage.py plan_next_batch --source demo-a --no-model
-uv run --offline python manage.py simulate_performance --source demo-b --seed 8 --start 2027-01-04 --end 2027-01-17 --batch launch-1
-uv run --offline python manage.py import_performance var/experiments/demo-b.csv
-uv run --offline python manage.py plan_next_batch --source demo-b --no-model
-open var/experiments/demo-a/report.html var/experiments/demo-b/report.html
+uv run --offline python manage.py simulate_performance --source trial-a --seed 7 --start 2027-01-04 --end 2027-01-17 --batch launch-1
+uv run --offline python manage.py import_performance var/experiments/trial-a.csv
+uv run --offline python manage.py plan_next_batch --source trial-a --no-model
+uv run --offline python manage.py simulate_performance --source trial-b --seed 8 --start 2027-01-04 --end 2027-01-17 --batch launch-1
+uv run --offline python manage.py import_performance var/experiments/trial-b.csv
+uv run --offline python manage.py plan_next_batch --source trial-b --no-model
+open var/experiments/trial-a/report.html var/experiments/trial-b/report.html
 unset BACKEND_DB
 ```
 
-- To try your own numbers, edit a CSV and import it with a new `--source`. Stored results are never changed. To repeat the demo, use new source names and a new database file.
+- To try your own numbers, edit a CSV and import it with a new `--source`. Stored results are never changed. To repeat it, use new source names and a new database file.
 - `--no-model` keeps original brief hooks and uses only written alternatives from the story in `hooks.json`. It skips saved model hooks, including button-only changes that would keep them. Older hooks without source metadata must match the written list. Use a fresh `--output` name when switching modes to preserve earlier reports.
 - Limits, comparison groups and the number of variants are in `engines/creative_engine/feedback_settings.json`, written hooks in `hooks.json`. The limits are assumptions.
 - If the price, button or approved wording changed, the next batch first renews the affected ads with nothing else changed. New headlines are tested after the renewed ads have their own results. A renewed ad is never compared with its older version.
 - Ads are registered only if the brief and prices still match the finished files. Batches made before this check are drawn again for the comparison, so the first registration can take about a minute.
 
-## Demo: business case page
+## Business case page
 
 The public page is a separate local site without any CRM pages. It compares the employer costs of a canteen, delivered office lunch and a meal allowance, and needs no AI:
 
@@ -188,7 +188,7 @@ Open http://127.0.0.1:8001/?creative_id=SIM-07 and enter invented details. The r
 - Colours, font and spacing are variables at the top of `inbound/templates/inbound/style.css`. They follow the public Bella&Bona website, whose use still needs approval. The site hands out the font from `creative/assets/` itself, so no page loads anything from elsewhere.
 - Only the calculated lowest cost is highlighted, and a tie is named as a tie.
 
-## Demo: discovery pilot
+## Discovery pilot
 
 Use a separate database, so the pilot never touches your working CRM:
 
@@ -231,7 +231,7 @@ unset BACKEND_DB
 - The order is estimated, not verified. If contacts are missing, the command reports the shortfall and does not fill it up.
 - It reads websites under the rules above. Nothing is sent.
 
-## Demo: hand-picked employers
+## Hand-picked employers
 
 A random sample from the map contains mostly small offices. This command reads a list you choose:
 
@@ -390,7 +390,7 @@ uv run --offline ruff format --check .
 
 ## Personal data
 
-The database, secret key and exports live in `var/`, which is private to your user account and ignored by Git. To erase a person, delete the contact in the admin, remove them from the research CSV (otherwise the next import restores them) and delete old exports. Do not type names into evidence values: run history copies the values and links (not the excerpts) and cannot be edited. The website cache in `var/cache/` can hold names for up to 24 hours, or until the next audit. Delete that folder to clear it at once.
+The database, secret key and exports live in `var/`, which is private to your user account and ignored by Git. To erase a person, open the employer under Leads, then "Contacts on file" and "Erase this person". Then check the drafts for the name, remove them from the research CSV (otherwise the next import restores them) and delete old exports. Before an update changes the tables, `./dev` saves a copy of the database in `var/backups/` and keeps the newest two. Delete these too. Do not type names into evidence values: run history copies the values and links (not the excerpts) and cannot be edited. The website cache in `var/cache/` can hold names for up to 24 hours, or until the next audit. Delete that folder to clear it at once.
 
 ## Type check
 

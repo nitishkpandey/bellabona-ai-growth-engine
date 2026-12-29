@@ -193,11 +193,14 @@ def test_the_shortfall_is_reported_and_never_filled(employers, save, preview):
     ]
     save(facts)
     text, rows = preview()
-    assert chosen(rows) == [ready]
-    assert "Shortfall: 9" in text
+    # The other contact works in HR, so that text is written to the role. A person must find
+    # the office manager first.
+    assert set(chosen(rows)) == {ready, other}
+    recipients = {row["recipient"] for row in rows if row["site_id"] == other}
+    assert recipients == {"the role only, find the person first"}
+    assert "Shortfall: 8" in text
     assert "Left out, research incomplete: 1" in text
-    assert "Left out, no known contact for Office Manager: 1" in text
-    assert "human resources 1" in text
+    assert "Written to the role, no person known for Office Manager: 1" in text
 
 
 def test_a_persona_without_copy_stops_with_a_clear_message(employers, save, preview, campaign):

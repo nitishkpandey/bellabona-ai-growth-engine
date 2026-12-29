@@ -10,6 +10,8 @@ such ad, 409 if it is released already, if its files are missing or changed, or 
 is signed in than the page shows.
 """
 
+import logging
+
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.db import transaction
 from django.http import HttpRequest, JsonResponse
@@ -24,6 +26,7 @@ from engines.creative_engine.report import judged
 
 from .staff import frame, may, shown_name, staff_reads, staff_writes
 
+logger = logging.getLogger(__name__)
 SEE_ADS = "creative.view_creativeversion"
 RELEASE = "creative.add_creativerelease"
 
@@ -35,7 +38,14 @@ def creatives(request: HttpRequest) -> JsonResponse:
     return JsonResponse(
         {
             **frame(request.user),
-            "creatives": [{**_short(ad), "pictures": _pictures(ad, list(ad.files))} for ad in ads],
+            "creatives": [
+                {
+                    **_short(ad),
+                    "pictures": _pictures(ad, list(ad.files)),
+                    "videos": _videos(ad, list(ad.files)),
+                }
+                for ad in ads
+            ],
         }
     )
 
@@ -56,7 +66,8 @@ def creative_detail(request: HttpRequest, creative: int) -> JsonResponse:
         try:
             results = [_result(item) for item in judged(ad)]
         except SettingsProblem as error:
-            problem = str(error)
+            problem = t("The results cannot be judged: the settings hold a mistake.")
+            logger.error("%s", error)
     return JsonResponse(
         {
             **frame(request.user),
@@ -65,7 +76,7 @@ def creative_detail(request: HttpRequest, creative: int) -> JsonResponse:
                 **_short(ad),
                 "variant_id": ad.variant_id,
                 "pictures": _pictures(ad, found),
-                "videos": [_address(ad, name) for name in found if name.endswith(".mp4")],
+                "videos": _videos(ad, found),
                 "missing_files": len(found) < len(ad.files),
                 "brief": _rows(_brief(ad)),
                 "experiment": _rows(ad.experiment),
@@ -75,7 +86,7 @@ def creative_detail(request: HttpRequest, creative: int) -> JsonResponse:
                 "parent": {"id": ad.parent.pk, "creative_id": ad.parent.creative_id}
                 if ad.parent
                 else None,
-                "record": reverse("admin:creative_creativeversion_change", args=[ad.pk]),
+                "translation": _other_language(ad),
             },
         }
     )
@@ -107,6 +118,11 @@ def _result(item: dict) -> dict:
     return {**item, **{name: t(item[name]) for name in ("note", "recommendation", "reason")}}
 
 
+def _other_language(ad: CreativeVersion) -> dict | None:
+    other = ad.translation
+    return {"id": other.pk, "language": other.language} if other else None
+
+
 def _missing() -> JsonResponse:
     return JsonResponse({"error": t("This ad does not exist.")}, status=404)
 
@@ -125,10 +141,13 @@ def _pictures(ad: CreativeVersion, names: list[str]) -> list[str]:
 
 
 def _brief(ad: CreativeVersion) -> dict:
-    """The registered brief, with the parts of the scene and the facts in full words."""
-    left_out = ("words", "scene")
-    parts = {name: value for name, value in ad.content.items() if name not in left_out}
-    return {**parts, **ad.content["scene"], "facts": ad.content["words"]["facts"]}
+    """What a person wrote before it was drawn, with the facts in full words.
+
+    How it is drawn, such as the layout, can be seen in the picture.
+    """
+    parts = {name: ad.content.get(name, "") for name in ("persona", "angle", "hook")}
+    facts = {"facts": ad.content["words"]["facts"], "button": ad.content["cta"]}
+    return {**parts, "question": ad.content["scene"].get("question", ""), **facts}
 
 
 def _rows(parts: dict) -> list[dict]:
@@ -139,6 +158,10 @@ def _rows(parts: dict) -> list[dict]:
     ]
 
 
+def _videos(ad: CreativeVersion, names: list[str]) -> list[str]:
+    return [_address(ad, name) for name in names if name.endswith(".mp4")]
+
+
 def _short(ad: CreativeVersion) -> dict:
     done = getattr(ad, "release", None)
     return {
@@ -146,7 +169,7 @@ def _short(ad: CreativeVersion) -> dict:
         "creative_id": ad.creative_id,
         "hook": ad.content["hook"],
         "angle": ad.content.get("angle", ""),
-        "demo": ad.creative_id.startswith("DEMO-"),
+        "language": ad.language,
         "persona": ad.persona,
         "format": t(ad.format),
         "platform": t(ad.platform),

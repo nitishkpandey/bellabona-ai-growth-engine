@@ -11,6 +11,7 @@ from django.urls import reverse
 from creative.models import CreativeVersion
 from crm.coverage import same_place
 from crm.models import Campaign, CampaignRun, DataClass, ScoreResult
+from crm.safety import EXAMPLE
 from discovery.models import ResearchRank
 from engines.inbound_engine.followup import open_tasks
 from engines.inbound_engine.lead_capture import current_leads
@@ -64,8 +65,8 @@ def engine_cards(user) -> list[dict]:
 
 
 def is_invented(run: CampaignRun) -> bool:
-    """Whether load_demo made the employers of this run."""
-    return run.results.filter(site_ref__startswith="demo-").exists()
+    """Whether fill_empty_database made the employers of this run."""
+    return run.results.filter(site_ref__startswith=EXAMPLE).exists()
 
 
 def summarise(campaign: Campaign) -> Summary:

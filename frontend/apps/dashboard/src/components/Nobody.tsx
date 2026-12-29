@@ -5,10 +5,10 @@ export function Nobody({ city }: { city: string }) {
   return (
     <div className="note">
       <p>
-        <b>{t("There is no research on {city} in this database yet, so every number is 0.", { city })}</b>
+        <b>{t("There is no research on {city} yet, so every number is 0.", { city })}</b>
       </p>
       <p>
-        {t("The demo has invented companies for Nürnberg and Bremen. To open it, stop the program with Ctrl+C and start it with ./dev demo.")}
+        {t("Choose a city with research under “Change city or persona”. How to research a new one is in the README.")}
       </p>
     </div>
   );

@@ -9,7 +9,7 @@ from django.core.management import BaseCommand, CommandError
 from django.utils import timezone
 
 from crm.coverage import coverage_warning
-from crm.management.commands._shared import find_campaign, refuse_working_database
+from crm.management.commands._shared import find_campaign, refuse_examples
 from discovery.management.commands.audit_sample import _write_private, read_limits
 from discovery.management.commands.check_sources import _csv
 from discovery.models import Candidate, DiscoveryRun, ResearchRank
@@ -73,7 +73,7 @@ def _report(run: DiscoveryRun, rows: list[dict], batch: Batch, refused: list[str
         "websites": dict(Counter(item.audit.get("website") for item in items)),
         "groups": dict(sorted(Counter(row["group"] for row in chosen).items())),
         "gaps": _gaps(rows, ids),
-        "no_known_contact_for_persona": batch.other_contact.total(),
+        "no_known_contact_for_persona": batch.to_role,
         "drafts": {
             "wanted": batch.wanted,
             "employers": len(batch.sequences),
@@ -118,7 +118,7 @@ class Command(BaseCommand):
             raise CommandError("Name a new folder: lower case letters, digits, - and _.")
         if sample < 1 or limit < 1:
             raise CommandError("The sample and the limit must be at least 1.")
-        refuse_working_database()
+        refuse_examples()
         if warning := coverage_warning(campaign):
             raise CommandError(f"{warning} Then set the campaign's source city and region.")
         limits, copy = read_limits(campaign), load_copy(COPY)

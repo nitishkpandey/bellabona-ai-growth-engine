@@ -8,9 +8,10 @@ from django import forms
 from django.conf import settings
 from django.utils.text import slugify
 
+from .coverage import same_place
 from .importers import campaign_values
 from .language import decimal_mark, t_lazy
-from .models import Campaign
+from .models import Campaign, CampaignRun, DataClass
 
 AREA = ("region", "source_city", "source_region", "candidate_source", "regional_extract")
 
@@ -43,6 +44,30 @@ class WordsField(forms.CharField):
 
     def has_changed(self, initial, data):
         return self.prepare_value(initial) != data
+
+
+def known_area(campaign: Campaign) -> tuple[str, str, str] | None:
+    """Region, source city and source region of the newest usable research in this city."""
+    for found in campaign.discoveries.filter(coverage_warning=""):
+        if same_place(found.city, campaign.city):
+            return found.region, found.city, found.region
+    for run in CampaignRun.objects.filter(
+        campaign=campaign, coverage_warning="", data_class=DataClass.RESEARCH
+    ):
+        used = run.settings
+        if same_place(used["city"], campaign.city):
+            return used["region"], used["source_city"], used["source_region"]
+    return None
+
+
+def follow_city(form: forms.ModelForm) -> bool:
+    """A new city brings its own region and source, if this campaign has research there."""
+    campaign, given = form.instance, {"region", "source_city", "source_region"}
+    if "city" not in form.changed_data or given & set(form.changed_data):
+        return False
+    if known := known_area(campaign):
+        campaign.region, campaign.source_city, campaign.source_region = known
+    return bool(known)
 
 
 class CampaignForm(forms.ModelForm):
@@ -107,6 +132,11 @@ class CampaignForm(forms.ModelForm):
         signals = dict.fromkeys([*settings.SIGNAL_MAX_AGE_DAYS, *instance.signal_types])
         signal_types = cast(forms.MultipleChoiceField, self.fields["signal_types"])
         signal_types.choices = [(name, t_lazy(name.replace("_", " "))) for name in signals]
+
+    @staticmethod
+    def usual_industries() -> list[str]:
+        path = settings.CAMPAIGNS_DIR / "campaign.json"
+        return campaign_values(json.loads(path.read_text(encoding="utf-8")))["industries"]
 
     def clean(self):
         super().clean()

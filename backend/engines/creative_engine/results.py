@@ -7,7 +7,6 @@ import re
 import tempfile
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import asdict
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -17,7 +16,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from creative.models import CreativeVersion, PerformanceResult
-from engines.creative_engine.copywriter import Creative, prepare, read_batch
+from engines.creative_engine.copywriter import Creative, as_content, prepare, read_batch
 from engines.creative_engine.export import (
     content_digest,
     draw_creative,
@@ -42,7 +41,7 @@ class ResultProblem(Exception):
 
 def visible_content(creative: Creative, campaign: dict) -> dict:
     """Everything that makes this ad what it is, with the price filled in."""
-    content = asdict(creative)
+    content = as_content(creative)
     del content["creative_id"], content["experiment"]
     return {**content, "words": prepare(creative, campaign)}
 
@@ -284,6 +283,7 @@ def load_performance(source: str) -> tuple[list[Performance], bool]:
             persona=version.persona,
             format=version.format,
             platform=version.platform,
+            language=version.language,
             periods=tuple((str(r.period_start), str(r.period_end)) for r in rows),
             impressions=sum(row.impressions for row in rows),
             clicks=total(rows, "clicks"),

@@ -27,16 +27,22 @@ def refresh_campaign(request: HttpRequest, pk: int) -> HttpResponse:
         messages.error(request, "; ".join(error.messages))
         return redirect(overview_url(pk))
     target = f"{done.run.settings['city']}, {done.run.settings['persona']}"
-    messages.info(request, f"New run {done.run.pk} for {target}, from research on file.")
+    messages.info(request, f"New run for {target}, from research on file.")
     if done.batch:
         batch = done.batch
         messages.success(
             request,
-            f"{len(batch.drafts)} drafts for {len(batch.sequences)} employers, "
-            f"{batch.new_drafts} of them new. Without a draft: {batch.other_contact.total()} have "
-            f"no known contact for {batch.persona}, {batch.unverified} are not verified, "
-            f"{batch.incomplete} are not ready, {batch.excluded} are excluded. Nothing was sent.",
+            f"{len(batch.drafts)} drafts, {batch.new_drafts} of them new. "
+            f"Employers with drafts: {len(batch.sequences)}. "
+            f"Written to the role, because no {batch.persona} is known there yet: "
+            f"{batch.to_role}. Without a draft: {batch.incomplete} are not ready, "
+            f"{batch.excluded} are excluded. Nothing was sent.",
         )
+        if batch.problems:
+            messages.warning(
+                request,
+                f"Also ready, but a needed fact has no matching source: {len(batch.problems)}.",
+            )
     else:
         messages.warning(request, f"No drafts. {done.problem}")
     return redirect(overview_url(pk))

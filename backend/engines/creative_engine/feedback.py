@@ -46,6 +46,7 @@ class Performance:
     qualified_leads: int | None = None
     parent: str = ""
     changed: str = ""
+    language: str = "de"
     origin: str = ""  # The first ad, if this one only shows it with a new price or button.
 
 
@@ -56,8 +57,8 @@ def load_settings(path: Path = Path(__file__).parent / "feedback_settings.json")
     valid = (
         set(shares) <= set(SHARES)
         and data["cost_metric"] in COSTS
-        and set(data["groups"]["same"]) <= {"platform", "persona", "format", "story"}
-        and {"platform", "persona", "format"} <= set(data["groups"]["same"])
+        and set(data["groups"]["same"]) <= {"platform", "persona", "format", "language", "story"}
+        and {"platform", "persona", "format", "language"} <= set(data["groups"]["same"])
         and set(data["minimum"]) <= set(COUNTS)
         and all(type(value) is int and value > 0 for value in data["minimum"].values())
         and set(plan["parents"]) <= {CONTINUE, PROMISING}

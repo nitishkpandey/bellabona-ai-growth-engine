@@ -11,5 +11,17 @@
     "regen": ["Hunger hat jeder. Einen Schirm keiner.", "Mittagspause mit Aussicht auf nasse Socken.", "Draußen Regen. Drinnen Hunger."],
     "quittungen": ["Das Mittagessen war kurz. Die Abrechnung nicht.", "Mittags satt. Abends Belege sortieren.", "Und wo ist der Beleg vom Bäcker?"],
     "ein_tisch": ["Alle essen anders. Und trotzdem zusammen.", "Einmal vegan, einmal scharf, einmal zusammen.", "Verschiedene Teller. Dieselbe Pause."]
+  },
+  "stories_en": {
+    "bestellzettel": ["Who has not ordered yet?", "The list is done. Almost.", "Lunch for everyone. Notes from everyone."],
+    "bauplan": ["Canteen yes. Building site no.", "A good lunch needs no blueprint.", "First the hunger, then the ventilation?"],
+    "mikrowelle": ["Everyone is equal in front of the microwave. Equally hungry.", "Please queue here. Still reheating.", "The longest queue in the office goes ping."],
+    "gewerbegebiet": ["Tyres they have. Lunch they do not.", "Plenty of parking. Little lunch.", "A good location. Except at noon."],
+    "umzug": ["The monitors are here. Lunch is missing.", "Everything packed. Except lunch.", "New address. Same old hunger."],
+    "obstkorb": ["One banana is not lunch.", "The fruit basket does what it can. At noon it is not enough.", "After the banana comes the hunger."],
+    "kalender": ["There is a lunch between two meetings. In theory.", "The lunch break was moved. Again.", "Everyone accepted. Except the break."],
+    "regen": ["Everyone is hungry. Nobody has an umbrella.", "Lunch break with a view of wet socks.", "Rain outside. Hunger inside."],
+    "quittungen": ["Lunch was short. The paperwork was not.", "Full at noon. Sorting receipts at night.", "And where is the receipt from the bakery?"],
+    "ein_tisch": ["Everyone eats differently. And still together.", "One vegan, one spicy, one table.", "Different plates. The same break."]
   }
 }

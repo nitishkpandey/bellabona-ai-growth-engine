@@ -60,7 +60,7 @@ def request_on_file(inbound):
     if inbound.answer()["requests"]:
         return
     page = inbound.page
-    page.goto(f"{FORM}?creative_id=DEMO-HR-1")
+    page.goto(f"{FORM}?creative_id=TEST-HR-1")
     page.get_by_label("Mitarbeitende am Standort").first.fill("80")
     page.get_by_role("button", name="Kosten fürs Team vergleichen").click()
     page.fill("#id_company", COMPANY)
@@ -82,7 +82,7 @@ def test_a_request_is_followed_up_and_opened_again(inbound, request_on_file):
     inbound.open()
     inbound.page.get_by_text("Contact and origin").click()
     seen = inbound.page.locator("main").inner_text()
-    for part in (COMPANY, "Test Person", "test@example.com", "80", "DEMO-HR-1", "Shown until"):
+    for part in (COMPANY, "Test Person", "test@example.com", "80", "TEST-HR-1", "Shown until"):
         assert part in seen
     due = date.fromisoformat(inbound.answer()["requests"][0]["delete_on"])
     assert f"Shown until {due.day} {due:%B %Y}" in seen

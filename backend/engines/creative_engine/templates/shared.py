@@ -60,9 +60,13 @@ def end_card(sheet: Sheet, words: dict, recipe: int | None) -> Page:
     x, y, w, h = sheet.area
     brand_name(page, sheet, words, ink, on)
     price, _, unit = words["price_line"].partition(" € ")
+    price = f"{price} €"
+    if not unit:  # In English the sign comes first.
+        price, _, unit = words["price_line"].partition(" per ")
+        unit = f"per {unit}"
     tall = sheet.size[1] / sheet.size[0] > 1.1
     end = page.text(
-        f"{price} €",
+        price,
         (x, y + h * 0.13, w, h * 0.4),
         round((190 if tall else 150) * u),
         ink,

@@ -34,6 +34,8 @@ def test_anonymous_and_non_staff_are_sent_to_login(name, client, db):
 
 def test_the_admin_the_staff_api_and_the_dashboard_are_the_only_routes():
     routes = [str(p.pattern) for p in get_resolver().url_patterns]
+    records = ("campaigns/<int:campaign>/", "campaigns/<int:campaign>/save/")
+    records += ("contacts/<int:contact>/erase/",)
     pages = (
         "leads/",
         "leads/<uuid:run>/",
@@ -46,17 +48,18 @@ def test_the_admin_the_staff_api_and_the_dashboard_are_the_only_routes():
         "inbound/",
     )
     changes = {
-        "leads/<uuid:run>/": "leads/<uuid:run>/export/",
-        "outreach/<int:draft>/": "outreach/<int:draft>/review/",
-        "creatives/<int:creative>/": "creatives/<int:creative>/release/",
-        "inbound/": "inbound/tasks/<int:task>/",
+        "leads/<uuid:run>/": ["leads/<uuid:run>/export/"],
+        "outreach/<int:draft>/": ["outreach/<int:draft>/text/", "outreach/<int:draft>/review/"],
+        "creatives/<int:creative>/": ["creatives/<int:creative>/release/"],
+        "inbound/": ["inbound/<int:lead>/delete/", "inbound/tasks/<int:task>/"],
     }
-    api = [name for page in pages for name in (page, changes.get(page)) if name]
+    api = [name for page in pages for name in (page, *changes.get(page, []))]
     assert routes == [
         "admin/",
         "api/v1/overview/",
-        *(f"api/v1/{name}" for name in api),
+        *(f"api/v1/{name}" for name in (*records, *api)),
         "dashboard/",
+        "dashboard/campaign/<int:campaign>/",
         *(f"dashboard/{name}" for name in pages),
         "dashboard/assets/<str:name>",
     ]

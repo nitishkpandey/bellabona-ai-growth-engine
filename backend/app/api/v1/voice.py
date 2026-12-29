@@ -28,7 +28,6 @@ def calls(request: HttpRequest) -> JsonResponse:
         {
             **frame(user),
             "total": found.count(),
-            "all_records": reverse("admin:outreach_voicecall_changelist"),
             "calls": [_call(call, user) for call in found[:NEWEST]],
             "start": [
                 {
@@ -59,6 +58,5 @@ def _call(call: VoiceCall, user) -> dict:
         "booked_for": booking.starts_at.isoformat() if booking else None,
         "links": {
             "talk": reverse("admin:outreach_voicecall_talk", args=[call.pk]) if can_open else None,
-            "record": reverse("admin:outreach_voicecall_change", args=[call.pk]),
         },
     }

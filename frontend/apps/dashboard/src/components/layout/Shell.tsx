@@ -22,7 +22,7 @@ export function Shell({ frame, section, children }: Props) {
       </a>
       <header className="bar">
         <p className="product">
-          {t("Growth engine CRM")} <span>{t("simulation only")}</span>
+          Growth Engine CRM <span>{t("simulation only")}</span>
         </p>
         <LanguageSwitch />
         {frame && (
@@ -32,7 +32,7 @@ export function Shell({ frame, section, children }: Props) {
           </StaffForm>
         )}
       </header>
-      <nav aria-label={t("Growth engine")}>
+      <nav aria-label="Growth Engine">
         <ul>
           {(frame?.sections ?? []).map(({ key, label, url }) => (
             <li key={key}>

@@ -106,8 +106,7 @@ def _notes(shown: dict) -> list[str]:
         )
     if shown["order_from"]:
         notes.append(
-            "This run has no research order. The order comes from the earlier run "
-            f"{shown['order_from'].pk} and its settings."
+            "This run has no research order. The order comes from an earlier run and its settings."
         )
     if shown["run"].coverage_warning:
         notes.append(shown["run"].coverage_warning)
@@ -115,7 +114,7 @@ def _notes(shown: dict) -> list[str]:
 
 
 def _employer(rank: ResearchRank, user) -> dict:
-    page = reverse("admin:crm_scoreresult_change", args=[rank.result_id])
+    page = None
     if user.has_perm("crm.view_campaignrun"):
         page = reverse("dashboard-employer", args=[rank.run_id, rank.result_id])
     return {
@@ -141,7 +140,7 @@ def _links(shown: dict, user) -> dict:
         "run": reverse("dashboard-run", args=[run.pk]) if run and may_see_runs else None,
         "runs": reverse("dashboard-leads") if may_see_runs else None,
         "drafts": drafts if run and may_see_drafts(user) else None,
-        "campaign": reverse("admin:crm_campaign_change", args=[pk]),
+        "campaign": reverse("dashboard-campaign", args=[pk]),
         "launch_plan": reverse("admin:campaign_launch_plan", args=[pk]),
         "refresh": reverse("admin:campaign_refresh", args=[pk])
         if user.has_perms(REFRESH)

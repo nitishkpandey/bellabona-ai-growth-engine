@@ -2,6 +2,7 @@ import { Checks } from "../components/Checks";
 import { Page } from "../components/layout/Page";
 import { Synthetic } from "../components/Synthetic";
 import type { EmployerAnswer, EmployerFacts, Run } from "../features/leads/api";
+import { Contacts } from "../features/leads/Contacts";
 import { EvidenceTable } from "../features/leads/EvidenceTable";
 import { stateName } from "../features/leads/states";
 import { plain } from "../features/leads/plain";
@@ -17,7 +18,7 @@ export function EmployerPage({ run: runId, employer: id }: { run: string; employ
       list="employer"
       title={({ employer }) => employer.name}
     >
-      {({ run, employer }) => (
+      {({ run, employer, may_erase, user }, reload) => (
         <>
           <p className="path">
             <a href={runUrl(run.id)}>
@@ -42,19 +43,19 @@ export function EmployerPage({ run: runId, employer: id }: { run: string; employ
             {employer.drafts === 0 && (
               <span>{t("No drafts for {persona}.", { persona: run.persona })}</span>
             )}
-            {employer.links.company && (
-              <a href={employer.links.company}>
-                {t("Company record")}
-                {employer.contacts !== null &&
-                  ` (${t("contacts on file: {number}", { number: employer.contacts })})`}
-              </a>
-            )}
-            <a href={employer.links.record}>{t("This result in the CRM tables")}</a>
           </p>
           <div className="questions">
             <Research employer={employer} run={run} />
             <Qualification employer={employer} />
           </div>
+          {employer.contacts && (
+            <Contacts
+              contacts={employer.contacts}
+              mayErase={may_erase}
+              user={user}
+              reload={reload}
+            />
+          )}
           <EvidenceTable evidence={employer.evidence} />
         </>
       )}
@@ -75,10 +76,9 @@ function Research({ employer, run }: { employer: EmployerFacts; run: Run }) {
           <Parts text={research.reasons} none="No reason recorded" />
           <h3>{t("Missing facts")}</h3>
           <Parts text={missing ?? ""} none="None" />
-          <h3>{t("Fit for {persona}", { persona: run.persona })}</h3>
-          <Checks checks={research.checks} />
           <details>
             <summary>{t("How the place was estimated")}</summary>
+            <Checks checks={research.checks} />
             <p>
               {t("{points} research points", { points: number(research.points) })}
               {research.tied > 1 &&

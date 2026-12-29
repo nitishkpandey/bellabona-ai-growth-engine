@@ -6,20 +6,16 @@ Nothing is read from the internet and nothing is sent. Earlier runs stay as they
 import json
 from dataclasses import dataclass
 
-from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
 from crm.coverage import coverage_warning
 from crm.models import Campaign, CampaignRun, DataClass
-from crm.safety import is_working_database
 from engines.lead_engine import shortlist
 from engines.lead_engine.research import facts_on_file, save_research
 from engines.lead_engine.verification import run_campaign
 from engines.outreach_engine.sequences import Batch, create_sequences
-
-EMPLOYERS = 10
 
 
 @dataclass
@@ -30,13 +26,12 @@ class Refreshed:
 
 
 @transaction.atomic
-def refresh(campaign: Campaign, previews: bool | None = None) -> Refreshed:
+def refresh(campaign: Campaign) -> Refreshed:
     """A new run for the campaign as it is now, with drafts for employers that fit it.
 
-    Drafts for unverified employers need the demo's setting, and never enter the working CRM.
+    Drafts for unverified employers are internal previews. Each says so, and nothing can send.
     """
     campaign = Campaign.objects.get(pk=campaign.pk)  # One state for the ranking and the run.
-    allowed = settings.ALLOW_PREVIEWS if previews is None else previews
     if coverage_warning(campaign):
         run = run_campaign(campaign, DataClass.RESEARCH)  # Keeps the warning, without results.
         return Refreshed(run, problem=run.coverage_warning)
@@ -49,7 +44,7 @@ def refresh(campaign: Campaign, previews: bool | None = None) -> Refreshed:
     if not run.results.exists():
         return Refreshed(run, problem=run.coverage_warning)
     try:
-        unverified = allowed and not is_working_database()
-        return Refreshed(run, create_sequences(run, EMPLOYERS, unverified))
+        everyone = run.results.count()  # No limit: each employer that is ready gets its drafts.
+        return Refreshed(run, create_sequences(run, everyone, include_unverified=True))
     except ValidationError as error:
         return Refreshed(run, problem="; ".join(error.messages))

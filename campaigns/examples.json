@@ -1,13 +1,13 @@
 {
-  "note": "Invented employers, contacts and pages for demonstrations and browser tests. None of them exists. example.com is a reserved address.",
+  "note": "Invented employers, contacts and pages for a first look at the app and for tests. None of them exists. example.com is a reserved address.",
   "cities": [
     {
       "city": "Nürnberg",
       "region": "Mittelfranken",
       "employers": [
         {
-          "id": "demo-ahorn",
-          "name": "Demo Ahorn Software GmbH",
+          "id": "example-ahorn",
+          "name": "Example Ahorn Software GmbH",
           "industry": "technology",
           "address": "Testweg 1",
           "facts": [
@@ -35,8 +35,8 @@
           ]
         },
         {
-          "id": "demo-birke",
-          "name": "Demo Birke Beratung GmbH",
+          "id": "example-birke",
+          "name": "Example Birke Beratung GmbH",
           "industry": "professional services",
           "address": "Testweg 2",
           "facts": [
@@ -55,8 +55,8 @@
           ]
         },
         {
-          "id": "demo-celesta",
-          "name": "Demo Celesta Medien GmbH",
+          "id": "example-celesta",
+          "name": "Example Celesta Medien GmbH",
           "industry": "media",
           "address": "Testweg 3",
           "facts": [
@@ -80,8 +80,8 @@
           ]
         },
         {
-          "id": "demo-distel",
-          "name": "Demo Distel Finanz AG",
+          "id": "example-distel",
+          "name": "Example Distel Finanz AG",
           "industry": "finance",
           "address": "Testweg 4",
           "facts": [
@@ -96,8 +96,8 @@
           ]
         },
         {
-          "id": "demo-erle",
-          "name": "Demo Erle Pharma GmbH",
+          "id": "example-erle",
+          "name": "Example Erle Pharma GmbH",
           "industry": "pharma",
           "address": "Testweg 5",
           "facts": [
@@ -117,8 +117,8 @@
       "region": "Bremen",
       "employers": [
         {
-          "id": "demo-fichte",
-          "name": "Demo Fichte Logistik GmbH",
+          "id": "example-fichte",
+          "name": "Example Fichte Logistik GmbH",
           "industry": "industrial",
           "address": "Probeplatz 1",
           "facts": [
@@ -137,8 +137,8 @@
           ]
         },
         {
-          "id": "demo-ginster",
-          "name": "Demo Ginster IT GmbH",
+          "id": "example-ginster",
+          "name": "Example Ginster IT GmbH",
           "industry": "technology",
           "address": "Probeplatz 2",
           "facts": [
@@ -152,8 +152,8 @@
           ]
         },
         {
-          "id": "demo-hasel",
-          "name": "Demo Hasel Werbung GmbH",
+          "id": "example-hasel",
+          "name": "Example Hasel Werbung GmbH",
           "industry": "media",
           "address": "Probeplatz 3",
           "facts": [
@@ -169,10 +169,5 @@
         }
       ]
     }
-  ],
-  "ads": {
-    "batch": "demo-ads",
-    "source": "demo-simulated",
-    "seed": 7
-  }
+  ]
 }

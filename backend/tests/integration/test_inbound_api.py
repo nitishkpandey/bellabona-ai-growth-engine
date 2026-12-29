@@ -25,7 +25,7 @@ def lead():
             "company": "Testfirma",
             "email": "test@example.com",
             "headcount": 120,
-            "creative_id": "DEMO-HR-2",
+            "creative_id": "TEST-HR-2",
         }
     )
 
@@ -51,12 +51,11 @@ def test_a_request_comes_with_its_ad_and_its_one_follow_up(lead, admin_client, s
         "test@example.com",
         120,
     )
-    assert shown["creative_id"] == "DEMO-HR-2"
+    assert shown["creative_id"] == "TEST-HR-2"
     assert shown["task"] == {"id": lead.task.pk, "title": lead.task.title, "status": "open"}
     due = timezone.localdate(lead.created_at) + timedelta(days=keep_days())
     assert shown["delete_on"] == due.isoformat()
     assert answer["calculator_url"] == "http://127.0.0.1:8001/"
-    assert admin_client.get(shown["record"]).status_code == 200
 
 
 def test_a_request_past_its_date_is_deleted_and_never_shown(lead, admin_client):

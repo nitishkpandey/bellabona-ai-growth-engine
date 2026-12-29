@@ -21,7 +21,6 @@ export function CampaignPanel({ campaign }: { campaign: Campaign }) {
           <p className="more">
             <a href={links.campaign}>{t("Change city or persona")}</a>
             <a href={links.launch_plan}>{t("Launch plan")}</a>
-            {links.runs && <a href={links.runs}>{t("All saved runs")}</a>}
           </p>
         </div>
         {saved && <Counts campaign={saved} />}

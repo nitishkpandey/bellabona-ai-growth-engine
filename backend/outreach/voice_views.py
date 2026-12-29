@@ -17,6 +17,7 @@ from crm.models import Campaign
 from engines.outreach_engine import voice
 from engines.outreach_engine.voice import CallProblem
 from integrations.voice.speech import MAX_BYTES, SpeechProblem, missing_tools
+from planning.navigation import VOICE, section_url
 
 from . import voice_audio
 from .models import VoiceCall
@@ -76,10 +77,10 @@ def simulate(request: HttpRequest, campaign: int) -> HttpResponse:
     voice.withdraw_unanswered()
     try:
         chosen = get_object_or_404(Campaign, pk=campaign)
-        call = voice.create_call(chosen, "Musterwerk", request.POST.get("language", "de"))
+        call = voice.create_call(chosen, "Acme Office", request.POST.get("language", "de"))
     except ValidationError as error:
         messages.error(request, "; ".join(error.messages))
-        return redirect("admin:outreach_voicecall_changelist")
+        return redirect(section_url(VOICE))
     return redirect("admin:outreach_voicecall_talk", pk=call.pk)
 
 
@@ -108,6 +109,7 @@ def page(request: HttpRequest, pk: int) -> HttpResponse:
         "call": call,
         "language": voice.language_of(call),
         "words": words,
+        "all_calls": section_url(VOICE),
         **_result(call),
     }
     return render(request, "outreach/voice_call.html", context)

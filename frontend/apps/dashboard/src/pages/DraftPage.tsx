@@ -4,6 +4,7 @@ import { Synthetic } from "../components/Synthetic";
 import type { DraftAnswer, Source as Fact } from "../features/outreach/api";
 import { draftName, statusName, timingName } from "../features/outreach/api";
 import { DraftList } from "../features/outreach/DraftList";
+import { EditText } from "../features/outreach/EditText";
 import { Review } from "../features/outreach/Review";
 import { plain } from "../features/leads/plain";
 import { savedAt, t } from "../language";
@@ -17,7 +18,7 @@ export function DraftPage({ draft: id }: { draft: string }) {
       list="draft"
       title={({ draft }) => `${draftName(draft)}, ${draft.employer}`}
     >
-      {({ draft, sequence, may_review, user }, reload) => (
+      {({ draft, sequence, may_review, may_edit, user }, reload) => (
         <>
           <p className="path">
             <a href={sequenceUrl(draft.site, draft.persona)}>{t("All drafts for this employer")}</a>
@@ -29,15 +30,17 @@ export function DraftPage({ draft: id }: { draft: string }) {
             {t("{draft} to {employer}", { draft: draftName(draft), employer: draft.employer })}
           </h1>
           <p className="intro">
-            {draft.city}, {draft.persona}. {timingName(draft.timing)}.
+            {draft.city}, {draft.persona}. {timingName(draft.timing)}. {t("Draft language: German")}.
           </p>
           {draft.synthetic && <Synthetic />}
-          {draft.preview && (
+          {(draft.preview || draft.to_role) && (
             <p className="note">
-              {t("Internal preview only: this company is not a qualified lead.")}
+              {draft.preview && t("Internal preview only: this company is not a qualified lead.")}{" "}
+              {draft.to_role && t("Written to the role: no person who works as {persona} is known at this company yet. Somebody has to find the right person first.", {
+                persona: draft.persona,
+              })}
             </p>
           )}
-          <p className="original">{t("Draft language: German")}</p>
           <article className="letter" lang="de">
             {draft.subject && <h2>{draft.subject}</h2>}
             <p>{draft.body}</p>
@@ -57,10 +60,7 @@ export function DraftPage({ draft: id }: { draft: string }) {
           ) : (
             <p>{t("Your account may read drafts but not review them.")}</p>
           )}
-          <p>
-            <a href={draft.links.record}>{t("Edit the text in the CRM tables")}</a>.{" "}
-            {t("A changed text needs a new review.")}
-          </p>
+          {may_edit && <EditText key={draft.seen} draft={draft} user={user} reload={reload} />}
           <details>
             <summary>{t("The whole sequence")}</summary>
             <DraftList drafts={sequence} current={draft.id} />
@@ -88,7 +88,7 @@ function Unconfirmed(props: { sources: Fact[]; buyer: boolean; persona: string }
           <ul>
             {open.map(({ field, value, certainty, source }, place) => (
               <li key={place}>
-                {plain(field)}: <b>{plain(value)}</b> ({certainty}
+                {plain(field)}: <b>{plain(value)}</b> ({plain(certainty)}
                 {source && (
                   <>
                     , <Source address={source} />
@@ -131,7 +131,7 @@ function Sources({ sources }: { sources: Fact[] }) {
             </th>
             <td role="cell">{plain(value)}</td>
             <td role="cell" data-label={t("Certainty")}>
-              {certainty}
+              {plain(certainty)}
             </td>
             <td role="cell" data-label={t("Source")}>
               {source ? <Source address={source} /> : note || t("No link on file")}

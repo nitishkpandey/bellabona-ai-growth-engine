@@ -17,25 +17,33 @@ pnpm install --frozen-lockfile
 Then, every time:
 
 ```sh
-pnpm dev demo   # invented employers, ads and results in a separate database
-pnpm dev        # your own CRM, empty at first
+pnpm dev        # or ./dev
 ```
 
-The first start of each database asks for a user name and password. That is your local login; nothing leaves this computer. Then open the printed address, http://127.0.0.1:8000/dashboard/, and sign in. Starting also rebuilds the dashboard when its files have changed. The calculator runs at http://127.0.0.1:8001/. `Ctrl+C` stops both. Records and settings stay for the next start. If you forget the password, run `BACKEND_DB=var/demo.sqlite3 uv run python manage.py changepassword NAME` in `backend/`; leave out `BACKEND_DB=...` for your own CRM.
+There is one app and one database, `backend/var/crm.sqlite3`. The first start asks for a user name and password. That is your local login; nothing leaves this computer. It also creates the campaign and draws the 60 launch ads, 30 in German and the same 30 in English, which takes about two minutes once. Then open the printed address, http://127.0.0.1:8000/dashboard/, and sign in. The calculator runs at http://127.0.0.1:8001/. `Ctrl+C` stops both. Records and settings stay for the next start.
+
+If the program's files change while it runs, for example after a Git checkout, it stops and starts itself again with the new files. Before the tables of the database change, it saves a copy in `backend/var/backups/`. If you forget the password, run `uv run python manage.py changepassword NAME` in `backend/`.
+
+A new database without research shows invented companies, marked as such, with names that start with "Example". To bring in companies researched in another database of this app, stop the app and run this in `backend/` before that first start:
+
+```sh
+uv run --offline python manage.py migrate
+uv run --offline python manage.py import_campaign
+uv run --offline python manage.py import_research var/YOUR_RESEARCH.sqlite3   # several files are possible
+```
 
 Starting reads no website, loads no AI model, and sends, calls and publishes nothing. Without the optional speech tools everything else works, and the call page says what is missing.
 
-### A short tour of the demo
+### The pages
 
-Every page has the same six sections at the top: Overview, Leads, Outreach, Voice, Creatives and Inbound.
+Every page has the same six sections at the top. The [test guide](docs/e2e_test.md) goes through them click by click and says what to expect.
 
-All employers, people, ads and results in it are invented. Names start with "Demo".
-
-1. **Leads:** the dashboard shows the saved run for Nuremberg and HR. "Open this saved run" leads to its details. On the dashboard, open "Demo Ahorn Software GmbH" (ready) and "Demo Distel Finanz AG" (incomplete) for evidence, fit, missing facts and reasons. "Leads" lists all saved runs with what each one produced. "Export a run as CSV" at the end of that list opens the CRM table: tick one run and choose the action there.
-2. **Outreach:** on the ranked employer choose "Open the drafts for HR", open one, read it and choose "Approve this text". Nothing is sent. For the voice agent open "Voice", choose English or Deutsch and then "Start a simulated call". Talking needs the [speech tools](backend/README.md#demo-simulated-voice-call).
-3. **Ads:** open "Ads" and one ad for its picture, brief and the recommendation from simulated results. To release it, confirm on its page that you read every text, then choose "Release this ad".
-4. **Inbound:** choose "Open the calculator page", compare costs, open the report and send invented contact details. The request and its one follow-up task are under "Inbound", where you can mark it as done.
-5. **Change the target:** choose "Change city or persona", set the persona to `CFO` and save. Then choose "Rank and draft for Nürnberg, CFO". Try the city `Bremen` with `HR` too. Older runs keep their results under "Leads".
+1. **Overview:** the campaign's city and persona, its numbers and its best employers. "Change city or persona" and then "Rank and draft for ..." switch the target. Older runs keep their results.
+2. **Leads:** every saved run with its employers. An employer's page shows evidence with sources, missing facts and why it is or is not a qualified lead.
+3. **Outreach:** three emails and three LinkedIn messages per employer, to read, change, approve or reject. Nothing is sent.
+4. **Voice:** a simulated call in English or German. You speak as the prospect. Talking needs the [speech tools](backend/README.md#simulated-voice-call).
+5. **Creatives:** the ads in both languages, with a release after a person has read every text. Their results are simulated.
+6. **Inbound:** requests from the lunch calculator, each with one follow-up task.
 
 Every page has a choice of English or Deutsch at the top right. It changes only what is shown. The staff pages start in English and the calculator in German. Drafts, ads, company names and calls keep their own language, and the launch plan exists only in English. German wording is in `backend/crm/german/` and `frontend/apps/dashboard/src/language/german.ts`.
 

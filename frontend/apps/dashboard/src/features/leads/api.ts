@@ -16,7 +16,7 @@ export interface Run {
   qualified: number | null;
   drafts: number | null;
   approved: number | null;
-  links: { drafts: string | null; export: string | null; record: string };
+  links: { drafts: string | null; export: string | null };
 }
 
 export interface EmployerRow {
@@ -40,6 +40,15 @@ export interface Evidence {
   event_date: string | null;
 }
 
+export interface Contact {
+  id: number;
+  name: string;
+  role: string;
+  confirmed: boolean;
+  source: string | null;
+  checked_on: string;
+}
+
 export interface EmployerFacts extends EmployerRow {
   industry: string;
   eligibility: string;
@@ -56,8 +65,8 @@ export interface EmployerFacts extends EmployerRow {
     reasons: string;
   } | null;
   drafts: number | null;
-  contacts: number | null;
-  links: { drafts: string | null; company: string | null; record: string };
+  contacts: Contact[] | null;
+  links: { drafts: string | null };
 }
 
 export interface RunsAnswer extends Frame {
@@ -68,10 +77,12 @@ export interface RunsAnswer extends Frame {
 export interface RunAnswer extends Frame {
   run: Run;
   warning: string;
+  settings: { name: string; value: string }[];
   employers: EmployerRow[];
 }
 
 export interface EmployerAnswer extends Frame {
+  may_erase: boolean;
   run: Run;
   employer: EmployerFacts;
 }

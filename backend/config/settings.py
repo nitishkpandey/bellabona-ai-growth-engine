@@ -9,7 +9,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 CAMPAIGNS_DIR = BASE_DIR.parent / "campaigns"
 TEST_DATA_DIR = BASE_DIR / "tests" / "data"
-VAR_DIR = BASE_DIR / "var"
+VAR_DIR = Path(os.environ.get("BACKEND_VAR") or BASE_DIR / "var")
 VAR_DIR.mkdir(exist_ok=True)
 VAR_DIR.chmod(0o700)  # Holds the database, the secret key and exports.
 
@@ -84,7 +84,8 @@ DATABASES = {
         "OPTIONS": {
             "timeout": 20,
             "transaction_mode": "IMMEDIATE",
-            "init_command": "PRAGMA journal_mode=WAL;",
+            # Deleted names are overwritten in the file, not only forgotten.
+            "init_command": "PRAGMA journal_mode=WAL;PRAGMA secure_delete=ON;",
         },
     }
 }
@@ -121,8 +122,8 @@ FORM_CAMPAIGN = os.environ.get("FORM_CAMPAIGN", "").strip()
 # How long the private CRM keeps the requests it collected. The hosted page has its own setting.
 LEAD_KEEP_DAYS = int(os.environ.get("LEAD_KEEP_DAYS", "14"))
 HOSTING = None  # Who runs the public page, and how long it keeps requests.
-# Only "./dev demo" allows drafts for unverified employers from the start page.
-ALLOW_PREVIEWS = os.environ.get("ALLOW_PREVIEWS") == "1"
+# The ads of a new database: brief and folder below var/creatives.
+LAUNCH_ADS = {"launch.json": "launch-1", "launch.en.json": "launch-1-en"}
 # Where ./dev serves the lunch calculator. Empty without it, and then the CRM shows no link.
 FORM_URL = os.environ.get("FORM_URL", "").strip()
 STATIC_URL = "static/"

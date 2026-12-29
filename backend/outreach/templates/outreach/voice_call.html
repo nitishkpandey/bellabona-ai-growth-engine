@@ -39,7 +39,7 @@
 </div>
 <ol id="log" aria-live="polite"></ol>
 {% else %}
-<p>{{ words.already }} {{ outcome }}. {{ words.again }} <a href="{% url 'admin:outreach_voicecall_changelist' %}">{{ words.list }}</a>.</p>
+<p>{{ words.already }} {{ outcome }}. {{ words.again }} <a href="{{ all_calls }}">{{ words.list }}</a>.</p>
 {% if call.may_have_recording %}
 <p id="status" role="status">{{ words.microphone_off }}</p>
 <p id="deletion"><button id="delete">{{ words.delete_later }}</button></p>
@@ -50,7 +50,7 @@
 <h2>{{ words.result }}<span id="outcome">{% if outcome %}: {{ outcome }}{% endif %}</span></h2>
 <p><strong>{{ words.next_step }}</strong> <span id="next-step">{{ next_step }}</span></p>
 <p id="summary">{{ summary }}</p>
-<p><a href="{% url 'admin:outreach_voicecall_change' call.pk %}">{{ words.crm }}</a></p>
+<p><a href="{{ all_calls }}">{{ words.crm }}</a></p>
 </section>
 </main>
 </body>

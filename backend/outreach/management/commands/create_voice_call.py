@@ -11,7 +11,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--campaign", help="Campaign version. Optional if there is only one.")
-        parser.add_argument("--company", default="Musterwerk", help="An invented company name.")
+        parser.add_argument("--company", default="Acme Office", help="An invented company name.")
 
         parser.add_argument("--language", choices=COPIES, default="de", help="Of the whole call.")
 

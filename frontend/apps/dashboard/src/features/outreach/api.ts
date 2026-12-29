@@ -17,6 +17,8 @@ export interface Sequence {
   city: string;
   persona: string;
   preview: boolean;
+  /** Nobody with this role is known there, so somebody has to find the person first. */
+  to_role: boolean;
   synthetic: boolean;
   drafts: DraftRow[];
 }
@@ -39,22 +41,23 @@ export interface Draft extends DraftRow {
   city: string;
   persona: string;
   preview: boolean;
+  to_role: boolean;
   verified_buyer: boolean;
   synthetic: boolean;
   reviewed_by: string | null;
   reviewed_at: string | null;
   sources: Source[];
-  links: { employer: string | null; record: string };
+  links: { employer: string | null };
 }
 
 export interface SequencesAnswer extends Frame {
   total: number;
-  all_records: string;
   sequences: Sequence[];
 }
 
 export interface DraftAnswer extends Frame {
   may_review: boolean;
+  may_edit: boolean;
   sequence: DraftRow[];
   draft: Draft;
 }

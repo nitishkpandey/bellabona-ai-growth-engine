@@ -209,7 +209,7 @@ def test_the_stop_button_and_the_crm_page(admin_client, call):
 def test_the_start_command_makes_a_labelled_invented_record(campaign, run_command):
     text = run_command("create_voice_call", company="Musterbau")
     call = VoiceCall.objects.get()
-    assert call.site.company.name == "Musterbau (simulation)"
+    assert call.site.company.name == "Musterbau"
     assert call.site.data_class == "synthetic"
     assert url(call, "talk") in text
 

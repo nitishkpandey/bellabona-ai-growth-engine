@@ -1,4 +1,5 @@
 import { Page } from "../components/layout/Page";
+import { Confirmed } from "../components/Confirmed";
 import type { InboundAnswer } from "../features/inbound/api";
 import { FollowUp } from "../features/inbound/FollowUp";
 import { current, day, number, savedAt, t } from "../language";
@@ -25,7 +26,7 @@ export function InboundPage() {
                 {t("Open the calculator page")}
               </a>
             ) : (
-              <span>{t("The calculator page is not running. Start the app with ./dev demo.")}</span>
+              <span>{t("The calculator page is not running. Start the app with ./dev.")}</span>
             )}
           </p>
           {requests.length === 0 ? (
@@ -47,7 +48,7 @@ export function InboundPage() {
                 {requests.map((lead) => (
                   <tr role="row" key={lead.id}>
                     <th role="rowheader" scope="row">
-                      <a href={lead.record}>{lead.company}</a>
+                      {lead.company}
                       <details>
                         <summary>{t("Contact and origin")}</summary>
                         <p className="contact">
@@ -60,6 +61,15 @@ export function InboundPage() {
                             {t("Shown until {date}, then deleted", { date: day(lead.delete_on) })}
                           </small>
                         </p>
+                        {answer.may_delete && (
+                          <Confirmed
+                            action={t("Delete this request")}
+                            warning={t("The request and its follow-up are deleted for good.")}
+                            url={`/api/v1/inbound/${lead.id}/delete/`}
+                            user={user}
+                            reload={reload}
+                          />
+                        )}
                       </details>
                     </th>
                     <td role="cell" data-label={t("Staff, as entered")}>
@@ -93,8 +103,7 @@ export function InboundPage() {
               {t("These are the newest {shown} of {total} requests.", {
                 shown: requests.length,
                 total,
-              })}{" "}
-              <a href={answer.all_records}>{t("All requests in the CRM tables")}</a>
+              })}
             </p>
           )}
         </>

@@ -3,7 +3,8 @@ from django.core.management import CommandError
 
 from crm.coverage import same_place
 from crm.models import Campaign, CampaignRun, DataClass
-from crm.safety import is_working_database
+from crm.safety import EXAMPLE
+from discovery.models import Candidate
 
 
 def find_campaign(version: str | None) -> Campaign:
@@ -37,7 +38,11 @@ def find_run(run_id: str | None, version: str | None = None) -> CampaignRun:
     raise CommandError(f"No research run found for {target}. Use run_scoring first.")
 
 
-def refuse_working_database() -> None:
-    """Previews with unverified companies stay out of the CRM that people work in."""
-    if is_working_database():
-        raise CommandError("Set BACKEND_DB to a separate database for a preview.")
+def refuse_examples() -> None:
+    """Real companies are never ranked beside the invented ones of an empty first start."""
+    if Candidate.objects.filter(candidate_id__startswith=EXAMPLE).exists():
+        raise CommandError(
+            "This database holds the invented example companies. Stop the app and rename the "
+            "file backend/var/crm.sqlite3 to keep it. Then run migrate, import_campaign and "
+            "this command again before the next start of ./dev."
+        )

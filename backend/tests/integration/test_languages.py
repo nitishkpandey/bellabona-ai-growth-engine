@@ -53,11 +53,11 @@ def test_both_notations_give_the_same_comparison(client):
 
 @calculator
 def test_the_switch_and_an_older_german_address_keep_the_numbers(client):
-    page = client.get("/", {**GERMAN, "creative_id": "DEMO-HR-2"})
+    page = client.get("/", {**GERMAN, "creative_id": "TEST-HR-2"})
     amounts = [c.monthly for c in page.context["result"].costs]
     english = client.get(switch(page.content.decode(), "en"))
     assert [c.monthly for c in english.context["result"].costs] == amounts
-    assert english.context["creative_id"] == "DEMO-HR-2"
+    assert english.context["creative_id"] == "TEST-HR-2"
     assert 'value="1,000.50"' in english.content.decode()
     assert "€1,000.50 fixed" in english.content.decode()
     # The cookie is English now, but this address was written on a German page.
@@ -72,7 +72,7 @@ def test_the_switch_and_an_older_german_address_keep_the_numbers(client):
 
 @calculator
 def test_an_english_request_is_the_same_lead_and_its_errors_are_english(client):
-    entry = {"submission_key": "key-1", "creative_id": "DEMO-HR-2", "name": "Erika Beispiel"}
+    entry = {"submission_key": "key-1", "creative_id": "TEST-HR-2", "name": "Erika Beispiel"}
     entry |= {"company": "Musterwerk", "email": "erika@example.com", "headcount": "1,200"}
     wrong = client.post("/?lang=en", {**entry, "headcount": ""})
     assert "Please check these entries:" in wrong.content.decode()
@@ -80,7 +80,7 @@ def test_an_english_request_is_the_same_lead_and_its_errors_are_english(client):
     for _ in range(2):
         assert client.post("/?lang=en", entry)["Location"] == "/danke/"
     lead = Lead.objects.get()
-    assert (lead.headcount, lead.creative_id) == (1200, "DEMO-HR-2")
+    assert (lead.headcount, lead.creative_id) == (1200, "TEST-HR-2")
     assert FollowUpTask.objects.count() == 1
     assert "The test request was saved" in client.get("/danke/").content.decode()
 
@@ -112,7 +112,7 @@ def test_the_words_are_complete_and_templates_match_their_values():
 
 def test_only_known_texts_change():
     with translation.override("de"):
-        assert t("Demo Ahorn Software GmbH") == "Demo Ahorn Software GmbH"
+        assert t("Example Ahorn Software GmbH") == "Example Ahorn Software GmbH"
         assert t("Employees at this location") == "Mitarbeitende am Standort"
     assert t("Employees at this location") == "Employees at this location"
 

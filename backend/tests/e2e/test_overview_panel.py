@@ -70,7 +70,7 @@ def test_the_panel_shows_what_the_endpoint_answers(start):
     start.asked.clear()
     start.open("Numbers checked at")
     assert start.asked == [("GET", API)]
-    assert start.numbers() == (5, 3, 12, 0)
+    assert start.numbers() == (5, 3, 18, 0)
     invented = changed(start.real_answer(), companies=4711, ready=4712, drafts=4713, qualified=4714)
     start.page.route(API, lambda route: route.fulfill(body=invented))
     start.open("Numbers checked at")
@@ -87,11 +87,11 @@ def test_the_page_stays_usable_when_the_endpoint_fails(start, fault):
     }
     start.page.route(API, answers[fault])
     start.open("The numbers could not be checked")
-    assert start.numbers() == (5, 3, 12, 0)  # As the server wrote them.
+    assert start.numbers() == (5, 3, 18, 0)  # As the server wrote them.
     start.page.unroute(API)
     start.page.evaluate(RETURN_TO_THE_TAB)
     start.wait_for("Numbers checked at")
-    start.page.get_by_role("link", name="Demo Ahorn Software GmbH").first.click()
+    start.page.get_by_role("link", name="Example Ahorn Software GmbH").first.click()
     start.page.wait_for_url("**/scoreresult/**")
 
 
@@ -105,7 +105,7 @@ def test_a_server_that_never_answers_is_reported(start):
     assert "Numbers checked at" in start.page.locator("[data-status]").inner_text()
     start.page.clock.run_for(2_000)
     start.wait_for("The numbers could not be checked")
-    assert start.numbers() == (5, 3, 12, 0)
+    assert start.numbers() == (5, 3, 18, 0)
 
 
 def test_every_campaign_gets_its_own_numbers(start):
@@ -161,7 +161,7 @@ def test_numbers_of_another_selection_are_never_shown(start, other):
     start.page.route(API, lambda route: route.fulfill(body=answer))
     start.page.evaluate(RETURN_TO_THE_TAB)
     start.wait_for("has changed since this page")
-    assert start.numbers() == (5, 3, 12, 0)
+    assert start.numbers() == (5, 3, 18, 0)
 
 
 def test_a_change_in_another_tab_is_noticed(start, operator):  # noqa: F811
@@ -173,4 +173,4 @@ def test_a_change_in_another_tab_is_noticed(start, operator):  # noqa: F811
     assert start.page.locator("[data-count]").count() == 0
     operator.change_campaign(persona="HR")
     start.open("Numbers checked at")
-    assert start.numbers() == (5, 3, 12, 0)
+    assert start.numbers() == (5, 3, 18, 0)

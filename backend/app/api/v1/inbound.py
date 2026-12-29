@@ -2,6 +2,7 @@
 
 GET  /api/v1/inbound/               current requests, each with its one follow-up task
 POST /api/v1/inbound/tasks/<task>/  status=done or open, user=<the "user" of the page>
+POST /api/v1/inbound/<request>/delete/  user=<the "user" of the page>
 
 Like the list in the admin, reading first deletes requests past their promised date. The public
 calculator runs with other addresses (inbound/urls.py) and has none of this. Answers: 401 without
@@ -12,15 +13,15 @@ another account is signed in than the page shows.
 from datetime import timedelta
 
 from django.conf import settings
-from django.contrib.admin.models import CHANGE, LogEntry
+from django.contrib.admin.models import CHANGE, DELETION, LogEntry
 from django.db import transaction
 from django.http import HttpRequest, JsonResponse
-from django.urls import reverse
 from django.utils import timezone
 
 from crm.language import t
 from engines.inbound_engine.lead_capture import current_leads, keep_days, remove_expired
 from inbound.models import FollowUpTask, Lead
+from inbound.transfer import deletion_note
 
 from .staff import frame, may, staff_reads, staff_writes
 
@@ -28,6 +29,7 @@ NEWEST = 100
 SEE_REQUESTS = "inbound.view_lead"
 SEE_TASKS = "inbound.view_followuptask"
 CHANGE_TASKS = "inbound.change_followuptask"
+DELETE_REQUESTS = "inbound.delete_lead"
 
 
 @staff_reads(SEE_REQUESTS)
@@ -39,9 +41,9 @@ def requests(request: HttpRequest) -> JsonResponse:
         {
             **frame(request.user),
             "total": found.count(),
-            "all_records": reverse("admin:inbound_lead_changelist"),
             "calculator_url": settings.FORM_URL or None,
             "may_see_tasks": see_tasks,
+            "may_delete": may(request.user, DELETE_REQUESTS),
             "may_follow_up": see_tasks and may(request.user, CHANGE_TASKS),
             "requests": [_request(lead, see_tasks) for lead in found[:NEWEST]],
         }
@@ -69,6 +71,24 @@ def follow_up(request: HttpRequest, task: int) -> JsonResponse:
     return JsonResponse({"status": found.status})
 
 
+@staff_writes(SEE_REQUESTS, DELETE_REQUESTS)
+def delete_request(request: HttpRequest, lead: int) -> JsonResponse:
+    """Before its date, for example because the person asked for it. The follow-up goes too."""
+    with transaction.atomic():
+        found = current_leads().filter(pk=lead).first()
+        if not found:
+            return JsonResponse({"error": t("This request does not exist any more.")}, status=404)
+        LogEntry.objects.log_actions(
+            str(request.user.pk),
+            Lead.objects.filter(pk=lead),
+            DELETION,
+            deletion_note(found.submission_key),
+            single_object=True,
+        )
+        found.delete()
+    return JsonResponse({"status": "deleted"})
+
+
 def _request(lead: Lead, see_tasks: bool) -> dict:
     task = getattr(lead, "task", None) if see_tasks else None
     delete_on = timezone.localdate(lead.created_at) + timedelta(days=keep_days())
@@ -82,5 +102,4 @@ def _request(lead: Lead, see_tasks: bool) -> dict:
         "created_at": lead.created_at.isoformat(),
         "delete_on": delete_on.isoformat(),
         "task": {"id": task.pk, "title": t(task.title), "status": task.status} if task else None,
-        "record": reverse("admin:inbound_lead_change", args=[lead.pk]),
     }

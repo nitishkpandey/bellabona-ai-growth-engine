@@ -1,0 +1,39 @@
+{
+  "batch": "test-ads-en",
+  "stories": [
+    {
+      "language": "en",
+      "story": "mikrowelle",
+      "persona": "HR",
+      "angle": "A break spent queueing",
+      "hook": "The microwave is doing overtime again.",
+      "layout": "queue",
+      "theme": "lime",
+      "facts": [
+        "kitchen",
+        "choice",
+        "price"
+      ],
+      "scene": {
+        "queue": [
+          "Lentils, day two",
+          "Pasta bake",
+          "Sunday’s leftovers",
+          "Mum’s soup",
+          "Curry, hot",
+          "Another bake"
+        ],
+        "clock": "12:47",
+        "wait": "Four more boxes to go before yours.",
+        "question": "What if nobody had to cook ahead?"
+      },
+      "creatives": [
+        {
+          "creative_id": "TEST-HR-1-EN",
+          "format": "static",
+          "platform": "meta"
+        }
+      ]
+    }
+  ]
+}

@@ -420,7 +420,7 @@ def test_no_model_skips_saved_model_hooks(campaign, write, run_command, monkeypa
 @pytest.mark.parametrize("source,allowed", [(None, True), ("written", True), ("model", False)])
 def test_no_model_checks_inherited_hook(ads, source, allowed):
     original = ads[GROUP[0]]
-    hook = regeneration._written_hooks(original.story)[0]
+    hook = regeneration._written_hooks(original.story, "de")[0]
     variant = CreativeVersion(
         parent=original,
         content={"hook": hook},

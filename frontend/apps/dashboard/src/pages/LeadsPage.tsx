@@ -45,7 +45,7 @@ export function LeadsPage() {
               </dd>
             </div>
             <div>
-              <dt>{t("Drafts")}</dt>
+              <dt>{t("New drafts")}</dt>
               <dd>
                 {t(
                   "First written by this run. A repeated run keeps the earlier drafts, which count there.",
@@ -56,7 +56,7 @@ export function LeadsPage() {
           </details>
           {total > runs.length && (
             <p>
-              {t("These are the newest {shown} of {total} runs. The CRM table has all of them.", {
+              {t("These are the newest {shown} of {total} runs.", {
                 shown: runs.length,
                 total,
               })}

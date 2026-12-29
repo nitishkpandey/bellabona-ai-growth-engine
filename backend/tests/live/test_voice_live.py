@@ -1,7 +1,7 @@
 """Real speech and the real local model. Run with: pytest -m live_ai tests/live
 
 A macOS voice plays the prospect, so this shows that the technology works, not how a person
-would find it. Run prepare_voice first, as before a demo. Results and one recording are kept in
+would find it. Run prepare_voice first. Results and one recording are kept in
 var/voice_evidence/ or in the folder named by VOICE_EVIDENCE.
 """
 

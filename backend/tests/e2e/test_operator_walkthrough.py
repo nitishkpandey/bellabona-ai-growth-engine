@@ -1,6 +1,6 @@
 """What a founder does: start the app, use all four engines and change persona and city.
 
-It starts "./dev demo" with a database of its own, so ports 8000 and 8001 must be free. All
+It starts "./dev" with a new data folder of its own, so ports 8000 and 8001 must be free. All
 employers are invented. The spoken call uses scripted stand-ins for the speech tools and the
 language model; tests/live covers the real ones. Set WALKTHROUGH_EVIDENCE to a folder to keep
 pictures and a log.
@@ -26,7 +26,11 @@ ROOT = Path(__file__).resolve().parents[3]
 CRM, FORM = "http://127.0.0.1:8000/admin/", "http://127.0.0.1:8001/"
 HOME = CRM.replace("/admin/", "/dashboard/")
 LOGIN = {"username": "founder", "password": "only-for-this-test"}
-NUREMBERG_HR = {"Demo Ahorn Software GmbH", "Demo Birke Beratung GmbH"}
+NUREMBERG = {
+    "Example Ahorn Software GmbH",
+    "Example Birke Beratung GmbH",
+    "Example Celesta Medien GmbH",
+}
 SAID = {
     "Rund neunzig.": {"intents": ["answer"], "attendance": 90},
     "Wir bestellen beim Lieferdienst.": {"intents": ["answer"], "lunch": "delivery"},
@@ -111,16 +115,27 @@ def voice(tmp_path_factory):
 
 
 class App:
-    """The app as a person starts it. Every start uses the same database."""
+    """The app as a person starts it. Every start uses the same data folder."""
 
-    def __init__(self, database):
-        self.database, self.process = database, None
+    def __init__(self, folder):
+        self.process = None
+        self.env = {**os.environ, "BACKEND_VAR": str(folder), "PYTHONUNBUFFERED": "1"}
+        self.env.pop("BACKEND_DB", None)
+        # Five ads that are drawn already. The app would draw its own 60 at the first start.
+        self._manage("migrate", "-v0")
+        self._manage("import_campaign")
+        for brief, batch in {"ads.json": "launch-1", "ads.en.json": "launch-1-en"}.items():
+            self._manage("make_creatives", f"tests/data/{brief}", "--output", batch)
+
+    def _manage(self, *words):
+        command = [sys.executable, "manage.py", *words]
+        subprocess.run(command, cwd=ROOT / "backend", env=self.env, check=True)  # noqa: S603
 
     def start(self, **extra):
-        env = {**os.environ, "DEMO_DB": str(self.database), "PYTHONUNBUFFERED": "1", **extra}
+        env = {**self.env, **extra}
         env |= {f"DJANGO_SUPERUSER_{name.upper()}": value for name, value in LOGIN.items()}
         env["DJANGO_SUPERUSER_EMAIL"] = "founder@example.com"
-        command = os.environ.get("WALKTHROUGH_COMMAND", "./dev demo").split()
+        command = os.environ.get("WALKTHROUGH_COMMAND", "./dev").split()
         self.process = subprocess.Popen(  # noqa: S603 - fixed program, no shell
             command, cwd=ROOT, env=env, stdout=subprocess.PIPE, text=True, start_new_session=True
         )
@@ -139,7 +154,7 @@ class App:
 
 @pytest.fixture(scope="module")
 def app(tmp_path_factory):
-    app = App(tmp_path_factory.mktemp("app") / "walkthrough.sqlite3")
+    app = App(tmp_path_factory.mktemp("app"))
     yield app
     app.press_ctrl_c()
 
@@ -204,9 +219,14 @@ class Operator:
     def change_campaign(self, **values):
         self.home().get_by_role("link", name="Change city or persona").click()
         for name, value in values.items():
-            field = self.page.locator(f"#id_{name}")
-            field.select_option(value) if name == "persona" else field.fill(value)
-        self.follow(self.page.locator("[name=_save]"))
+            field = self.page.locator(f"select[name={name}]")
+            field.wait_for()
+            if value in field.locator("option").all_inner_texts():
+                field.select_option(value)
+            else:
+                field.select_option("")
+                self.page.get_by_label("Name of the city").fill(value)
+        self.follow(self.page.get_by_role("button", name="Save", exact=True))
         self.home()
 
     def refresh(self):
@@ -263,7 +283,7 @@ def operator(app, voice, browser):
 def test_the_overview_leads_to_all_engines_and_the_launch_plan(operator):
     page = operator.home()
     assert page.url == HOME
-    for name in ("Launch plan", "All saved runs", "Outreach drafts", "Voice"):
+    for name in ("Launch plan", "Leads", "Outreach drafts", "Voice"):
         assert page.get_by_role("link", name=name, exact=True).count() == 1
     for name in ("Ads", "Lunch calculator requests", "Open the calculator page"):
         assert page.get_by_role("main").get_by_role("link", name=name, exact=True).count() == 1
@@ -277,7 +297,7 @@ def test_the_navigation_reaches_every_engine_and_a_saved_run(operator):
     page = operator.home()
     names = ["Overview", "Leads", "Outreach", "Voice", "Creatives", "Inbound"]
     for name in [*names[1:], "Overview"]:
-        links = page.get_by_role("navigation", name="Growth engine").get_by_role("link")
+        links = page.get_by_role("navigation", name="Growth Engine").get_by_role("link")
         assert links.all_inner_texts() == names
         operator.follow(links.filter(has_text=name))
         page.locator("nav [aria-current=page]").wait_for()
@@ -296,19 +316,20 @@ def test_the_navigation_reaches_every_engine_and_a_saved_run(operator):
 
 def test_leads_show_why_an_employer_is_ready_or_not(operator):
     page = operator.home()
-    assert set(operator.overview()["ready"]) == NUREMBERG_HR | {"Demo Celesta Medien GmbH"}
-    operator.follow(page.get_by_role("link", name="Demo Ahorn Software GmbH").first)
+    assert set(operator.overview()["ready"]) == NUREMBERG
+    operator.follow(page.get_by_role("link", name="Example Ahorn Software GmbH").first)
     page.locator("[data-status]").wait_for()
     seen = operator.text()
     for part in ("Nürnberg, HR", "Research-ready", "Testweg 1"):
         assert part in seen
+    page.get_by_text("How the place was estimated").click()
     assert "contact for the persona" in page.locator("[data-answer=yes]").inner_text()
-    assert page.locator("a[href='https://example.com/demo-ahorn/site_staff']").count() == 1
+    assert page.locator("a[href='https://example.com/example-ahorn/site_staff']").count() == 1
     assert "reported" in seen and "Staff at this site is unknown" in seen
     operator.note("03-ranked-employer", "ready, with sources and official reasons")
     assert page.locator(".verdict").all_inner_texts() == ["Research-ready", "No"]
     operator.follow(page.get_by_role("link", name="Back to Nürnberg, HR"))
-    operator.follow(page.get_by_role("link", name="Demo Distel Finanz AG"))
+    operator.follow(page.get_by_role("link", name="Example Distel Finanz AG"))
     page.locator("[data-status]").wait_for()
     seen = operator.text()
     assert page.locator(".verdict").all_inner_texts() == ["Facts missing", "No"]
@@ -318,7 +339,7 @@ def test_leads_show_why_an_employer_is_ready_or_not(operator):
 
 def test_an_approval_survives_a_reload_and_nothing_is_sent(operator):
     page = operator.home()
-    operator.follow(page.get_by_role("link", name="Demo Ahorn Software GmbH").first)
+    operator.follow(page.get_by_role("link", name="Example Ahorn Software GmbH").first)
     operator.follow(page.get_by_role("link", name="Open the drafts for HR (6)"))
     page.locator("[data-status]").wait_for()
     assert page.locator(".drafts li").count() == 6
@@ -334,13 +355,13 @@ def test_an_approval_survives_a_reload_and_nothing_is_sent(operator):
 
 
 @pytest.mark.parametrize(
-    ("language", "said", "record", "deleted"),
+    ("language", "said", "every_call", "deleted"),
     [
-        ("Deutsch", SAID, "CRM-Eintrag zu diesem Gespräch", "Aufnahme gelöscht"),
-        ("English", SAID_IN_ENGLISH, "CRM record of this call", "recording is deleted"),
+        ("Deutsch", SAID, "Alle Gespräche ansehen", "Aufnahme gelöscht"),
+        ("English", SAID_IN_ENGLISH, "See all calls", "recording is deleted"),
     ],
 )
-def test_a_simulated_call_ends_in_the_crm(operator, language, said, record, deleted):
+def test_a_simulated_call_ends_in_the_crm(operator, language, said, every_call, deleted):
     page = operator.home()
     operator.follow(page.get_by_role("link", name="Voice", exact=True))
     page.get_by_label(language, exact=True).check()
@@ -354,12 +375,16 @@ def test_a_simulated_call_ends_in_the_crm(operator, language, said, record, dele
     page.wait_for_selector("#result:visible")
     assert page.locator("#missing").is_hidden()
     operator.note(f"06-simulated-call-{language}", page.locator("main, body").first.inner_text())
-    operator.follow(page.get_by_role("link", name=record))
-    seen = operator.text()
+    operator.follow(page.get_by_role("link", name=every_call))
+    page.locator("[data-status]").wait_for()
+    assert page.url == f"{HOME}voice/"
+    newest = page.locator("tbody tr").first
+    newest.get_by_text("Read the summary").click()
+    seen = newest.inner_text()
     assert "about 90" in seen and "Lunch today: delivery" in seen
     assert "SIMULATION with an invented prospect" in seen
-    assert page.locator(".field-outcome .readonly").inner_text() == "Simulated booking"
-    assert page.locator(".field-language .readonly").inner_text() == language
+    assert "Simulated booking" in seen and "(invented company)" in seen
+    assert {"Deutsch": "Spoken: German", "English": "Spoken: English"}[language] in seen
     operator.note(f"07-call-outcome-{language}", "Simulated booking, about 90 people")
     page.go_back()
     page.reload()
@@ -370,36 +395,44 @@ def test_a_simulated_call_ends_in_the_crm(operator, language, said, record, dele
 def test_an_ad_shows_its_own_recommendation(operator):
     page = operator.home()
     operator.follow(page.get_by_role("main").get_by_role("link", name="Ads", exact=True))
-    operator.follow(page.get_by_role("link", name="DEMO-HR-2"))
+    page.get_by_role("button", name="English ads (1)").wait_for()
+    assert page.locator(".ads li").count() == 1  # The page is in English.
+    operator.follow(page.locator(".ads h3 a"))
+    page.locator("[data-status]").wait_for()
+    assert "Creative language: English" in operator.text()
+    page.go_back()
+    page.get_by_role("button", name="German ads (4)").click()
+    assert page.locator(".ads li").count() == 4
+    operator.follow(page.get_by_role("link", name="Der Obstkorb steht schon"))
     page.locator("[data-status]").wait_for()
     drawn = page.locator(".drawn img")
     assert drawn.evaluate("image => image.decode().then(() => image.naturalWidth)") == 1080
     seen = operator.text()
-    assert "HR, static on meta" in seen and "Needs review" in seen
+    assert "HR, Picture on Meta" in seen and "Needs review" in seen
     assert "Der Obstkorb steht schon in jeder Stellenanzeige." in seen
     assert "SIMULATED" in seen and "the comparison" not in seen
-    page.get_by_text("Results and recommendation for DEMO-HR-2").click()
+    page.get_by_text("Results and recommendation for TEST-HR-2").click()
     result = page.locator(".result").inner_text()
     assert "SIMULATED" in result and "the comparison" in result
-    assert not re.search("DEMO-HR-[134]", seen)
+    assert not re.search("TEST-HR-[134]", seen)
     operator.note("08-ad", result)
     release = page.get_by_role("button", name="Release this ad")
     assert release.is_disabled()
-    page.get_by_label("I read every text of DEMO-HR-2").check()
+    page.get_by_label("I read every text of TEST-HR-2").check()
     release.click()
     page.get_by_text("Released by founder").wait_for()
     operator.follow(page.get_by_role("link", name="All creatives"))
-    page.locator("[data-status]").wait_for()
+    page.get_by_role("button", name="German ads (4)").click()
     ads = page.locator(".ads li")
-    assert "Released by founder" in ads.filter(has_text="DEMO-HR-2").inner_text()
+    assert "Released by founder" in ads.filter(has_text="TEST-HR-2").inner_text()
     assert ads.filter(has_text="Needs review").count() == 3
-    operator.note("09-released-ad", "only DEMO-HR-2 is released")
+    operator.note("09-released-ad", "only TEST-HR-2 is released")
 
 
 def test_a_calculator_request_reaches_the_crm(operator):
     page = operator.home()
     operator.follow(page.get_by_role("link", name="Open the calculator page"))
-    page.goto(f"{FORM}?creative_id=DEMO-HR-2")
+    page.goto(f"{FORM}?creative_id=TEST-HR-2")
     page.get_by_label("Mitarbeitende am Standort").first.fill("120")
     operator.follow(page.get_by_role("button", name="Kosten fürs Team vergleichen"))
     operator.note("10-calculator", page.locator("#ergebnis").inner_text())
@@ -423,23 +456,23 @@ def test_a_calculator_request_reaches_the_crm(operator):
     page.locator("[data-status]").wait_for()
     row = page.locator("tbody tr", has_text="Testfirma Walkthrough")
     row.get_by_text("Contact and origin").click()
-    assert "DEMO-HR-2" in row.inner_text() and "120" in row.inner_text()
+    assert "TEST-HR-2" in row.inner_text() and "120" in row.inner_text()
     operator.note("13-request", row.inner_text())
     assert row.count() == 1 and row.locator("[data-task]").inner_text() == "Open"
     row.get_by_role("button", name="Mark as done").click()
     row.locator("[data-task=done]").wait_for()
-    page.goto(f"{CRM}inbound/followuptask/")
-    row = page.locator("#result_list tbody tr", has_text="Testfirma Walkthrough")
-    assert row.count() == 1 and "Done" in row.inner_text()
+    page.reload()
+    row = page.locator("tbody tr", has_text="Testfirma Walkthrough")
+    row.locator("[data-task=done]").wait_for()
     operator.note("14-follow-up", row.inner_text())
 
 
 def test_a_changed_persona_or_city_changes_everything_and_keeps_history(operator):
     operator.home()
     first = operator.overview()
-    assert (first["title"], first["companies"], first["drafts"]) == ("Nürnberg, HR", 5, 12)
+    assert (first["title"], first["companies"], first["drafts"]) == ("Nürnberg, HR", 5, 18)
     before = operator.drafts()
-    assert {row[0] for row in before} == NUREMBERG_HR
+    assert {row[0] for row in before} == NUREMBERG
     assert {row[1:] for row in before} == {("Nürnberg", "HR")}
 
     operator.change_campaign(persona="CFO")
@@ -447,9 +480,9 @@ def test_a_changed_persona_or_city_changes_everything_and_keeps_history(operator
     assert (stale["title"], stale["run"], stale["drafts"]) == ("Nürnberg, CFO", None, None)
     operator.refresh()
     cfo = operator.overview()
-    assert cfo["run"] != first["run"] and (cfo["companies"], cfo["drafts"]) == (5, 6)
+    assert cfo["run"] != first["run"] and (cfo["companies"], cfo["drafts"]) == (5, 18)
     operator.note("15-switched-to-cfo", cfo)
-    assert set(operator.drafts()) == {("Demo Celesta Medien GmbH", "Nürnberg", "CFO")}
+    assert set(operator.drafts()) == {(name, "Nürnberg", "CFO") for name in NUREMBERG}
 
     operator.change_campaign(persona="HR")
     restored = operator.overview()
@@ -461,21 +494,20 @@ def test_a_changed_persona_or_city_changes_everything_and_keeps_history(operator
     bremen = operator.overview()
     assert (bremen["title"], bremen["companies"], bremen["drafts"]) == ("Bremen, HR", 3, 6)
     operator.note("16-switched-to-bremen", bremen)
-    assert set(operator.drafts()) == {("Demo Fichte Logistik GmbH", "Bremen", "HR")}
+    assert set(operator.drafts()) == {("Example Fichte Logistik GmbH", "Bremen", "HR")}
 
-    operator.follow(operator.home().get_by_role("link", name="All saved runs"))
+    operator.follow(operator.home().get_by_role("link", name="Leads", exact=True))
     operator.page.locator("[data-status]").wait_for()
     listed = operator.page.locator("tbody th a").all_inner_texts()
     assert listed == ["Bremen, HR", "Nürnberg, CFO", "Nürnberg, HR"]
     operator.follow(operator.page.get_by_role("link", name="Nürnberg, HR"))
     operator.page.locator("[data-status]").wait_for()
-    assert first["run"] in operator.page.url and "12 drafts first written" in operator.text()
-    operator.page.goto(f"{CRM}crm/campaignrun/{first['run']}/change/")
+    assert first["run"] in operator.page.url and "18 drafts first written" in operator.text()
+    operator.page.get_by_text("Settings of this run").click()
     seen = operator.text()
-    assert "5 sites" in seen and "12 drafts first written" in seen
-    assert operator.page.locator(".field-city .readonly").inner_text() == "Nürnberg"
-    assert operator.page.locator(".field-persona .readonly").inner_text() == "HR"
-    operator.note("17-original-run", f"{first['run']}: Nürnberg, HR, 5 sites, 12 drafts")
+    settings = operator.page.locator("details .brief").inner_text().split("\n")
+    assert "5 employers" in seen and {"Nürnberg", "HR"} <= set(settings)
+    operator.note("17-original-run", f"{first['run']}: Nürnberg, HR, 5 employers, 18 drafts")
 
     operator.change_campaign(city="Hamburg")  # Nothing is on file there.
     operator.refresh()

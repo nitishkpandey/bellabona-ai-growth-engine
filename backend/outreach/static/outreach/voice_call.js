@@ -75,6 +75,8 @@ function hangUp() {
   over = true;
   if (stream) stream.getTracks().forEach((track) => track.stop());
   if (byId("controls")) byId("controls").hidden = true;
+  if (byId("begin")) byId("begin").hidden = true;
+  byId("delete").textContent = words.delete_later;  // The call is over.
   show(words.ended);
 }
 

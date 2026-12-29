@@ -492,6 +492,21 @@ def test_the_launch_brief_has_ten_stories_in_all_formats_on_both_platforms(launc
     }
 
 
+def test_every_german_launch_ad_has_an_english_twin(launch):
+    english = json.loads((BRIEFS / "launch.en.json").read_text(encoding="utf-8"))
+    _, creatives = copywriter.read_batch(BRIEFS / "launch.en.json", CAMPAIGN["offer"]["cta"])
+    assert {story["language"] for story in english["stories"]} == {"en"}
+    assert copywriter.find_duplicates(creatives) == {}
+    kinds = {}
+    for batch, ending in ((launch, "-EN"), (english, "")):
+        kinds[ending] = {
+            (ad["creative_id"] + ending, ad["format"], ad["platform"], s["story"], s["persona"])
+            for s in batch["stories"]
+            for ad in s["creatives"]
+        }
+    assert kinds["-EN"] == kinds[""] and len(kinds[""]) == 30
+
+
 @pytest.mark.parametrize("platform", ["meta", "linkedin"])
 @pytest.mark.parametrize(
     "name", [story["layout"] for story in json.loads(LAUNCH.read_text())["stories"]]

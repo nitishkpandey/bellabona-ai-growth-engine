@@ -1,5 +1,5 @@
 {
-  "batch": "demo-ads",
+  "batch": "test-ads",
   "stories": [
     {
       "story": "mikrowelle",
@@ -28,7 +28,7 @@
       },
       "creatives": [
         {
-          "creative_id": "DEMO-HR-1",
+          "creative_id": "TEST-HR-1",
           "format": "static",
           "platform": "meta"
         }
@@ -62,7 +62,7 @@
       },
       "creatives": [
         {
-          "creative_id": "DEMO-HR-2",
+          "creative_id": "TEST-HR-2",
           "format": "static",
           "platform": "meta"
         }
@@ -91,7 +91,7 @@
       },
       "creatives": [
         {
-          "creative_id": "DEMO-HR-3",
+          "creative_id": "TEST-HR-3",
           "format": "static",
           "platform": "meta"
         }
@@ -120,7 +120,7 @@
       },
       "creatives": [
         {
-          "creative_id": "DEMO-HR-4",
+          "creative_id": "TEST-HR-4",
           "format": "static",
           "platform": "meta"
         }

@@ -1,5 +1,5 @@
 import { Page } from "../components/layout/Page";
-import type { Ad, AdAnswer, BriefRow } from "../features/creatives/api";
+import { shown, type Ad, type AdAnswer, type BriefRow } from "../features/creatives/api";
 import { Release } from "../features/creatives/Release";
 import { plain } from "../features/leads/plain";
 import { number, savedAt, t } from "../language";
@@ -23,30 +23,26 @@ export function CreativePage({ creative: id }: { creative: string }) {
               </a>
             )}
           </p>
-          <h1>{ad.creative_id}</h1>
+          <h1 lang={ad.language}>{ad.hook}</h1>
           <p className="intro">
-            {ad.persona}, {t("{format} on {platform}", { format: ad.format, platform: ad.platform })}
-            {ad.demo && `. ${t("Demo example, not part of the launch batch")}`}
+            {ad.persona}, {t("{format} on {platform}", { format: shown(ad.format), platform: shown(ad.platform) })}. {t("Ad {name}", { name: ad.creative_id })}
           </p>
-          <p className="original">{t("Creative language: German")}</p>
-          <dl className="brief">
-            <div>
-              <dt>{t("Hook")}</dt>
-              <dd lang="de">{ad.hook}</dd>
-            </div>
-            {ad.angle && (
-              <div>
-                <dt>{t("Angle")}</dt>
-                <dd lang="de">{ad.angle}</dd>
-              </div>
+          <p className="original">
+            {ad.language === "de" ? t("Creative language: German") : t("Creative language: English")}{" "}
+            {ad.translation && (
+              <a href={adUrl(ad.translation.id)}>
+                {ad.translation.language === "de"
+                  ? t("Show the German version")
+                  : t("Show the English version")}
+              </a>
             )}
-          </dl>
+          </p>
           <div className="ad">
             <Drawn ad={ad} />
             <div>
               <h2>{t("Texts a person must vouch for")}</h2>
               <p>{t("No source on file proves these.")}</p>
-              <ul className="claims" lang="de">
+              <ul className="claims" lang={ad.language}>
                 {ad.texts_to_check.map((text) => (
                   <li key={text}>{text}</li>
                 ))}
@@ -67,16 +63,9 @@ export function CreativePage({ creative: id }: { creative: string }) {
           </div>
           <Results ad={ad} />
           {ad.experiment.length > 0 && (
-            <Rows title={t("What this variant tests")} rows={ad.experiment} />
+            <Rows title={t("What this variant tests")} rows={ad.experiment} language={ad.language} />
           )}
-          <Rows title={t("Brief")} rows={ad.brief} />
-          <details>
-            <summary>{t("Technical details")}</summary>
-            <p>{t("Variant {number}", { number: ad.variant_id })}</p>
-            <p>
-              <a href={ad.record}>{t("This ad in the CRM tables")}</a>
-            </p>
-          </details>
+          <Rows title={t("Brief")} rows={ad.brief} language={ad.language} />
         </>
       )}
     </Page>
@@ -87,7 +76,7 @@ function Drawn({ ad }: { ad: Ad }) {
   return (
     <div className="drawn">
       {ad.pictures.map((address) => (
-        <img key={address} src={address} alt={ad.hook} lang="de" />
+        <img key={address} src={address} alt={ad.hook} lang={ad.language} />
       ))}
       {ad.videos.map((address) => (
         <video key={address} src={address} controls muted />
@@ -139,7 +128,7 @@ function Results({ ad }: { ad: Ad }) {
   );
 }
 
-function Rows({ title, rows }: { title: string; rows: BriefRow[] }) {
+function Rows({ title, rows, language }: { title: string; rows: BriefRow[]; language: string }) {
   return (
     <details>
       <summary>{title}</summary>
@@ -147,7 +136,7 @@ function Rows({ title, rows }: { title: string; rows: BriefRow[] }) {
         {rows.map(({ name, texts }) => (
           <div key={name}>
             <dt>{plain(name)}</dt>
-            <dd lang="de">{texts.join(" / ")}</dd>
+            <dd lang={language}>{texts.join(" / ")}</dd>
           </div>
         ))}
       </dl>

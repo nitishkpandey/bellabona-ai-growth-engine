@@ -4,10 +4,14 @@ import pytest
 from django.contrib.auth.models import Permission, User
 from django.urls import reverse
 
+from creative.models import CreativeVersion
 from crm.models import CampaignRun
+from engines.outreach_engine.voice import create_call
+from outreach.models import Draft
+from tests.integration.test_campaign_settings import save_settings
 from tests.integration.test_launch_plan import scored  # noqa: F401
 from tests.integration.test_navigation import SECTIONS, navigation
-from tests.integration.test_operator_actions import demo, save_campaign  # noqa: F401
+from tests.integration.test_operator_actions import filled  # noqa: F401
 from tests.integration.test_voice_page import speech_tools  # noqa: F401
 
 PAGE, API = "/dashboard/", "/api/v1/overview/"
@@ -70,13 +74,44 @@ def test_signing_in_leads_to_the_dashboard(built, client, admin_user):
 
 
 def test_overview_leads_to_the_dashboard(built, admin_client):
-    names, active = navigation(admin_client, reverse("admin:outreach_draft_changelist"))
-    assert (names, active) == (SECTIONS, "Outreach")
-    page = admin_client.get(reverse("admin:outreach_draft_changelist")).content.decode()
-    assert f'<a href="{PAGE}">Overview</a>' in page
-    assert (
-        admin_client.get(reverse("admin:index")).status_code == 200
-    )  # The old address still works.
+    """Company records have no page on the dashboard, so they stay in the admin."""
+    company = reverse("admin:crm_company_changelist")
+    assert navigation(admin_client, company) == (SECTIONS, "Leads")
+    assert f'<a href="{PAGE}">Overview</a>' in admin_client.get(company).content.decode()
+
+
+def test_the_address_of_every_old_page_leads_to_its_new_one(built, filled, admin_client):  # noqa: F811
+    run, draft = CampaignRun.objects.get(), Draft.objects.all()[0]
+    ad = CreativeVersion.objects.all()[0]
+    result = run.results.all()[0]
+    call = create_call(filled, "Acme", "en")
+    moved = {
+        "/admin/": PAGE,
+        "/admin/crm/": PAGE,
+        "/admin/crm/campaign/": PAGE,
+        f"/admin/crm/campaign/{filled.pk}/change/": f"{PAGE}campaign/{filled.pk}/",
+        "/admin/crm/campaignrun/": f"{PAGE}leads/",
+        f"/admin/crm/campaignrun/{run.pk}/change/": f"{PAGE}leads/{run.pk}/",
+        f"/admin/crm/scoreresult/{result.pk}/change/": f"{PAGE}leads/{run.pk}/{result.pk}/",
+        "/admin/outreach/draft/": f"{PAGE}outreach/",
+        f"/admin/outreach/draft/{draft.pk}/change/": f"{PAGE}outreach/{draft.pk}/",
+        "/admin/outreach/voicecall/": f"{PAGE}voice/",
+        f"/admin/outreach/voicecall/{call.pk}/change/": f"{PAGE}voice/",
+        "/admin/creative/creativeversion/": f"{PAGE}creatives/",
+        f"/admin/creative/creativeversion/{ad.pk}/change/": f"{PAGE}creatives/{ad.pk}/",
+        "/admin/inbound/lead/": f"{PAGE}inbound/",
+    }
+    for old, new in moved.items():
+        assert admin_client.get(old).headers.get("Location") == new, old
+        assert admin_client.get(new).status_code == 200, new
+    assert admin_client.get("/admin/crm/campaign/x/change/").status_code != 500
+
+
+def test_an_old_address_tells_a_stranger_nothing(db, built, client):
+    for person in (None, User.objects.create_user("visitor")):
+        if person:
+            client.force_login(person)
+        assert "/admin/login/" in client.get("/admin/crm/campaign/1/change/").url
 
 
 def test_without_the_built_files_the_old_overview_stays(not_built, admin_client):
@@ -91,7 +126,7 @@ def test_the_public_calculator_has_no_dashboard(built, admin_client):
     assert admin_client.get(PAGE).status_code == 404
 
 
-def test_the_answer_names_the_run_and_where_to_go(built, demo, admin_client):  # noqa: F811
+def test_the_answer_names_the_run_and_where_to_go(built, filled, admin_client):  # noqa: F811
     answer = admin_client.get(API).json()
     run = CampaignRun.objects.get()
     assert [link["label"] for link in answer["sections"]] == SECTIONS
@@ -101,7 +136,7 @@ def test_the_answer_names_the_run_and_where_to_go(built, demo, admin_client):  #
     assert campaign["saved_at"].startswith(run.created_at.strftime("%Y-%m-%dT"))
     assert campaign["synthetic"] is True and campaign["notes"] == []
     states = [(row["name"], row["state"]) for row in campaign["employers"]]
-    assert states[0] == ("Demo Ahorn Software GmbH", "ready")
+    assert states[0] == ("Example Ahorn Software GmbH", "ready")
     assert [state for _, state in states] == ["ready"] * 3 + ["incomplete", "rejected"]
     assert "site headcount" in campaign["employers"][3]["missing"]
     addresses = [row["url"] for row in campaign["employers"]] + [
@@ -112,7 +147,7 @@ def test_the_answer_names_the_run_and_where_to_go(built, demo, admin_client):  #
         assert admin_client.get(address).status_code == 200, address
 
 
-def test_no_link_leads_to_a_page_this_person_may_not_open(built, demo, client):  # noqa: F811
+def test_no_link_leads_to_a_page_this_person_may_not_open(built, filled, client):  # noqa: F811
     clerk = User.objects.create_user("clerk", is_staff=True)
     client.force_login(clerk)
     answer = client.get(API).json()
@@ -123,22 +158,23 @@ def test_no_link_leads_to_a_page_this_person_may_not_open(built, demo, client): 
     (campaign,) = client.get(API).json()["campaigns"]
     links = campaign["links"]
     assert (links["run"], links["drafts"], links["refresh"]) == (None, None, None)
-    for address in (links["campaign"], links["launch_plan"], campaign["employers"][0]["url"]):
+    assert {employer["url"] for employer in campaign["employers"]} == {None}  # They are in a run.
+    for address in (links["campaign"], links["launch_plan"]):
         assert client.get(address).status_code == 200
 
 
-def test_a_changed_campaign_never_keeps_the_old_run(built, demo, admin_client):  # noqa: F811
-    save_campaign(admin_client, demo, persona="CFO")
+def test_a_changed_campaign_never_keeps_the_old_run(built, filled, admin_client):  # noqa: F811
+    save_settings(admin_client, filled, persona="CFO")
     (campaign,) = admin_client.get(API).json()["campaigns"]
     assert (campaign["persona"], campaign["state"]) == ("CFO", "no_saved_run")
     assert (campaign["saved_at"], campaign["synthetic"], campaign["employers"]) == (None, None, [])
     assert campaign["links"]["run"] is None and campaign["links"]["drafts"] is None
-    assert campaign["links"]["refresh"] == reverse("admin:campaign_refresh", args=[demo.pk])
+    assert campaign["links"]["refresh"] == reverse("admin:campaign_refresh", args=[filled.pk])
 
 
-def test_ranking_a_campaign_returns_to_that_campaign(built, demo, admin_client):  # noqa: F811
-    answer = admin_client.post(reverse("admin:campaign_refresh", args=[demo.pk]))
-    assert answer.url == f"{PAGE}?campaign={demo.pk}"
+def test_ranking_a_campaign_returns_to_that_campaign(built, filled, admin_client):  # noqa: F811
+    answer = admin_client.post(reverse("admin:campaign_refresh", args=[filled.pk]))
+    assert answer.url == f"{PAGE}?campaign={filled.pk}"
 
 
 def test_signing_in_again_returns_to_the_chosen_campaign(db, built, client):
@@ -152,20 +188,9 @@ def test_a_run_without_a_research_order_says_so(built, scored, admin_client):  #
     assert "never put in research order" in campaign["notes"][-1]
 
 
-def test_a_city_without_employers_is_not_called_unranked(built, demo, admin_client):  # noqa: F811
-    save_campaign(admin_client, demo, city="Hamburg")
-    admin_client.post(reverse("admin:campaign_refresh", args=[demo.pk]))
+def test_a_city_without_employers_is_not_called_unranked(built, filled, admin_client):  # noqa: F811
+    save_settings(admin_client, filled, city="Hamburg")
+    admin_client.post(reverse("admin:campaign_refresh", args=[filled.pk]))
     (campaign,) = admin_client.get(API).json()["campaigns"]
     assert (campaign["state"], campaign["companies"]) == ("completed", 0)
     assert len(campaign["notes"]) == 1 and "No data source covers Hamburg" in campaign["notes"][0]
-
-
-def test_the_empty_list_of_runs_leads_to_the_dashboard(built, admin_client):
-    page = admin_client.get(reverse("admin:crm_campaignrun_changelist")).content.decode()
-    assert "No run is saved yet" in page and f'<a href="{PAGE}">overview</a>' in page
-
-
-def test_the_admin_start_page_does_not_repeat_the_dashboard(built, demo, admin_client):  # noqa: F811
-    page = admin_client.get("/admin/").content.decode()
-    assert "All CRM tables" in page and reverse("admin:crm_company_changelist") in page
-    assert "Rank and draft" not in page

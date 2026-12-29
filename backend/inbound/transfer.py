@@ -56,9 +56,16 @@ def _read(line: str) -> tuple[dict, datetime]:
     return row, created_at
 
 
+def deletion_note(submission_key: str) -> str:
+    """Written into the log when staff delete a request, so that it is not collected again."""
+    return f"Deleted request {submission_key}"
+
+
 @transaction.atomic
 def import_lines(lines) -> dict:
     """Add new leads with one task each. Leads already here are kept as they are."""
+    from django.contrib.admin.models import DELETION, LogEntry  # The public site has no admin.
+
     *lines, last = [line for line in lines if line.strip()] or [""]
     if last.strip() != json.dumps({"leads": len(lines)}):
         raise TransferProblem("The transfer is empty or cut off. Nothing imported.")
@@ -68,6 +75,10 @@ def import_lines(lines) -> dict:
             row, created_at = _read(line)
             if created_at < expiry(keep_days()):
                 counts["expired"] = counts.get("expired", 0) + 1
+                continue
+            note = deletion_note(row["submission_key"])
+            if LogEntry.objects.filter(action_flag=DELETION, change_message=note).exists():
+                counts["deleted here"] = counts.get("deleted here", 0) + 1
                 continue
             known = Lead.objects.filter(submission_key=row["submission_key"]).exists()
             lead = save_submission(row)

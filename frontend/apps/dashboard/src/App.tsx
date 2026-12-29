@@ -1,3 +1,4 @@
+import { CampaignPage } from "./pages/CampaignPage";
 import { CreativePage } from "./pages/CreativePage";
 import { CreativesPage } from "./pages/CreativesPage";
 import { DraftPage } from "./pages/DraftPage";
@@ -15,6 +16,8 @@ export function App() {
   switch (route.page) {
     case "overview":
       return <OverviewPage />;
+    case "campaign":
+      return <CampaignPage campaign={route.campaign} />;
     case "leads":
       return <LeadsPage />;
     case "run":

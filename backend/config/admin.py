@@ -1,28 +1,41 @@
-"""The CRM's start page: the list of tables, with an overview while no dashboard is built."""
+"""The admin site. The dashboard has replaced most of its pages, and their addresses lead there.
+
+Without a built dashboard, the start page shows the same numbers above the list of tables.
+"""
+
+from functools import wraps
 
 from django.contrib import admin
 from django.contrib.admin.apps import AdminConfig
 from django.shortcuts import redirect
 from django.urls import path, reverse
 
-from crm.language import t, t_lazy, translate_admin_names, translate_model_names
+from crm.language import translate_admin_names, translate_model_names
 
 
 class OverviewSite(admin.AdminSite):
-    site_header = t_lazy("Growth engine CRM (simulation only)")
-    site_title = t_lazy("Growth engine CRM")
+    site_header = "Growth Engine CRM"
+    site_title = "Growth Engine CRM"
     index_template = "planning/overview.html"
     enable_nav_sidebar = False  # Every page has the six sections instead. The start page has all.
 
+    def admin_view(self, view, cacheable=False):
+        """One place for each thing: a page that the dashboard has leads there."""
+        inner = super().admin_view(view, cacheable)
+
+        @wraps(inner)
+        def moved(request, *args, **kwargs):
+            from planning.moved import new_address  # Needs the models.
+
+            if self.has_permission(request) and (address := new_address(request)):
+                return redirect(address)
+            return inner(request, *args, **kwargs)
+
+        return moved
+
     def index(self, request, extra_context=None):
-        from planning.navigation import is_built  # Needs the settings.
         from planning.overview import overview  # Needs the models, which load after this module.
 
-        if is_built():  # The dashboard is the overview, so the tables are enough here.
-            context = {"title": t("All CRM tables"), **(extra_context or {})}
-            response = super().index(request, context)
-            response.template_name = "admin/index.html"
-            return response
         context = {"overview": overview(request.user), **(extra_context or {})}
         return super().index(request, context)
 

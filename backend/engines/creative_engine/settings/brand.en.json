@@ -1,0 +1,12 @@
+{
+  "cta": "Compare costs for your team",
+  "ctas": {"Work out your lunch budget": ["CFO"], "Work out the team benefit": ["HR"]},
+  "personas": {
+    "Office Manager": "Orders no longer pass across one single desk.",
+    "CFO": "You decide which share the company pays.",
+    "HR": "Lunch that everyone on the team picks for themselves.",
+    "Facility Manager": "The cooking does not happen in your office.",
+    "Managing Director": "You set the share that the company pays.",
+    "Procurement": "The price range is known beforehand: {price} per meal."
+  }
+}

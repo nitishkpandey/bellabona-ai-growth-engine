@@ -1,9 +1,10 @@
-"""Saved runs and their employers for the dashboard, as JSON. It only reads.
+"""Saved runs and their employers for the dashboard, as JSON.
 
 GET /api/v1/leads/                      the newest saved runs with what each one produced
 GET /api/v1/leads/<run>/                one run and its employers
 GET /api/v1/leads/<run>/export/         the same run as CSV
 GET /api/v1/leads/<run>/<result>/       one employer with evidence, reasons and missing facts
+POST /api/v1/contacts/<contact>/erase/  user=<the "user" of the page>
 
 Every answer also has "user", "name", "sections" and "logout_url", as in campaigns.py. All of it
 comes from the saved run, which never changes. Only the numbers of drafts and contacts are those of
@@ -14,16 +15,19 @@ without the right to see runs or employers, 404 for a run or employer that does 
 from urllib.parse import urlencode
 from uuid import UUID
 
+from django.contrib.admin.models import DELETION, LogEntry
+from django.db import transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.urls import reverse
 
+from crm.contacts import person_key
 from crm.history import with_counts
 from crm.language import t, word
-from crm.models import CampaignRun, DataClass, ScoreResult
+from crm.models import CampaignRun, Contact, DataClass, ScoreResult
 from discovery.models import ResearchRank
 from engines.lead_engine.export import run_to_csv
 
-from .staff import answers, frame, may, staff_reads, web_link
+from .staff import answers, frame, may, staff_reads, staff_writes, web_link
 
 NEWEST = 100
 SEE_RUNS = "crm.view_campaignrun"
@@ -31,6 +35,7 @@ SEE_EMPLOYERS = "crm.view_scoreresult"
 SEE_ORDER = "discovery.view_researchrank"
 SEE_DRAFTS = "outreach.view_draft"
 SEE_CONTACTS = "crm.view_contact"
+ERASE = "crm.delete_contact"
 
 
 @staff_reads(SEE_RUNS)
@@ -59,6 +64,7 @@ def run_detail(request: HttpRequest, run: UUID) -> JsonResponse:
             **frame(request.user),
             "run": _run(saved, request.user),
             "warning": t(saved.coverage_warning),
+            "settings": _settings(saved.settings),
             "employers": [_row(result, may_see_order) for result in results],
         }
     )
@@ -75,6 +81,7 @@ def employer(request: HttpRequest, run: UUID, result: int) -> JsonResponse:
     return JsonResponse(
         {
             **frame(user),
+            "may_erase": may(user, SEE_CONTACTS) and may(user, ERASE),
             "run": _run(saved, user),
             "employer": {
                 **_row(found, may_see_order),
@@ -100,7 +107,7 @@ def employer(request: HttpRequest, run: UUID, result: int) -> JsonResponse:
                 ).count()
                 if may(user, SEE_DRAFTS)
                 else None,
-                "contacts": found.site.company.contacts.count()
+                "contacts": [_contact(row) for row in found.site.company.contacts.all()]
                 if may(user, SEE_CONTACTS)
                 else None,
                 "links": _employer_links(found, saved, user),
@@ -120,8 +127,56 @@ def export(request: HttpRequest, run: UUID) -> HttpResponse:
     return answer
 
 
+@staff_writes(SEE_CONTACTS, ERASE)
+def erase_contact(request: HttpRequest, contact: int) -> JsonResponse:
+    """Deletes the person. Only a fingerprint stays, so that no later research restores them."""
+    with transaction.atomic():
+        found = Contact.objects.filter(pk=contact).first()
+        if not found:
+            return _missing("This contact does not exist any more.")
+        # The same person may be on file with another role or spelling.
+        person = person_key(found.name)
+        rows = [row for row in found.company.contacts.all() if person_key(row.name) == person]
+        LogEntry.objects.log_actions(
+            str(request.user.pk),
+            Contact.objects.filter(pk__in=[row.pk for row in rows]),
+            DELETION,
+            "Erased on the dashboard",
+        )
+        for row in rows:
+            row.delete()
+    return JsonResponse({"status": "erased"})
+
+
 def _missing(text: str) -> JsonResponse:
     return JsonResponse({"error": t(text)}, status=404)
+
+
+def _contact(row: Contact) -> dict:
+    return {
+        "id": row.pk,
+        "name": row.name,
+        "role": row.role,
+        "confirmed": row.lunch_authority == Contact.Authority.CONFIRMED,
+        "source": web_link(row.source_url),
+        "checked_on": row.checked_on.isoformat(),
+    }
+
+
+def _settings(used: dict) -> list[dict]:
+    """What the run was made with, in words."""
+    most = used.get("max_employees_at_site")
+    least = used.get("min_employees_at_site")
+    staff = f"{least} to {most}" if most else f"at least {least}"
+    rows = [
+        ("City", used["city"]),
+        ("Region", used.get("region", "")),
+        ("Persona", used["persona"]),
+        ("Employees at the office", t(staff)),
+        ("Industries", ", ".join(t(name) for name in used.get("industries", []))),
+        ("Buying signals", ", ".join(t(n.replace("_", " ")) for n in used.get("signal_types", []))),
+    ]
+    return [{"name": t(name), "value": value} for name, value in rows if value]
 
 
 def _rank(result: ScoreResult) -> ResearchRank | None:
@@ -151,7 +206,6 @@ def _run(run, user) -> dict:
             "export": reverse("api-run-export", args=[run.pk])
             if employers and may(user, SEE_CONTACTS)
             else None,
-            "record": reverse("admin:crm_campaignrun_change", args=[run.pk]),
         },
     }
 
@@ -202,9 +256,6 @@ def _evidence(item: dict) -> dict:
 
 def _employer_links(result: ScoreResult, run: CampaignRun, user) -> dict:
     drafts = urlencode({"employer": result.site_id, "persona": run.settings["persona"]})
-    company = reverse("admin:crm_company_change", args=[result.site.company_id])
     return {
         "drafts": f"{reverse('dashboard-outreach')}?{drafts}" if may(user, SEE_DRAFTS) else None,
-        "company": company if may(user, "crm.view_company") else None,
-        "record": reverse("admin:crm_scoreresult_change", args=[result.pk]),
     }

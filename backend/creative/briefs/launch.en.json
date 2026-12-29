@@ -1,0 +1,447 @@
+{
+  "batch": "launch-1-en",
+  "stories": [
+    {
+      "language": "en",
+      "story": "bestellzettel",
+      "persona": "Office Manager",
+      "angle": "Collecting the orders",
+      "hook": "One without onions. Two changed their minds.",
+      "layout": "notes",
+      "theme": "pink",
+      "facts": [
+        "choice",
+        "browser",
+        "price"
+      ],
+      "scene": {
+        "notes": [
+          "No onions for me",
+          "Make that pasta!",
+          "Can I get it vegan?",
+          "Extra spicy please",
+          "Who is paying?",
+          "Working from home",
+          "Same as yesterday",
+          "Brought my own"
+        ],
+        "question": "And who collects all of that?"
+      },
+      "creatives": [
+        {
+          "creative_id": "NUE-01-STATIC-EN",
+          "format": "static",
+          "platform": "meta"
+        },
+        {
+          "creative_id": "NUE-01-CAROUSEL-EN",
+          "format": "carousel",
+          "platform": "linkedin"
+        },
+        {
+          "creative_id": "NUE-01-VIDEO-EN",
+          "format": "video",
+          "platform": "meta"
+        }
+      ]
+    },
+    {
+      "language": "en",
+      "story": "bauplan",
+      "persona": "CFO",
+      "angle": "A canteen without building work",
+      "hook": "A canteen that nobody has to build.",
+      "layout": "plan",
+      "theme": "green",
+      "facts": [
+        "kitchen",
+        "choice",
+        "price"
+      ],
+      "scene": {
+        "rooms": [
+          "Kitchen",
+          "Cold store",
+          "Dishwashing",
+          "Storage",
+          "Ventilation",
+          "Lockers"
+        ],
+        "table": "Your table",
+        "need": "All of this belongs to a canteen of your own.",
+        "contrast": "All you keep is the table."
+      },
+      "creatives": [
+        {
+          "creative_id": "NUE-02-STATIC-EN",
+          "format": "static",
+          "platform": "linkedin"
+        },
+        {
+          "creative_id": "NUE-02-CAROUSEL-EN",
+          "format": "carousel",
+          "platform": "meta"
+        },
+        {
+          "creative_id": "NUE-02-VIDEO-EN",
+          "format": "video",
+          "platform": "linkedin"
+        }
+      ]
+    },
+    {
+      "language": "en",
+      "story": "mikrowelle",
+      "persona": "HR",
+      "angle": "A break spent queueing",
+      "hook": "The microwave is doing overtime again.",
+      "layout": "queue",
+      "theme": "lime",
+      "facts": [
+        "kitchen",
+        "choice",
+        "price"
+      ],
+      "scene": {
+        "queue": [
+          "Lentils, day two",
+          "Pasta bake",
+          "Sunday’s leftovers",
+          "Mum’s soup",
+          "Curry, hot",
+          "Another bake"
+        ],
+        "clock": "12:47",
+        "wait": "Four more boxes to go before yours.",
+        "question": "What if nobody had to cook ahead?"
+      },
+      "creatives": [
+        {
+          "creative_id": "NUE-03-STATIC-EN",
+          "format": "static",
+          "platform": "meta"
+        },
+        {
+          "creative_id": "NUE-03-CAROUSEL-EN",
+          "format": "carousel",
+          "platform": "linkedin"
+        },
+        {
+          "creative_id": "NUE-03-VIDEO-EN",
+          "format": "video",
+          "platform": "meta"
+        }
+      ]
+    },
+    {
+      "language": "en",
+      "story": "gewerbegebiet",
+      "persona": "Office Manager",
+      "angle": "A location without lunch",
+      "hook": "The business park has everything. Except lunch.",
+      "layout": "map",
+      "theme": "cream",
+      "facts": [
+        "kitchen",
+        "choice",
+        "price"
+      ],
+      "scene": {
+        "places": [
+          "Tyres",
+          "Tiles",
+          "DIY store",
+          "Car dealer",
+          "Warehouse",
+          "Carpets",
+          "Car wash",
+          "Kitchen studio"
+        ],
+        "here": "Your office",
+        "search": "Lunch",
+        "result": "No results",
+        "question": "Not even the kitchen studio cooks.",
+        "answer": "A good lunch needs no snack bar next door."
+      },
+      "creatives": [
+        {
+          "creative_id": "NUE-04-STATIC-EN",
+          "format": "static",
+          "platform": "linkedin"
+        },
+        {
+          "creative_id": "NUE-04-CAROUSEL-EN",
+          "format": "carousel",
+          "platform": "meta"
+        },
+        {
+          "creative_id": "NUE-04-VIDEO-EN",
+          "format": "video",
+          "platform": "linkedin"
+        }
+      ]
+    },
+    {
+      "language": "en",
+      "story": "umzug",
+      "persona": "Office Manager",
+      "angle": "Moving to a new office",
+      "hook": "New office. So where do we eat?",
+      "layout": "boxes",
+      "theme": "yellow",
+      "facts": [
+        "choice",
+        "browser",
+        "price"
+      ],
+      "scene": {
+        "boxes": [
+          "Monitors",
+          "Plants",
+          "Coffee machine",
+          "Cables, a mess",
+          "Folders"
+        ],
+        "lunch": "Lunch",
+        "question": "Got everything?",
+        "missing": "Almost everything.",
+        "answer": "Lunch belongs on the moving list too."
+      },
+      "creatives": [
+        {
+          "creative_id": "NUE-05-STATIC-EN",
+          "format": "static",
+          "platform": "meta"
+        },
+        {
+          "creative_id": "NUE-05-CAROUSEL-EN",
+          "format": "carousel",
+          "platform": "linkedin"
+        },
+        {
+          "creative_id": "NUE-05-VIDEO-EN",
+          "format": "video",
+          "platform": "meta"
+        }
+      ]
+    },
+    {
+      "language": "en",
+      "story": "obstkorb",
+      "persona": "HR",
+      "angle": "A perk for job ads",
+      "hook": "Every job ad already has the fruit basket.",
+      "layout": "fruit",
+      "theme": "rose",
+      "cta": "Work out the team benefit",
+      "facts": [
+        "choice",
+        "kitchen",
+        "price"
+      ],
+      "scene": {
+        "advert": "We offer",
+        "perks": [
+          "Flat hierarchies",
+          "Modern offices",
+          "A nice team",
+          "Table football",
+          "Fruit basket"
+        ],
+        "tag": "The usual perk",
+        "question": "And what is for lunch?",
+        "answer": "That can be a perk too."
+      },
+      "creatives": [
+        {
+          "creative_id": "NUE-06-STATIC-EN",
+          "format": "static",
+          "platform": "linkedin"
+        },
+        {
+          "creative_id": "NUE-06-CAROUSEL-EN",
+          "format": "carousel",
+          "platform": "meta"
+        },
+        {
+          "creative_id": "NUE-06-VIDEO-EN",
+          "format": "video",
+          "platform": "linkedin"
+        }
+      ]
+    },
+    {
+      "language": "en",
+      "story": "kalender",
+      "persona": "Office Manager",
+      "angle": "Short breaks between meetings",
+      "hook": "Lunch break: declined, next meeting.",
+      "layout": "calendar",
+      "theme": "cream",
+      "facts": [
+        "browser",
+        "choice",
+        "price"
+      ],
+      "scene": {
+        "meetings": [
+          "Weekly catch-up",
+          "Quick update",
+          "Budget round",
+          "Another update",
+          "Alignment",
+          "Week planning"
+        ],
+        "lunch": "Lunch break",
+        "replies": [
+          "Next meeting",
+          "One more meeting"
+        ],
+        "gap": "That was the break.",
+        "answer": "Short break? Then skip the shopping trip."
+      },
+      "creatives": [
+        {
+          "creative_id": "NUE-07-STATIC-EN",
+          "format": "static",
+          "platform": "meta"
+        },
+        {
+          "creative_id": "NUE-07-CAROUSEL-EN",
+          "format": "carousel",
+          "platform": "linkedin"
+        },
+        {
+          "creative_id": "NUE-07-VIDEO-EN",
+          "format": "video",
+          "platform": "meta"
+        }
+      ]
+    },
+    {
+      "language": "en",
+      "story": "regen",
+      "persona": "HR",
+      "angle": "Bad weather",
+      "hook": "It is raining. The snack bar is ten minutes away.",
+      "layout": "rain",
+      "theme": "green",
+      "facts": [
+        "choice",
+        "kitchen",
+        "price"
+      ],
+      "scene": {
+        "thoughts": [
+          "Who has the umbrella?",
+          "Can you bring me something?",
+          "Biscuits it is."
+        ],
+        "way": "Out in the rain. Back with a soggy bag.",
+        "answer": "Stay inside. Eat well anyway."
+      },
+      "creatives": [
+        {
+          "creative_id": "NUE-08-STATIC-EN",
+          "format": "static",
+          "platform": "linkedin"
+        },
+        {
+          "creative_id": "NUE-08-CAROUSEL-EN",
+          "format": "carousel",
+          "platform": "meta"
+        },
+        {
+          "creative_id": "NUE-08-VIDEO-EN",
+          "format": "video",
+          "platform": "linkedin"
+        }
+      ]
+    },
+    {
+      "language": "en",
+      "story": "quittungen",
+      "persona": "CFO",
+      "angle": "Scattered receipts",
+      "hook": "Every receipt tells of a different lunch.",
+      "layout": "receipt",
+      "theme": "wine",
+      "cta": "Work out your lunch budget",
+      "facts": [
+        "choice",
+        "browser",
+        "price"
+      ],
+      "scene": {
+        "receipts": [
+          "Bakery, cash",
+          "Supermarket",
+          "Snack bar, no date",
+          "Takeaway",
+          "Coffee and cake",
+          "Illegible"
+        ],
+        "total": "Total: still open",
+        "question": "And who sorts all of that out?",
+        "answer": "One price range per meal instead of a pile of receipts."
+      },
+      "creatives": [
+        {
+          "creative_id": "NUE-09-STATIC-EN",
+          "format": "static",
+          "platform": "meta"
+        },
+        {
+          "creative_id": "NUE-09-CAROUSEL-EN",
+          "format": "carousel",
+          "platform": "linkedin"
+        },
+        {
+          "creative_id": "NUE-09-VIDEO-EN",
+          "format": "video",
+          "platform": "meta"
+        }
+      ]
+    },
+    {
+      "language": "en",
+      "story": "ein_tisch",
+      "persona": "HR",
+      "angle": "Different tastes",
+      "hook": "Four tastes. One table.",
+      "layout": "table",
+      "theme": "lime",
+      "facts": [
+        "choice",
+        "browser",
+        "price"
+      ],
+      "scene": {
+        "wishes": [
+          "Vegan today",
+          "With rice please",
+          "Lots of veg",
+          "No rice please"
+        ],
+        "answer": "Nobody has to agree."
+      },
+      "creatives": [
+        {
+          "creative_id": "NUE-10-STATIC-EN",
+          "format": "static",
+          "platform": "linkedin"
+        },
+        {
+          "creative_id": "NUE-10-CAROUSEL-EN",
+          "format": "carousel",
+          "platform": "meta"
+        },
+        {
+          "creative_id": "NUE-10-VIDEO-EN",
+          "format": "video",
+          "platform": "linkedin"
+        }
+      ]
+    }
+  ]
+}

@@ -11,7 +11,7 @@ from crm.models import CampaignRun, Company, ScoreResult, Site
 from tests.integration.test_campaign_api import stored
 from tests.integration.test_dashboard import built  # noqa: F401
 from tests.integration.test_launch_plan import scored  # noqa: F401
-from tests.integration.test_operator_actions import demo, refresh, save_campaign  # noqa: F401
+from tests.integration.test_operator_actions import filled, refresh, save_campaign  # noqa: F401
 from tests.integration.test_voice_page import speech_tools  # noqa: F401
 
 LIST = "/api/v1/leads/"
@@ -30,57 +30,58 @@ def employer(client, name):
     return answer.json()["employer"]
 
 
-def test_the_list_shows_what_each_run_produced(demo, admin_client, settings):  # noqa: F811
-    settings.ALLOW_PREVIEWS = True
+def test_the_list_shows_what_each_run_produced(filled, admin_client, settings):  # noqa: F811
     first = CampaignRun.objects.get()
-    save_campaign(admin_client, demo, persona="CFO")
-    refresh(admin_client, demo)
+    save_campaign(admin_client, filled, persona="CFO")
+    refresh(admin_client, filled)
     answer = admin_client.get(LIST).json()
     cfo, hr = answer["runs"]
     assert (answer["total"], hr["id"]) == (2, str(first.pk))
     names = ("city", "persona", "companies", "ready", "qualified", "drafts", "approved")
-    assert [hr[name] for name in names] == ["Nürnberg", "HR", 5, 3, 0, 12, 0]
-    assert [cfo[name] for name in names] == ["Nürnberg", "CFO", 5, 3, 0, 6, 0]
-    assert hr["synthetic"] is True and hr["ranked"] is True and hr["campaign"] == demo.pk
+    assert [hr[name] for name in names] == ["Nürnberg", "HR", 5, 3, 0, 18, 0]
+    assert [cfo[name] for name in names] == ["Nürnberg", "CFO", 5, 3, 0, 18, 0]
+    assert hr["synthetic"] is True and hr["ranked"] is True and hr["campaign"] == filled.pk
 
 
-def test_a_run_lists_its_employers_in_research_order(demo, admin_client):  # noqa: F811
+def test_a_run_lists_its_employers_in_research_order(filled, admin_client):  # noqa: F811
     answer = admin_client.get(addresses()[1]).json()
     rows = [(row["name"], row["state"]) for row in answer["employers"]]
     assert rows == [
-        ("Demo Ahorn Software GmbH", "ready"),
-        ("Demo Celesta Medien GmbH", "ready"),
-        ("Demo Birke Beratung GmbH", "ready"),
-        ("Demo Distel Finanz AG", "incomplete"),
-        ("Demo Erle Pharma GmbH", "rejected"),
+        ("Example Ahorn Software GmbH", "ready"),
+        ("Example Celesta Medien GmbH", "ready"),
+        ("Example Birke Beratung GmbH", "ready"),
+        ("Example Distel Finanz AG", "incomplete"),
+        ("Example Erle Pharma GmbH", "rejected"),
     ]
     assert answer["employers"][3]["missing"].startswith("site headcount")
 
 
-def test_an_employer_has_evidence_reasons_and_missing_facts(built, demo, admin_client):  # noqa: F811
-    ready = employer(admin_client, "Demo Ahorn Software GmbH")
+def test_an_employer_has_evidence_reasons_and_missing_facts(built, filled, admin_client):  # noqa: F811
+    ready = employer(admin_client, "Example Ahorn Software GmbH")
     assert (ready["state"], ready["qualified"], ready["score"]) == ("ready", False, 0)
     assert "Staff at this site is unknown" in ready["eligibility_reasons"][0]
     assert ready["missing"] == "on-site attendance; buyer authority"
     assert {factor["max"] for factor in ready["factors"]} == {10, 15, 20, 25}
-    source = "https://example.com/demo-ahorn/canteen"
+    source = "https://example.com/example-ahorn/canteen"
     (canteen,) = [item for item in ready["evidence"] if item["source"] == source]
     assert (canteen["value"], canteen["confidence"]) == ("no", "reported")
-    assert (ready["drafts"], ready["contacts"]) == (6, 1)
+    assert ready["drafts"] == 6
+    (person,) = ready["contacts"]
+    assert (person["role"], person["confirmed"]) == ("Personalleiterin", False)
     for address in ready["links"].values():
         assert admin_client.get(address).status_code == 200
-    assert "site headcount" in employer(admin_client, "Demo Distel Finanz AG")["missing"]
+    assert "site headcount" in employer(admin_client, "Example Distel Finanz AG")["missing"]
 
 
-def test_an_office_without_a_place_in_the_order_comes_last(demo, admin_client):  # noqa: F811
+def test_an_office_without_a_place_in_the_order_comes_last(filled, admin_client):  # noqa: F811
     company = Company.objects.create(company_id="by-hand", name="Von Hand", data_class="research")
     near = Site.objects.filter(city="Nürnberg").values("city", "search_city", "data_class")[0]
     Site.objects.create(site_id="by-hand", company=company, **near)
-    refresh(admin_client, demo)
+    refresh(admin_client, filled)
     newest = admin_client.get(LIST).json()["runs"][0]
     rows = admin_client.get(f"{LIST}{newest['id']}/").json()["employers"]
     assert [row["state"] for row in rows][-2:] == ["rejected", None]
-    assert rows[0]["name"] == "Demo Ahorn Software GmbH"
+    assert rows[0]["name"] == "Example Ahorn Software GmbH"
 
 
 def test_a_source_that_is_no_web_address_is_not_a_link():
@@ -92,7 +93,7 @@ def test_a_source_that_is_no_web_address_is_not_a_link():
     assert _evidence({**item, "source_url": "HTTPS://a.example"})["source"] == "HTTPS://a.example"
 
 
-def test_only_staff_with_the_right_can_read_it(demo, client):  # noqa: F811
+def test_only_staff_with_the_right_can_read_it(filled, client):  # noqa: F811
     runs, run, one = addresses()
     for address in (runs, run, one):
         assert client.get(address).status_code == 401
@@ -111,11 +112,10 @@ def test_only_staff_with_the_right_can_read_it(demo, client):  # noqa: F811
     answer = client.get(one).json()["employer"]
     hidden = ("state", "missing", "research", "drafts", "contacts")
     assert {answer[name] for name in hidden} == {None}
-    assert answer["links"]["drafts"] is None and answer["links"]["company"] is None
-    assert client.get(answer["links"]["record"]).status_code == 200
+    assert answer["links"]["drafts"] is None
 
 
-def test_unknown_runs_and_employers_of_other_runs_are_not_found(demo, admin_client):  # noqa: F811
+def test_unknown_runs_and_employers_of_other_runs_are_not_found(filled, admin_client):  # noqa: F811
     _, run, one = addresses()
     result = one.rstrip("/").rsplit("/", 1)[1]
     assert admin_client.get(f"{LIST}{uuid4()}/").status_code == 404
@@ -124,7 +124,7 @@ def test_unknown_runs_and_employers_of_other_runs_are_not_found(demo, admin_clie
 
 
 @pytest.mark.parametrize("method", ["post", "put", "patch", "delete"])
-def test_it_accepts_no_writing(demo, admin_user, method):  # noqa: F811
+def test_it_accepts_no_writing(filled, admin_user, method):  # noqa: F811
     browser = Client(enforce_csrf_checks=True)
     browser.force_login(admin_user)
     before = stored()
@@ -158,7 +158,7 @@ def test_the_public_calculator_does_not_have_it(admin_client):
     assert admin_client.get(LIST).status_code == 404
 
 
-def test_the_pages_exist_for_staff_only(demo, admin_client, client, settings, tmp_path):  # noqa: F811
+def test_the_pages_exist_for_staff_only(filled, admin_client, client, settings, tmp_path):  # noqa: F811
     settings.DASHBOARD_DIST = tmp_path
     (tmp_path / "index.html").write_text("<html><head></head></html>")
     for address in addresses():

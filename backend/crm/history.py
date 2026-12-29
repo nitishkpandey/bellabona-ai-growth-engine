@@ -4,6 +4,7 @@ from django.db.models import Count, Exists, OuterRef, QuerySet, Subquery
 from django.db.models.functions import Coalesce
 
 from .models import CampaignRun, ScoreResult
+from .safety import EXAMPLE
 
 
 def _number(rows, of: str) -> Coalesce:
@@ -23,5 +24,5 @@ def with_counts(runs: QuerySet[CampaignRun]) -> QuerySet[CampaignRun]:
         draft_count=_number(drafts, "drafts"),
         approved_count=_number(drafts.filter(drafts__status="approved"), "drafts"),
         ranked=Exists(results.filter(research_rank__isnull=False)),
-        invented=Exists(results.filter(site_ref__startswith="demo-")),
+        invented=Exists(results.filter(site_ref__startswith=EXAMPLE)),
     )

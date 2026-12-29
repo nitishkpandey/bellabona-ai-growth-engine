@@ -10,7 +10,7 @@ const COLUMNS: Text[] = [
   "Employers",
   "Research-ready",
   "Qualified",
-  "Drafts",
+  "New drafts",
 ];
 
 export function RunsTable({ runs }: { runs: Run[] }) {
@@ -30,10 +30,14 @@ export function RunsTable({ runs }: { runs: Run[] }) {
         {runs.map((run) => (
           <tr role="row" key={run.id}>
             <th role="rowheader" scope="row">
-              <a href={run.companies === null ? run.links.record : runUrl(run.id)}>
-                {run.city}, {run.persona}
-              </a>
-              {run.synthetic && <small>{t("Invented demo data")}</small>}
+              {run.companies === null ? (
+                `${run.city}, ${run.persona}`
+              ) : (
+                <a href={runUrl(run.id)}>
+                  {run.city}, {run.persona}
+                </a>
+              )}
+              {run.synthetic && <small>{t("Invented examples")}</small>}
             </th>
             <td role="cell" data-label={t("Saved")}>
               {savedAt(run.saved_at)}
@@ -47,7 +51,7 @@ export function RunsTable({ runs }: { runs: Run[] }) {
             <td role="cell" data-label={t("Qualified")}>
               {shown(run.qualified)}
             </td>
-            <td role="cell" data-label={t("Drafts")}>
+            <td role="cell" data-label={t("New drafts")}>
               {shown(run.drafts)}
               {!!run.drafts && (
                 <small>{t("{number} approved", { number: run.approved })}</small>

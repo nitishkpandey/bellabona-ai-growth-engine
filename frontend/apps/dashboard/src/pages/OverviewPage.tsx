@@ -65,7 +65,7 @@ export function OverviewPage() {
                 <h1>{t("Overview")}</h1>
                 <p>
                   {overview.may_see_campaigns
-                    ? t("There is no campaign yet. Import one with the command manage.py import_campaign.")
+                    ? t("There is no campaign yet. Start the app again: it creates one.")
                     : t(
                         "Your account may not open campaigns. Ask an administrator for the right to view them.",
                       )}

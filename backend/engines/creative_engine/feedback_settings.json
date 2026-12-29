@@ -1,7 +1,7 @@
 {
   "note": "Assumptions for the demonstration, not agreed with Bella&Bona. Change them here, no code is needed.",
   "groups": {
-    "same": ["platform", "persona", "format"],
+    "same": ["platform", "persona", "format", "language"],
     "note": "Only ads that share these values and the same reporting periods are compared. The persona stands for the audience."
   },
   "minimum": {"impressions": 5000, "clicks": 50, "leads": 5},

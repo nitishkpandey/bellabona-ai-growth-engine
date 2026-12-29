@@ -26,6 +26,12 @@ def without_a_built_dashboard(settings, tmp_path_factory):
     settings.DASHBOARD_DIST = tmp_path_factory.getbasetemp() / "no-dashboard"
 
 
+@pytest.fixture(autouse=True)
+def without_the_launch_ads(settings):
+    """Drawing all 60 takes two minutes. A test that needs ads names a few of its own."""
+    settings.LAUNCH_ADS = {}
+
+
 @pytest.fixture
 def config():
     """The shipped campaign for an office manager, as the test companies' contacts are."""

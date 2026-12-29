@@ -13,7 +13,7 @@ from pathlib import Path
 
 from core.llm.local_model import ModelProblem, ask_model
 from creative.models import CreativeVersion, PerformanceResult
-from engines.creative_engine.copywriter import Creative, check_copy, check_spelling
+from engines.creative_engine.copywriter import Creative, check_copy, check_spelling, usual_cta
 from engines.creative_engine.copywriter import load_settings as load_creative_settings
 from engines.creative_engine.results import visible_content
 
@@ -67,9 +67,13 @@ def choose_variables(row: dict, settings: dict) -> list[str]:
 def suggest_hooks(ad: Creative, ai: dict, settings: dict) -> list[str]:
     """Ask the model on this computer. Its answer is untrusted text."""
     limits = settings["model"]
-    user = f"Idee: {ad.angle}\nBisherige Überschrift: {ad.hook}\nZielgruppe: {ad.persona}\n"
-    user += f"Schreibe {limits['suggestions']} andere Überschriften."
-    system = (HERE / "hook_prompt_de.txt").read_text(encoding="utf-8")
+    if ad.language == "en":
+        user = f"Idea: {ad.angle}\nCurrent headline: {ad.hook}\nAudience: {ad.persona}\n"
+        user += f"Write {limits['suggestions']} other headlines."
+    else:
+        user = f"Idee: {ad.angle}\nBisherige Überschrift: {ad.hook}\nZielgruppe: {ad.persona}\n"
+        user += f"Schreibe {limits['suggestions']} andere Überschriften."
+    system = (HERE / f"hook_prompt_{ad.language}.txt").read_text(encoding="utf-8")
     try:
         hooks = json.loads(ask_model(ai, system, user, SCHEMA, 400, limits["timeout_s"]))["hooks"]
     except (ValueError, TypeError, KeyError) as error:
@@ -92,9 +96,9 @@ def check_hook(
     return reasons
 
 
-def _written_hooks(story: str) -> list[str]:
+def _written_hooks(story: str, language: str) -> list[str]:
     catalog = json.loads((HERE / "hooks.json").read_text(encoding="utf-8"))
-    return catalog["stories"].get(story, [])
+    return catalog["stories" if language == "de" else f"stories_{language}"].get(story, [])
 
 
 def _written_version(version: CreativeVersion) -> bool:
@@ -104,7 +108,7 @@ def _written_version(version: CreativeVersion) -> bool:
             # Older experiments recorded the source only in the report.
             return version.experiment.get("hook_source") != "model" and version.content[
                 "hook"
-            ] in _written_hooks(version.story)
+            ] in _written_hooks(version.story, version.language)
         version = version.parent
     return True
 
@@ -119,7 +123,7 @@ def _find_hook(
     notes: list[str],
 ) -> tuple[str, str, str | None] | None:
     """The first usable hook and where it comes from. The written list is the fallback."""
-    sources = [("written", "written alternative", lambda: _written_hooks(ad.story))]
+    sources = [("written", "written alternative", lambda: _written_hooks(ad.story, ad.language))]
     if use_model:
         model = campaign["ai"]["model"]
         sources.insert(
@@ -172,10 +176,13 @@ def _new_value(
     family = CreativeVersion.objects.filter(
         story=parent.story, format=parent.format, platform=parent.platform, persona=parent.persona
     )
-    used = {version.content[variable].casefold() for version in family}
+    used = {v.content[variable].casefold() for v in family if v.language == parent.language}
     if variable == "hook":
         return _find_hook(ad, used, campaign, companies, **options)
-    allowed = [campaign["offer"]["cta"], *load_creative_settings("brand")["ctas"]]
+    allowed = [
+        usual_cta(ad.language, campaign["offer"]["cta"]),
+        *load_creative_settings("brand", ad.language)["ctas"],
+    ]
     for cta in allowed:
         if cta.casefold() not in used and not check_copy(replace(ad, cta=cta), campaign, companies):
             return cta, "configured call to action", None
@@ -184,9 +191,10 @@ def _new_value(
 
 def _renew(parent: CreativeVersion, campaign: dict) -> Creative | None:
     """The same ad with today's price, button and approved wording, or None if nothing differs."""
-    ad, brand = _as_creative(parent), load_creative_settings("brand")
+    ad = _as_creative(parent)
+    brand = load_creative_settings("brand", ad.language)
     if ad.persona not in brand["ctas"].get(ad.cta, []):
-        ad = replace(ad, cta=campaign["offer"]["cta"])
+        ad = replace(ad, cta=usual_cta(ad.language, campaign["offer"]["cta"]))
     return None if visible_content(ad, campaign) == parent.content else ad
 
 
@@ -300,6 +308,7 @@ def plan_next_batch(
 def _story(ad: Creative, key: str, experiment: dict) -> dict:
     """One ad in the form of a brief."""
     return {
+        **({} if ad.language == "de" else {"language": ad.language}),
         **{k: getattr(ad, k) for k in ("story", "persona", "angle", "hook", "cta")},
         **{k: getattr(ad, k) for k in ("layout", "theme", "facts", "scene")},
         "creatives": [

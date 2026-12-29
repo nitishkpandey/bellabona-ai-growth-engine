@@ -72,7 +72,7 @@ def dashboard(operator, browser):  # noqa: F811
 
 def test_a_known_answer_is_what_the_page_shows(dashboard):
     dashboard.open()
-    assert (dashboard.heading(), dashboard.numbers()) == ("Nürnberg, HR", (5, 3, 0, 12))
+    assert (dashboard.heading(), dashboard.numbers()) == ("Nürnberg, HR", (5, 3, 0, 18))
     dashboard.answer_with(
         dashboard.changed(
             city="Musterstadt",
@@ -127,11 +127,11 @@ def test_a_failure_offers_another_try(dashboard, fault):
     dashboard.page.unroute(API)
     dashboard.page.get_by_role("button", name="Try again").click()
     dashboard.page.get_by_text(CHECKED).wait_for()
-    assert dashboard.numbers() == (5, 3, 0, 12)
+    assert dashboard.numbers() == (5, 3, 0, 18)
     dashboard.page.route(API, answers[fault])  # Later the numbers stay, and say how old they are.
     dashboard.page.evaluate(RETURN_TO_THE_TAB)
     dashboard.page.get_by_text("This page could not be checked").wait_for()
-    assert dashboard.numbers() == (5, 3, 0, 12)
+    assert dashboard.numbers() == (5, 3, 0, 18)
     assert dashboard.page.get_by_text(CHECKED).count() == 0
 
 
@@ -155,7 +155,7 @@ def test_without_access_nothing_stays_on_the_page(dashboard, status, text):
     dashboard.page.evaluate(RETURN_TO_THE_TAB)
     dashboard.page.get_by_text(text).wait_for()
     assert "Nürnberg" not in dashboard.page.locator("body").inner_text()
-    assert "Demo Ahorn" not in dashboard.page.content()
+    assert "Example Ahorn" not in dashboard.page.content()
 
 
 def test_signing_out_and_in_again_returns_to_the_dashboard(dashboard):
@@ -188,9 +188,7 @@ def test_no_run_and_an_empty_run_look_different(dashboard):
     dashboard.open()
     assert dashboard.numbers() == (0, 0, 0, 0)
     seen = dashboard.page.locator("main").inner_text()
-    assert (
-        "no research on Nürnberg in this database" in seen and "No data source covers it." in seen
-    )
+    assert "no research on Nürnberg yet" in seen and "No data source covers it." in seen
 
 
 def test_no_campaign_or_no_right_to_see_one(dashboard):
@@ -204,15 +202,15 @@ def test_no_campaign_or_no_right_to_see_one(dashboard):
 
 def test_choosing_another_campaign_replaces_everything(dashboard):
     first = dashboard.real["campaigns"][0]
-    employer = {**first["employers"][0], "name": "Demo Zweite GmbH"}
+    employer = {**first["employers"][0], "name": "Example Zweite GmbH"}
     second = {**first, "id": 999, "city": "Bremen", "persona": "CFO", "employers": [employer]}
     second |= {"companies": 91, "ready": 92, "qualified": 93, "drafts": 94}
     dashboard.answer_with({**dashboard.real, "campaigns": [first, second]})
     dashboard.open()
-    assert dashboard.numbers() == (5, 3, 0, 12)
+    assert dashboard.numbers() == (5, 3, 0, 18)
     dashboard.page.get_by_label("Campaign").select_option("999")
     assert (dashboard.heading(), dashboard.numbers()) == ("Bremen, CFO", (91, 92, 93, 94))
-    assert dashboard.page.locator("tbody a").all_inner_texts() == ["Demo Zweite GmbH"]
+    assert dashboard.page.locator("tbody a").all_inner_texts() == ["Example Zweite GmbH"]
     dashboard.page.reload()
     dashboard.page.get_by_text(CHECKED).wait_for()
     assert dashboard.heading() == "Bremen, CFO"
@@ -243,7 +241,7 @@ def test_a_change_in_another_tab_replaces_everything(dashboard, operator):  # no
     operator.change_campaign(persona="HR")
     dashboard.page.evaluate(RETURN_TO_THE_TAB)
     dashboard.page.get_by_role("heading", name="Nürnberg, HR").wait_for()
-    assert dashboard.numbers() == (5, 3, 0, 12)
+    assert dashboard.numbers() == (5, 3, 0, 18)
 
 
 @pytest.mark.parametrize("width", [320, 390, 768, 1360])
@@ -252,7 +250,7 @@ def test_nothing_is_cut_off_at_any_width(dashboard, width):
     dashboard.open()
     too_wide = "document.documentElement.scrollWidth - document.documentElement.clientWidth"
     assert dashboard.page.evaluate(too_wide) == 0
-    row = dashboard.page.get_by_role("row", name=re.compile("Demo Distel Finanz AG"))
+    row = dashboard.page.get_by_role("row", name=re.compile("Example Distel Finanz AG"))
     assert "site headcount" in row.get_by_role("cell").last.inner_text()
     for link in dashboard.page.get_by_role("navigation").get_by_role("link").all():
         assert link.bounding_box()["height"] >= 44 and link.is_visible()
@@ -272,7 +270,8 @@ def test_the_keyboard_reaches_everything_in_order_and_shows_where_it_is(dashboar
     assert [name for name, _ in seen] == [
         *("Skip to the content", "English", "Deutsch", "Sign out"),
         *("Overview", "Leads", "Outreach", "Voice", "Creatives", "Inbound"),
-        *("Open this saved run", "Change city or persona", "Launch plan", "All saved runs"),
+        *("Open this saved run", "Change city or persona", "Launch plan"),
+        "drafts on file for HR",
     ]
     assert {outline for _, outline in seen} == {"solid"}
 

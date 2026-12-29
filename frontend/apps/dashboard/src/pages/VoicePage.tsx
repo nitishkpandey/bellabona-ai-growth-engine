@@ -11,7 +11,7 @@ export function VoicePage() {
       list="calls"
       title={() => t("Voice calls")}
     >
-      {({ calls, start, total, all_records }) => (
+      {({ calls, start, total }) => (
         <>
           <h1>{t("Voice calls")}</h1>
           <p className="intro">
@@ -34,8 +34,7 @@ export function VoicePage() {
           )}
           {total > calls.length && (
             <p>
-              {t("These are the newest {shown} of {total} calls.", { shown: calls.length, total })}{" "}
-              <a href={all_records}>{t("All calls in the CRM tables")}</a>
+              {t("These are the newest {shown} of {total} calls.", { shown: calls.length, total })}
             </p>
           )}
         </>
@@ -60,7 +59,8 @@ function Calls({ calls }: { calls: Call[] }) {
         {calls.map((call) => (
           <tr role="row" key={call.id}>
             <th role="rowheader" scope="row">
-              {t("{company}, call {number}", { company: call.company, number: call.id })}
+              {t("Call {number}", { number: call.id })}
+              <small>{t("{company} (invented company)", { company: call.company })}</small>
               <small>{call.language === "de" ? t("Spoken: German") : t("Spoken: English")}</small>
               <small>{savedAt(call.created_at)}</small>
             </th>
@@ -72,9 +72,6 @@ function Calls({ calls }: { calls: Call[] }) {
             </td>
             <td role="cell" data-label={t("Next step")}>
               {call.next_action}
-              <small>
-                <a href={call.links.record}>{t("CRM record of call {number}", { number: call.id })}</a>
-              </small>
               {call.links.talk && (
                 <small>
                   <a href={call.links.talk}>{t("Open the call page")}</a>

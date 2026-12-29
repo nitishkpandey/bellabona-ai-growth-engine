@@ -16,7 +16,7 @@ from crm.models import CampaignRun, ScoreResult
 from discovery.models import ResearchRank
 from engines.lead_engine.deduplication import same_company
 from engines.lead_engine.export import rows_to_csv, yes_no
-from engines.lead_engine.scoring import EXCLUDE, REVIEW
+from engines.lead_engine.scoring import ELIGIBLE, EXCLUDE, REVIEW
 from engines.lead_engine.signals import signal_age_limits
 from outreach.models import Draft
 
@@ -53,6 +53,7 @@ class Batch:
     estimated: bool = False  # Chosen by the research order instead of the official score.
     incomplete: int = 0
     other_contact: Counter = field(default_factory=Counter)  # By the kind of contact known.
+    to_role: int = 0  # Employers whose drafts go to the role, because no such person is known.
     unresearched: int = 0
     tied: int = 0  # Not chosen, although as good as the last one chosen.
 
@@ -139,7 +140,7 @@ def _ranked_run(run: CampaignRun) -> CampaignRun | None:
 
 def _merit(result: ScoreResult, estimate: ResearchRank | None) -> tuple:
     """Everything the order rests on, except the identifier that separates equals."""
-    if estimate:
+    if estimate and result.eligibility != ELIGIBLE:
         return estimate.group, estimate.points, len(estimate.missing.split("; "))
     return result.eligibility, result.score, result.low_priority
 
@@ -149,7 +150,9 @@ def create_sequences(run: CampaignRun, limit: int, include_unverified: bool = Fa
     """Go down the ranking until enough distinct employers have a full sequence.
 
     Unverified employers all have about the same official score. A preview therefore follows the
-    estimated research order saved with the run. Without one, equals are never picked by name.
+    estimated research order saved with the run, after the verified employers. Without an order,
+    equals are never picked by name. A preview needs no known person: it names none, and says
+    that somebody has to find the recipient first.
     """
     copy = load_copy(COPY)
     check_run(run, copy, copy["personas"])
@@ -166,26 +169,29 @@ def create_sequences(run: CampaignRun, limit: int, include_unverified: bool = Fa
                 "--run, or save the order again: rank_research --save."
             )
     if estimates:
-        results = sorted(results, key=lambda r: estimates[r.pk].rank if r.pk in estimates else 0)
+        results = sorted(
+            results,
+            key=lambda r: (
+                r.eligibility != ELIGIBLE,
+                estimates[r.pk].rank if r.pk in estimates and r.eligibility != ELIGIBLE else 0,
+            ),
+        )
     batch, chosen, last = Batch(limit, run.settings["persona"], estimated=bool(estimates)), [], None
     for result in results:
         estimate = estimates.get(result.pk)
         if len(batch.sequences) == limit:
             if _merit(result, estimate) != last:
                 break
-            fits = not estimate or estimate.persona_contact
-            batch.tied += fits and not any(is_same_employer(result, other) for other in chosen)
+            batch.tied += not any(is_same_employer(result, other) for other in chosen)
         elif result.eligibility == EXCLUDE:
             batch.excluded += 1
-        elif estimates and not estimate:
+        elif estimates and not estimate and result.eligibility != ELIGIBLE:
             batch.unresearched += 1
-        elif estimate and estimate.group != "ready":
+        elif estimate and estimate.group != "ready" and result.eligibility != ELIGIBLE:
             batch.incomplete += 1
-        elif estimate and not estimate.persona_contact:
-            batch.other_contact[estimate.contact_kind] += 1
         elif result.eligibility == REVIEW and not include_unverified:
             batch.unverified += 1
-        elif (rank := known.get(result.pk)) and not rank.persona_contact:
+        elif not include_unverified and (rank := known.get(result.pk)) and not rank.persona_contact:
             batch.other_contact[rank.contact_kind] += 1  # Verified, but nobody for this persona.
         elif any(is_same_employer(result, other) for other in chosen):
             batch.duplicates += 1
@@ -199,6 +205,7 @@ def create_sequences(run: CampaignRun, limit: int, include_unverified: bool = Fa
             chosen.append(result)
             last = _merit(result, estimate)
             batch.sequences.append(Sequence(result, [draft for draft, _ in saved], estimate))
+            batch.to_role += bool(estimate and not estimate.persona_contact)
             batch.new_drafts += sum(created for _, created in saved)
     if include_unverified and not estimates and batch.tied:
         raise ValidationError(
@@ -227,6 +234,9 @@ def _row(draft: Draft, result: ScoreResult, estimate: ResearchRank | None) -> di
         "use": "qualified lead" if result.qualified else "internal preview",
         "persona": draft.persona,
         "verified_buyer": yes_no(buyer == "awarded"),
+        "recipient": "the role only, find the person first"
+        if estimate and not estimate.persona_contact
+        else "a person in this role is on file",
         "channel": draft.channel,
         "step": draft.step,
         "timing": draft.timing,

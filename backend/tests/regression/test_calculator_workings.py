@@ -33,7 +33,7 @@ def test_equal_fixed_costs_tie_at_zero_meals(client):
 
 def test_private_submission_retries_and_csrf():
     client = Client(enforce_csrf_checks=True)
-    response = client.get("/", {**SETTINGS["examples"], "creative_id": "DEMO-5"})
+    response = client.get("/", {**SETTINGS["examples"], "creative_id": "TEST-5"})
     data = dict(
         response.context["form"].initial,
         company="Test",
@@ -45,5 +45,5 @@ def test_private_submission_retries_and_csrf():
     data["csrfmiddlewaretoken"] = client.cookies["csrftoken"].value
     for _ in range(2):
         assert client.post("/", data).status_code == 302
-    assert FollowUpTask.objects.get().lead == Lead.objects.get(creative_id="DEMO-5")
+    assert FollowUpTask.objects.get().lead == Lead.objects.get(creative_id="TEST-5")
     assert client.get("/admin/").status_code == 404

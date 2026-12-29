@@ -57,6 +57,18 @@ class CreativeVersion(FixedRecord):
         return f"{self.creative_id} ({self.variant_id})"
 
     @property
+    def language(self) -> str:
+        return self.content.get("language", "de")
+
+    @property
+    def translation(self) -> "CreativeVersion | None":
+        """The same ad in the other language. Its ID differs only in the ending."""
+        german = self.creative_id.removesuffix("-EN")
+        other = german if self.language == "en" else f"{german}-EN"
+        found = CreativeVersion.objects.filter(creative_id=other).first()
+        return found if found and found.language != self.language else None
+
+    @property
     def is_released(self) -> bool:
         return CreativeRelease.objects.filter(version=self).exists()
 

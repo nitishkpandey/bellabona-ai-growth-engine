@@ -10,7 +10,7 @@ export interface Call {
   summary: string;
   created_at: string;
   booked_for: string | null;
-  links: { talk: string | null; record: string };
+  links: { talk: string | null };
 }
 
 export interface Start {
@@ -22,7 +22,6 @@ export interface Start {
 
 export interface CallsAnswer extends Frame {
   total: number;
-  all_records: string;
   calls: Call[];
   start: Start[];
 }

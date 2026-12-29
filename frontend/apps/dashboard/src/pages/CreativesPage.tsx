@@ -1,13 +1,22 @@
+import { useState } from "react";
+
 import { Page } from "../components/layout/Page";
-import type { AdRow, AdsAnswer } from "../features/creatives/api";
+import { shown, type AdRow, type AdsAnswer } from "../features/creatives/api";
 import { Thumbnail } from "../features/creatives/Thumbnail";
-import { t } from "../language";
+import { current, t } from "../language";
+import type { Language, Text } from "../language";
 import { adUrl } from "../routes/route";
 
 const different = (ads: AdRow[], part: (ad: AdRow) => string) =>
   new Set(ads.map(part).filter(Boolean)).size;
+const SPOKEN: Record<Language, Text> = {
+  en: "English ads ({number})",
+  de: "German ads ({number})",
+};
 
 export function CreativesPage() {
+  // Until somebody chooses, the ads are those in the language of the page.
+  const [chosen, setChosen] = useState<Language | null>(null);
   return (
     <Page<AdsAnswer>
       section="creatives"
@@ -16,8 +25,10 @@ export function CreativesPage() {
       title={() => t("Creatives")}
     >
       {({ creatives }) => {
-        const batch = creatives.filter(({ demo }) => !demo);
-        const examples = creatives.filter(({ demo }) => demo);
+        const inLanguage = (language: Language) => creatives.filter((ad) => ad.language === language);
+        const wanted = chosen ?? current();
+        const language = inLanguage(wanted).length ? wanted : wanted === "en" ? "de" : "en";
+        const ads = inLanguage(language);
         return (
           <>
             <h1>{t("Creatives")}</h1>
@@ -26,30 +37,41 @@ export function CreativesPage() {
                 "Finished ads. A person reads each one before it is released. No ad is published from here.",
               )}
             </p>
-            <p className="original">{t("Creative language: German")}</p>
             {creatives.length === 0 && (
               <p className="empty">
-                {t("No ads yet. The demo brings four. The README describes how to render a batch.")}
+                {t("No ads yet. Start the app again: it draws them if they are missing.")}
               </p>
             )}
-            {batch.length > 0 && (
-              <Group
-                title={t("Launch batch: {ads} ads, {angles} angles, {formats} formats", {
-                  ads: batch.length,
-                  angles: different(batch, ({ angle }) => angle),
-                  formats: different(batch, ({ format }) => format),
-                })}
-                ads={batch}
-              />
+            {creatives.length > 0 && (
+              <div className="tabs" role="group" aria-label={t("Language of the ads")}>
+                {(["en", "de"] as const).map((name) => (
+                  <button
+                    type="button"
+                    key={name}
+                    aria-pressed={name === language}
+                    disabled={inLanguage(name).length === 0}
+                    onClick={() => setChosen(name)}
+                  >
+                    {t(SPOKEN[name], { number: inLanguage(name).length })}
+                  </button>
+                ))}
+              </div>
             )}
-            {examples.length > 0 && (
-              <Group title={t("Demo examples: {ads} ads", { ads: examples.length })} ads={examples}>
-                <p>
-                  {batch.length > 0
-                    ? t("Examples of the demo, not part of the launch batch.")
-                    : t("Examples of the demo. The launch batch is not registered in this database.")}
-                </p>
-              </Group>
+            {ads.length > 0 && (
+              <section className="group">
+                <h2>
+                  {t("{ads} ads, {angles} angles, {formats} formats", {
+                    ads: ads.length,
+                    angles: different(ads, ({ angle }) => angle),
+                    formats: different(ads, ({ format }) => format),
+                  })}
+                </h2>
+                <ul className="ads">
+                  {ads.map((ad) => (
+                    <OneAd key={ad.id} ad={ad} />
+                  ))}
+                </ul>
+              </section>
             )}
           </>
         );
@@ -58,29 +80,24 @@ export function CreativesPage() {
   );
 }
 
-function Group(props: { title: string; ads: AdRow[]; children?: React.ReactNode }) {
+function OneAd({ ad }: { ad: AdRow }) {
+  const { id, creative_id, hook, angle, persona, format, platform, language, released } = ad;
   return (
-    <section className="group">
-      <h2>{props.title}</h2>
-      {props.children}
-      <ul className="ads">
-        {props.ads.map(({ id, creative_id, hook, angle, persona, format, platform, ...ad }) => (
-          <li key={id}>
-            <Thumbnail address={ad.pictures[0]} />
-            <h3>
-              <a href={adUrl(id)}>{creative_id}</a>
-            </h3>
-            <p lang="de">{hook}</p>
-            <p>
-              {persona}, {t("{format} on {platform}", { format, platform })}
-              {angle && <small lang="de">{angle}</small>}
-            </p>
-            <b data-released={ad.released !== null}>
-              {ad.released ? t("Released by {name}", { name: ad.released.by }) : t("Needs review")}
-            </b>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <li>
+      <Thumbnail ad={ad} />
+      <h3>
+        <a href={adUrl(id)} lang={language}>
+          {hook}
+        </a>
+      </h3>
+      <p>
+        {persona}, {t("{format} on {platform}", { format: shown(format), platform: shown(platform) })}
+        {angle && <small lang={language}>{angle}</small>}
+        <small>{creative_id}</small>
+      </p>
+      <b data-released={released !== null}>
+        {released ? t("Released by {name}", { name: released.by }) : t("Needs review")}
+      </b>
+    </li>
   );
 }

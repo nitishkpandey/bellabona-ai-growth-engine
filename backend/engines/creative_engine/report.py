@@ -21,9 +21,7 @@ from engines.lead_engine.export import safe_cell
 
 from .results import COLUMNS, load_performance
 
-SIMULATED = (
-    "SIMULATED: invented numbers for a demonstration. No ad was shown and no money was spent."
-)
+SIMULATED = "SIMULATED: invented numbers. No ad was shown and no money was spent."
 REPORTED = "Imported results. Not verified against the ad platform."
 
 

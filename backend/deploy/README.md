@@ -90,7 +90,7 @@ It can be repeated. Leads already in the CRM keep their edits and task status. C
 
 For a spreadsheet: `uv run --offline python manage.py export_leads --csv > var/leads.csv`. Run this in the CRM, not on the server. Cells that a spreadsheet would calculate get an apostrophe.
 
-**Delete one person:** find the submission key in the private CRM. First run on the server, as above but with `remove_lead KEY` instead of `export_leads`, because otherwise the next collection brings the lead back. Then delete the lead in the CRM, and old spreadsheets.
+**Delete one person:** delete the request under Inbound. A later collection does not bring it back. It is still on the server until you run the command above there with `remove_lead KEY` instead of `export_leads`. The key is in the export beside the email address. Also delete old spreadsheets.
 
 ## Backup and rollback
 

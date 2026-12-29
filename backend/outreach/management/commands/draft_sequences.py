@@ -4,7 +4,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.management import BaseCommand, CommandError
 
-from crm.management.commands._shared import find_run, refuse_working_database
+from crm.management.commands._shared import find_run
 from discovery.management.commands.audit_sample import _write_private
 from discovery.models import ResearchRank
 from engines.outreach_engine.sequences import Batch, create_sequences, sequences_to_csv
@@ -13,13 +13,11 @@ from engines.outreach_engine.sequences import Batch, create_sequences, sequences
 def _estimate_notes(batch: Batch) -> list[str]:
     if not batch.estimated:
         return []
-    kinds = ", ".join(f"{kind} {n}" for kind, n in sorted(batch.other_contact.items()))
-    persona = f"no known contact for {batch.persona}"
     return [
         f"Order: {ResearchRank.LABEL}",
         f"Left out, research incomplete: {batch.incomplete}",
         f"Left out, not in the research order: {batch.unresearched}",
-        f"Left out, {persona}: {batch.other_contact.total()}" + (f" ({kinds})" if kinds else ""),
+        f"Written to the role, no person known for {batch.persona}: {batch.to_role}",
     ]
 
 
@@ -57,7 +55,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--include-unverified",
             action="store_true",
-            help="Internal preview with unverified companies. Needs a separate database.",
+            help="Internal preview with unverified companies.",
         )
 
     def handle(self, *args, run, campaign, limit, folder, include_unverified, **options):
@@ -65,8 +63,6 @@ class Command(BaseCommand):
             raise CommandError("The limit must be at least 1.")
         if not re.fullmatch(r"[a-z0-9_-]+", folder) or (settings.VAR_DIR / folder).exists():
             raise CommandError("Name a new folder: lower case letters, digits, - and _.")
-        if include_unverified:
-            refuse_working_database()
         try:
             batch = create_sequences(find_run(run, campaign), limit, include_unverified)
         except ValidationError as error:

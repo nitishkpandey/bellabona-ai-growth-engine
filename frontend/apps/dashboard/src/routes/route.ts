@@ -2,6 +2,7 @@
 // Django serves the same file for all of them: backend/config/urls.py.
 
 const HOME = "/dashboard/";
+const CAMPAIGN = `${HOME}campaign/`;
 const LEADS = `${HOME}leads/`;
 const OUTREACH = `${HOME}outreach/`;
 const CREATIVES = `${HOME}creatives/`;
@@ -10,6 +11,7 @@ const VOICE = `${HOME}voice/`;
 
 export type Route =
   | { page: "overview" }
+  | { page: "campaign"; campaign: string }
   | { page: "leads" }
   | { page: "run"; run: string }
   | { page: "employer"; run: string; employer: string }
@@ -21,6 +23,9 @@ export type Route =
   | { page: "creative"; creative: string };
 
 export function currentRoute(path = window.location.pathname): Route {
+  if (path.startsWith(CAMPAIGN)) {
+    return { page: "campaign", campaign: path.slice(CAMPAIGN.length).split("/")[0] ?? "" };
+  }
   if (path.startsWith(VOICE)) return { page: "voice" };
   if (path.startsWith(INBOUND)) return { page: "inbound" };
   if (path.startsWith(CREATIVES)) {

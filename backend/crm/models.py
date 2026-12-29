@@ -254,6 +254,8 @@ class Site(ValidatedModel):
 class Contact(ValidatedModel):
     """A publicly named person. Kept out of run snapshots so it can be erased on request."""
 
+    company_id: int  # Django adds this from company. Declared for type checkers only.
+
     class Authority(models.TextChoices):
         UNCONFIRMED = "unconfirmed", "Unconfirmed"
         CONFIRMED = "confirmed", "Confirmed lunch buyer"

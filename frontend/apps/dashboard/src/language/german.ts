@@ -2,8 +2,6 @@
 // states, are translated there: backend/crm/german/staff.json.
 export const german = {
   // Frame
-  "Growth engine CRM": "Growth-Engine-CRM",
-  "Growth engine": "Growth Engine",
   "simulation only": "nur Simulation",
   Language: "Sprache",
   "Skip to the content": "Zum Inhalt springen",
@@ -51,11 +49,9 @@ export const german = {
   Contradictory: "Widersprüchlich",
   None: "Keine",
   Details: "Details",
-  "Technical details": "Technische Angaben",
   Employer: "Arbeitgeber",
   Employers: "Arbeitgeber",
   State: "Stand",
-  Fit: "Passung",
   "Missing facts": "Fehlende Angaben",
   "Needs review": "Zu prüfen",
   "Next step": "Nächster Schritt",
@@ -64,15 +60,12 @@ export const german = {
   Source: "Quelle",
   "No link on file": "Kein Link vorhanden",
   "Not recorded in this run": "In diesem Lauf nicht gespeichert",
-  "Demo data: these employers are invented.": "Demodaten: Diese Arbeitgeber sind erfunden.",
 
   // Overview
   Campaign: "Kampagne",
   "no. {id}": "Nr. {id}",
   "The campaign in this address does not exist. This is {name} instead.":
     "Die Kampagne in dieser Adresse gibt es nicht. Hier ist stattdessen {name}.",
-  "There is no campaign yet. Import one with the command manage.py import_campaign.":
-    "Es gibt noch keine Kampagne. Importiere eine mit dem Befehl manage.py import_campaign.",
   "Your account may not open campaigns. Ask an administrator for the right to view them.":
     "Dein Konto darf keine Kampagnen öffnen. Bitte die Administration um das Recht.",
   "Change city or persona": "Stadt oder Zielperson ändern",
@@ -89,7 +82,6 @@ export const german = {
   "Rank and draft for {city}, {persona}": "Sortieren und entwerfen für {city}, {persona}",
   "Ranks the research on file and writes drafts. Reads no website and sends nothing.":
     "Sortiert die gespeicherte Recherche und schreibt Entwürfe. Liest keine Website und sendet nichts.",
-  "There is no research on {city} in this database yet, so every number is 0.": "Zu {city} gibt es in dieser Datenbank noch keine Recherche, deshalb ist jede Zahl 0.",
   "Employers in estimated research order, not verified":
     "Arbeitgeber in geschätzter Reihenfolge, nicht bestätigt",
   "These are at most the first ten that are research-ready and the next ten that are not. The saved run holds all {number} employers.":
@@ -108,8 +100,6 @@ export const german = {
   "drafts on file": "Entwürfe",
   "Messages from this campaign’s runs for this city. Nothing is sent.":
     "Nachrichten aus den Läufen dieser Kampagne für diese Stadt. Es wird nichts gesendet.",
-  "The demo has invented companies for Nürnberg and Bremen. To open it, stop the program with Ctrl+C and start it with ./dev demo.":
-    "Die Demo hat erfundene Firmen für Nürnberg und Bremen. Um sie zu öffnen, beende das Programm mit Strg+C und starte es mit ./dev demo.",
   "What the columns mean": "Was die Spalten bedeuten",
   "Also open": "Außerdem offen",
   "Nothing yet.": "Noch nichts.",
@@ -122,15 +112,12 @@ export const german = {
     "Zuerst in diesem Lauf geschrieben. Ein wiederholter Lauf behält die früheren Entwürfe, sie zählen dort.",
   "No run is saved yet. Open the overview and choose “Rank and draft” for your city and persona.":
     "Noch kein Lauf gespeichert. In der Übersicht „Sortieren und entwerfen“ für Stadt und Zielperson wählen.",
-  "These are the newest {shown} of {total} runs. The CRM table has all of them.":
-    "Das sind die neuesten {shown} von {total} Läufen. In der CRM-Tabelle stehen alle.",
+  "These are the newest {shown} of {total} runs.": "Das sind die neuesten {shown} von {total} Läufen.",
   "Download as CSV": "Als CSV herunterladen",
   "City and persona": "Stadt und Zielperson",
   Saved: "Gespeichert",
   "Research-ready": "Fertig recherchiert",
   Qualified: "Qualifiziert",
-  Drafts: "Entwürfe",
-  "Invented demo data": "Erfundene Demodaten",
   "None on file": "Keine vorhanden",
   "Not ranked": "Nicht sortiert",
   "{number} approved": "{number} freigegeben",
@@ -146,7 +133,6 @@ export const german = {
   offices: "Büros",
   "offices research-ready": "Büros fertig recherchiert",
   "drafts first written in this run": "Entwürfe, zuerst in diesem Lauf geschrieben",
-  "Settings of this run in the CRM tables": "Einstellungen dieses Laufs in den CRM-Tabellen",
   "Employers of this run": "Arbeitgeber dieses Laufs",
   Research: "Recherche",
   "Qualified lead": "Qualifizierter Lead",
@@ -154,15 +140,11 @@ export const german = {
   "As saved on {time}.": "Gespeichert am {time}.",
   "Open the drafts for {persona} ({number})": "Entwürfe für {persona} öffnen ({number})",
   "No drafts for {persona}.": "Keine Entwürfe für {persona}.",
-  "Company record": "Unternehmen im CRM",
-  "contacts on file: {number}": "Kontakte: {number}",
-  "This result in the CRM tables": "Dieses Ergebnis in den CRM-Tabellen",
   "Ready to prepare outreach?": "Bereit für eine Ansprache?",
   "An estimate from public sources. It only decides whom to research first.":
     "Eine Schätzung aus öffentlichen Quellen. Sie entscheidet nur, wen man zuerst recherchiert.",
   "Why it is in place {rank}": "Warum Platz {rank}",
   "No reason recorded": "Kein Grund gespeichert",
-  "Fit for {persona}": "Passung für {persona}",
   "How the place was estimated": "So wurde der Platz geschätzt",
   "{points} research points": "{points} Recherchepunkte",
   "the same as {number} others": "gleich viele wie {number} weitere",
@@ -192,8 +174,6 @@ export const german = {
   "No drafts here. Open the overview and choose “Rank and draft” for your city and persona.":
     "Hier gibt es keine Entwürfe. In der Übersicht „Sortieren und entwerfen“ für Stadt und Zielperson wählen.",
   "These are {shown} of {total} sequences.": "Das sind {shown} von {total} Folgen.",
-  "All drafts in the CRM tables": "Alle Entwürfe in den CRM-Tabellen",
-  "Invented demo employer.": "Erfundener Demo-Arbeitgeber.",
   "Internal preview: not a qualified lead.": "Interne Vorschau: kein qualifizierter Lead.",
   "{approved} approved, {rejected} rejected, {open} to review":
     "{approved} freigegeben, {rejected} abgelehnt, {open} zu prüfen",
@@ -221,7 +201,6 @@ export const german = {
   "by {name}, {time}": "von {name}, {time}",
   "Your account may read drafts but not review them.":
     "Dein Konto darf Entwürfe lesen, aber nicht freigeben oder ablehnen.",
-  "Edit the text in the CRM tables": "Text in den CRM-Tabellen ändern",
   "A changed text needs a new review.": "Ein geänderter Text muss neu geprüft werden.",
   "The whole sequence": "Die ganze Folge",
   "Where each statement comes from": "Woher jede Aussage stammt",
@@ -248,16 +227,13 @@ export const german = {
   "No call yet.": "Noch kein Gespräch.",
   "These are the newest {shown} of {total} calls.":
     "Das sind die neuesten {shown} von {total} Gesprächen.",
-  "All calls in the CRM tables": "Alle Gespräche in den CRM-Tabellen",
   "Results in the CRM": "Ergebnisse im CRM",
   Call: "Gespräch",
   Result: "Ergebnis",
   Summary: "Zusammenfassung",
-  "{company}, call {number}": "{company}, Gespräch {number}",
   "Spoken: German": "Gesprochen: Deutsch",
   "Spoken: English": "Gesprochen: Englisch",
   "Invented time: {time}": "Erfundener Termin: {time}",
-  "CRM record of call {number}": "Gespräch {number} im CRM",
   "Open the call page": "Gesprächsseite öffnen",
   "Read the summary": "Zusammenfassung lesen",
   "No summary yet": "Noch keine Zusammenfassung",
@@ -266,24 +242,11 @@ export const german = {
   "Finished ads. A person reads each one before it is released. No ad is published from here.":
     "Fertige Anzeigen. Eine Person liest jede, bevor sie freigegeben wird. Von hier wird keine veröffentlicht.",
   "Creative language: German": "Sprache der Anzeige: Deutsch",
-  "No ads yet. The demo brings four. The README describes how to render a batch.":
-    "Noch keine Anzeigen. Die Demo bringt vier mit. Die README beschreibt, wie man eine Reihe erzeugt.",
-  "Launch batch: {ads} ads, {angles} angles, {formats} formats":
-    "Startreihe: {ads} Anzeigen, {angles} Ansätze, {formats} Formate",
-  "Demo examples: {ads} ads": "Demobeispiele: {ads} Anzeigen",
-  "Examples of the demo, not part of the launch batch.":
-    "Beispiele der Demo, nicht Teil der Startreihe.",
-  "Examples of the demo. The launch batch is not registered in this database.":
-    "Beispiele der Demo. Die Startreihe ist in dieser Datenbank nicht eingetragen.",
-  "Demo example, not part of the launch batch": "Demobeispiel, nicht Teil der Startreihe",
   "{format} on {platform}": "{format} auf {platform}",
   "Released by {name}": "Freigegeben von {name}",
   "Picture not available": "Bild nicht verfügbar",
-  "Video only": "Nur Video",
   "All creatives": "Alle Anzeigen",
   "Made from {name}": "Entstanden aus {name}",
-  Hook: "Aufhänger",
-  Angle: "Ansatz",
   "Texts a person must vouch for": "Texte, für die eine Person einstehen muss",
   "No source on file proves these.": "Dafür gibt es keinen gespeicherten Beleg.",
   Released: "Freigegeben",
@@ -296,8 +259,6 @@ export const german = {
     "Das lässt sich nicht zurücknehmen. Es wird nichts veröffentlicht.",
   "What this variant tests": "Was diese Variante prüft",
   Brief: "Briefing",
-  "Variant {number}": "Variante {number}",
-  "This ad in the CRM tables": "Diese Anzeige in den CRM-Tabellen",
   "Files of this ad are missing or were changed since it was registered, so they are not shown and it cannot be released here. Render the batch again.":
     "Dateien dieser Anzeige fehlen oder wurden seit dem Eintragen geändert. Sie werden deshalb nicht gezeigt, und die Anzeige kann hier nicht freigegeben werden. Bitte die Reihe neu erzeugen.",
   "Results and recommendation for {name}": "Ergebnisse und Empfehlung für {name}",
@@ -310,8 +271,6 @@ export const german = {
   "Visitors compare lunch costs on a separate public page and can leave a request. Each request gets one follow-up task here. Nobody is written to.":
     "Auf einer eigenen öffentlichen Seite vergleicht man Kosten fürs Mittagessen und kann eine Anfrage hinterlassen. Zu jeder Anfrage entsteht hier eine Aufgabe. Niemand wird angeschrieben.",
   "Open the calculator page": "Rechner öffnen",
-  "The calculator page is not running. Start the app with ./dev demo.":
-    "Die Seite mit dem Rechner läuft nicht. Starte die App mit ./dev demo.",
   "No requests yet. Test one with invented contact details.":
     "Noch keine Anfragen. Teste eine mit erfundenen Kontaktdaten.",
   "Test requests": "Testanfragen",
@@ -326,9 +285,132 @@ export const german = {
   "Not visible to your account": "Für dein Konto nicht sichtbar",
   "These are the newest {shown} of {total} requests.":
     "Das sind die neuesten {shown} von {total} Anfragen.",
-  "All requests in the CRM tables": "Alle Anfragen in den CRM-Tabellen",
   Done: "Erledigt",
   Open: "Offen",
   "Mark as done": "Als erledigt markieren",
   "Open again": "Wieder öffnen",
+  "Cancel":
+    "Abbrechen",
+  "Save":
+    "Speichern",
+  "There is no research on {city} yet, so every number is 0.":
+    "Zu {city} gibt es noch keine Recherche, darum ist jede Zahl 0.",
+  "Choose a city with research under “Change city or persona”. How to research a new one is in the README.":
+    "Wähle unter „Stadt oder Persona ändern“ eine Stadt mit Recherche. Wie man eine neue recherchiert, steht in der README.",
+  "Examples: these employers are invented.":
+    "Beispiele: Diese Arbeitgeber sind erfunden.",
+  "Contacts on file: {number}":
+    "Hinterlegte Kontakte: {number}",
+  "Named on public business pages. Nobody has been contacted.":
+    "Auf öffentlichen Firmenseiten genannt. Niemand wurde kontaktiert.",
+  "No person is known here yet.":
+    "Hier ist noch keine Person bekannt.",
+  "Confirmed lunch buyer":
+    "Als Einkäufer für Mittagessen bestätigt",
+  "Not confirmed as the lunch buyer":
+    "Nicht als Einkäufer für Mittagessen bestätigt",
+  "Checked on {date}":
+    "Geprüft am {date}",
+  "Erase this person":
+    "Diese Person löschen",
+  "The name is deleted for good, and later research does not bring it back. A name that somebody typed into a draft stays there, so check the drafts too.":
+    "Der Name wird endgültig gelöscht, und spätere Recherchen bringen ihn nicht zurück. Ein Name, den jemand in einen Entwurf geschrieben hat, bleibt dort. Prüfe deshalb auch die Entwürfe.",
+  "Invented examples":
+    "Erfundene Beispiele",
+  "Invented example.":
+    "Erfundenes Beispiel.",
+  "Change the text":
+    "Text ändern",
+  "Subject":
+    "Betreff",
+  "Message":
+    "Nachricht",
+  "Save the text":
+    "Text speichern",
+  "Size of the office":
+    "Größe des Büros",
+  "Lunch gap":
+    "Bedarf an Mittagessen",
+  "Office days":
+    "Bürotage",
+  "Buying signals":
+    "Kaufsignale",
+  "Known buyer":
+    "Bekannter Einkäufer",
+  "Delivery":
+    "Lieferung",
+  "City":
+    "Stadt",
+  "Another city…":
+    "Andere Stadt …",
+  "Name of the city":
+    "Name der Stadt",
+  "Persona":
+    "Persona",
+  "There is no research on another city yet. Its numbers stay at 0 until companies there are researched.":
+    "Zu einer anderen Stadt gibt es noch keine Recherche. Ihre Zahlen bleiben 0, bis dort Firmen recherchiert sind.",
+  "These cities have research on file. The persona decides who the drafts are written for.":
+    "Zu diesen Städten liegt Recherche vor. Die Persona bestimmt, für wen die Entwürfe geschrieben werden.",
+  "Which companies fit":
+    "Welche Firmen passen",
+  "Employees at the office, at least":
+    "Beschäftigte im Büro, mindestens",
+  "Employees at the office, at most (empty: no limit)":
+    "Beschäftigte im Büro, höchstens (leer: keine Grenze)",
+  "Industries":
+    "Branchen",
+  "Price and button":
+    "Preis und Schaltfläche",
+  "Lowest price per meal in €":
+    "Niedrigster Preis pro Essen in €",
+  "Highest price per meal in €":
+    "Höchster Preis pro Essen in €",
+  "German button text in ads and on the calculator":
+    "Deutscher Text der Schaltfläche in Anzeigen und im Rechner",
+  "Points for the qualification, 100 in total":
+    "Punkte für die Qualifizierung, zusammen 100",
+  "Saving starts no run and sends nothing.":
+    "Speichern startet keinen Lauf und versendet nichts.",
+  "Your account may not change this.":
+    "Dein Konto darf das nicht ändern.",
+  "Creative language: English":
+    "Sprache der Anzeige: Englisch",
+  "Show the German version":
+    "Deutsche Fassung zeigen",
+  "Show the English version":
+    "Englische Fassung zeigen",
+  "English ads ({number})":
+    "Englische Anzeigen ({number})",
+  "German ads ({number})":
+    "Deutsche Anzeigen ({number})",
+  "No ads yet. Start the app again: it draws them if they are missing.":
+    "Noch keine Anzeigen. Starte die App neu: Sie zeichnet sie, wenn sie fehlen.",
+  "Language of the ads":
+    "Sprache der Anzeigen",
+  "{ads} ads, {angles} angles, {formats} formats":
+    "{ads} Anzeigen, {angles} Blickwinkel, {formats} Formate",
+  "Written to the role: no person who works as {persona} is known at this company yet. Somebody has to find the right person first.":
+    "An die Rolle geschrieben: In dieser Firma ist noch niemand als {persona} bekannt. Jemand muss zuerst die richtige Person finden.",
+  "The calculator page is not running. Start the app with ./dev.":
+    "Die Seite mit dem Rechner läuft nicht. Starte die App mit ./dev.",
+  "Delete this request":
+    "Diese Anfrage löschen",
+  "The request and its follow-up are deleted for good.":
+    "Die Anfrage und ihre Aufgabe werden endgültig gelöscht.",
+  "Open a saved run or an employer to see its own.":
+    "Öffne einen gespeicherten Lauf oder einen Arbeitgeber, um dessen Entwürfe zu sehen.",
+  "No {persona} known there yet.":
+    "Dort ist noch niemand als {persona} bekannt.",
+  "Settings of this run":
+    "Einstellungen dieses Laufs",
+  "Call {number}":
+    "Gespräch {number}",
+  "{company} (invented company)":
+    "{company} (erfundene Firma)",
+  "There is no campaign yet. Start the app again: it creates one.":
+    "Es gibt noch keine Kampagne. Starte die App neu: Sie legt eine an.",
+  "Ad {name}": "Anzeige {name}",
+  "New drafts": "Neue Entwürfe",
+  "The name is deleted for good, and later research does not bring it back.":
+    "Der Name wird endgültig gelöscht, und spätere Recherchen bringen ihn nicht zurück.",
 } as const;

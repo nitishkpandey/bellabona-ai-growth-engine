@@ -18,8 +18,7 @@ from engines.lead_engine.export import run_to_csv
 from engines.lead_engine.verification import run_campaign
 from planning.navigation import overview_url
 
-from .coverage import same_place
-from .forms import CampaignForm
+from .forms import CampaignForm, follow_city
 from .history import with_counts
 from .language import t, t_lazy, word
 from .models import (
@@ -71,18 +70,6 @@ def _score(request, queryset, data_class):
             messages.warning(request, run.coverage_warning)
         else:
             messages.success(request, f"Scored {run.results.count()} sites. Run {run.pk}")
-
-
-def _known_area(campaign) -> tuple[str, str, str] | None:
-    """Region, source city and source region of the newest usable research in this city."""
-    for found in campaign.discoveries.filter(coverage_warning=""):
-        if same_place(found.city, campaign.city):
-            return found.region, found.city, found.region
-    for run in campaign.runs.filter(coverage_warning="", data_class=DataClass.RESEARCH):
-        used = run.settings
-        if same_place(used["city"], campaign.city):
-            return used["region"], used["source_city"], used["source_region"]
-    return None
 
 
 @admin.register(Campaign)
@@ -151,10 +138,7 @@ class CampaignAdmin(admin.ModelAdmin):
     response_post_save_add = response_post_save_change
 
     def save_model(self, request, obj, form, change):
-        """A new city brings its own region and source, if this campaign has research there."""
-        areas = {"region", "source_city", "source_region"} & set(form.changed_data)
-        if change and "city" in form.changed_data and not areas and (known := _known_area(obj)):
-            obj.region, obj.source_city, obj.source_region = known
+        if change and follow_city(form):
             text = f"Region and research source now follow the research on file for {obj.city}."
             messages.info(request, text)
         super().save_model(request, obj, form, change)

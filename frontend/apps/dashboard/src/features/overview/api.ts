@@ -11,7 +11,8 @@ export interface Employer {
   checks: Check[];
   evidence: string;
   missing: string;
-  url: string;
+  /** null: this account may not open the run. */
+  url: string | null;
 }
 
 interface CampaignBase {
