@@ -22,11 +22,20 @@ from engines.lead_engine.scoring import ELIGIBLE, EXCLUDE, REVIEW
 from engines.lead_engine.signals import signal_age_limits
 from outreach.models import Draft
 
-from .personalisation import address_fact, fact_status, load_copy, save_draft
+from .personalisation import (
+    address_fact,
+    canteen_fact,
+    fact_status,
+    load_copy,
+    save_draft,
+    staff_facts,
+    stated_value,
+)
 from .validation import check_result, check_run, current_signals
 
 COPY = Path(__file__).parent / "copy" / "sequence_de.json"
 ENGLISH = Path(__file__).parent / "copy" / "sequence_en.json"  # For reading only, never a draft.
+SHARE = 4  # One in four eats along in the example of the second email.
 
 
 @dataclass
@@ -95,23 +104,80 @@ def choose_opening_fact(result: ScoreResult, openers: dict[str, str]) -> dict:
     return next((item for item in signals if item["value"] in openers), address_fact(result))
 
 
-def _fill(copy: dict, message: dict, result: ScoreResult, persona: str, fact: dict) -> dict:
+def _stated(message: dict, facts: list[dict]) -> list[dict]:
+    """The facts this message needs. The first is its opening, or the address it is about."""
+    body, address = message["body"], next(f for f in facts if f["field"] == "listed_address")
+    opening = facts[0] if "{opener}" in body else address
+    blanks: dict[str, tuple[str, ...]] = {
+        "canteen": ("{question}", "{short_question}"),
+        "site_staff": ("{example}", "{scale}"),
+    }
+    if opening is address:
+        blanks["site_staff"] += ("{opener}",)
+    others = [f for f in facts if any(blank in body for blank in blanks.get(f["field"], ()))]
+    return [opening, *others]
+
+
+def _number(value: int, copy: dict) -> str:
+    return f"{value:,}".replace(",", "." if copy["locale"].startswith("de") else ",")
+
+
+def _staff(facts: list[dict], copy: dict) -> dict[str, str]:
+    """One number, or two from different sources, with the year if the sources give one."""
+
+    def said(numbers: list[int]) -> str:
+        written = [_number(number, copy) for number in numbers]
+        if len(set(written)) == 1:
+            return written[0]
+        return copy["range"].format(low=written[0], high=written[-1])
+
+    staff = [int(fact["value"]) for fact in facts]
+    years = {(fact.get("event_date") or "")[:4] for fact in facts}
+    year = years.pop() if len(years) == 1 else ""
+    return {
+        "staff": said(staff),
+        "meals": said([round(number / SHARE) for number in staff]),
+        "as_of": copy["as_of"].format(year=year) if year and "as_of" in copy else "",
+    }
+
+
+def _fill(copy: dict, message: dict, result: ScoreResult, persona: str, facts: list[dict]) -> dict:
+    """The text with exactly these facts. The first one is the opening."""
+    known = {fact["field"] for fact in facts}
     values = {"company": result.company_name, "address": result.address, "city": result.city}
-    opener = copy["openers"].get(fact["value"]) or copy["openers"]["listed_address"]
-    values |= copy["personas"][persona] | {"opener": opener.format(**values)}
+    opener, size, example, scale = facts[0]["value"], "", "", ""
+    if staff := [fact for fact in facts if fact["field"] == "site_staff"]:
+        values |= _staff(staff, copy)
+        example = copy["example"].format(**values)
+        scale = copy.get("scale", "").format(**values)
+        if opener not in copy["openers"]:
+            opener, size = "site_staff", copy.get("size", "")
+    opener = copy["openers"].get(opener) or copy["openers"]["listed_address"]
+    texts = copy["personas"][persona]
+    if "canteen" in known:
+        texts = texts | {name: text.format(**values) for name, text in copy["canteen"].items()}
+    values |= texts | {"opener": opener.format(**values), "example": example, "scale": scale}
+    values["size"] = size
+    values["industry_tip"] = copy.get("industry_tips", {}).get(result.industry, "")
     return {name: message[name].format(**values) for name in Draft.CONTENT}
 
 
 @cache
-def _both_copies() -> tuple[dict, dict]:
-    return load_copy(COPY), load_copy(ENGLISH)
+def _both_copies() -> dict[str, tuple[dict, dict]]:
+    """German and English by version. Drafts of earlier runs keep the wording they had."""
+    pairs = [
+        tuple(load_copy(path.with_name(f"{path.stem}{old}.json")) for path in (COPY, ENGLISH))
+        for old in ("", "_1", "_2")
+    ]
+    return {german["version"]: (german, english) for german, english in pairs}
 
 
 def in_english(draft: Draft) -> dict | None:
     """The same message in English, from the same facts. None if the German text was changed."""
-    german, english = _both_copies()
-    if draft.template_version != german["version"]:
+    copies = _both_copies().get(draft.template_version)
+    if not copies:
         return None
+    facts = [fact for fact in draft.provenance if "source_url" in fact]
     try:
         ours, reading = (
             _fill(
@@ -119,9 +185,9 @@ def in_english(draft: Draft) -> dict | None:
                 copy["channels"][draft.channel][draft.step - 1],
                 draft.result,
                 draft.persona,
-                draft.provenance[0],
+                facts,
             )
-            for copy in (german, english)
+            for copy in copies
         )
     except (KeyError, IndexError):  # A persona or message that the copy no longer has.
         return None
@@ -137,22 +203,33 @@ def create_sequence(
     check_result(result, copy, copy["personas"])
     if not result.city:
         raise ValidationError(f"{result.site_ref}: the city is unknown, so no draft.")
-    address = address_fact(result)
-    fact = choose_opening_fact(result, copy["openers"])
-    return [
-        save_draft(
-            result,
-            channel=channel,
-            step=step,
-            copy=copy,
-            content=_fill(copy, message, result, settings["persona"], fact),
-            # Every message names the company at this address; only the first uses the signal.
-            facts=[fact] if step == 1 and fact != address else [address],
-            timing=message["timing"],
-            selection=_selection(estimate) if estimate else None,
+    opening, address = choose_opening_fact(result, copy["openers"]), address_fact(result)
+    staff = staff_facts(result, _counted(estimate) if estimate else None)
+    others = [*filter(None, [canteen_fact(result)]), *staff]
+    known = [opening, *([address] if opening != address else []), *others]
+    drafts = []
+    for channel, step, message in choose_steps(copy, settings):
+        # Only what the message states, and the address, which says what office it is about.
+        facts = _stated(message, known)
+        drafts.append(
+            save_draft(
+                result,
+                channel=channel,
+                step=step,
+                copy=copy,
+                content=_fill(copy, message, result, settings["persona"], facts),
+                facts=facts,
+                timing=message["timing"],
+                selection=_selection(estimate) if estimate else None,
+            )
         )
-        for channel, step, message in choose_steps(copy, settings)
-    ]
+    return drafts
+
+
+def _counted(estimate: ResearchRank) -> str:
+    """The staff number that earned points, such as "120" or "120-180", or "" if none did."""
+    facts = estimate.why.get("facts", [])
+    return next((f["values"]["number"] for f in facts if f["factor"] == "local_size"), "")
 
 
 def _selection(estimate: ResearchRank) -> dict:
@@ -250,7 +327,7 @@ def create_sequences(run: CampaignRun, limit: int, include_unverified: bool = Fa
 
 
 def _describe(fact: dict) -> str:
-    return f"{fact['field']}: {fact['value']} ({fact_status(fact)})"
+    return f"{fact['field']}: {stated_value(fact)} ({fact_status(fact)})"
 
 
 def _row(draft: Draft, result: ScoreResult, estimate: ResearchRank | None) -> dict:

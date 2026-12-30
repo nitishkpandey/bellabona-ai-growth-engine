@@ -26,6 +26,11 @@ def fields(copy: dict) -> dict[tuple, object]:
     found: dict[tuple, object] = {
         ("opener", name): sorted(FIELD.findall(text)) for name, text in copy["openers"].items()
     }
+    for name in ("question", "short_question"):
+        found["canteen", name] = sorted(FIELD.findall(copy["canteen"][name]))
+    for name in ("example", "scale", "size", "range", "as_of"):
+        found[name,] = sorted(FIELD.findall(copy[name]))
+    found["industry_tips",] = sorted(copy["industry_tips"])
     for persona, texts in copy["personas"].items():
         found |= {(persona, name): text.count("•") for name, text in texts.items()}
     for channel, messages in copy["channels"].items():

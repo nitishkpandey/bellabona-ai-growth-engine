@@ -273,7 +273,7 @@ def contact_kind(role: str, criteria: dict) -> str:
     return "other"
 
 
-def _not_from_here(fact: dict, city: str, region: str) -> str:
+def not_from_here(fact: dict, city: str, region: str) -> str:
     """Why the quoted words do not give this figure to this office. "" if nothing says so.
 
     The part of the text with the figure decides. If it names no town, the ones before it do.
@@ -617,7 +617,7 @@ def assess(item: Candidate, facts: list[dict], campaign: Campaign, criteria: dic
         (f, reason)
         for f in facts
         if f["field"] == "site_staff" and f["scope"] in LOCAL
-        if (reason := _not_from_here(f, item.city, campaign.region))
+        if (reason := not_from_here(f, item.city, campaign.region))
     ]
     unused |= {f"site_staff {f['value']} {reason}" for f, reason in elsewhere}
     facts = [f for f in facts if f not in [row for row, _ in elsewhere]]

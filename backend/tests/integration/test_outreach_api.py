@@ -292,3 +292,30 @@ def test_the_overview_counts_the_drafts_that_its_link_opens(filled, admin_client
     opened = admin_client.get(LIST, {"run": "newest"}).json()["sequences"]
     drafts = [draft for row in opened for draft in row["drafts"]]
     assert card["facts"][0]["count"] == len(drafts) == 18
+
+
+def test_the_next_message_leads_through_the_run_and_past_what_is_decided(filled, admin_client):  # noqa: F811
+    listed = admin_client.get(LIST, {"run": "newest"}).json()["sequences"]
+    ids = [draft["id"] for sequence in listed for draft in sequence["drafts"]]
+
+    def after(pk):
+        return admin_client.get(f"{LIST}{pk}/").json()["next"]
+
+    walked = [ids[0]]
+    while len(walked) < len(ids):
+        walked.append(after(walked[-1])["id"])
+    assert walked == ids  # Company by company, in the order of the list.
+    assert after(ids[5])["employer"] == listed[1]["employer"]
+    assert after(ids[5])["rank"] == listed[1]["rank"]
+    decide(admin_client, Draft.objects.get(pk=ids[1]))
+    assert after(ids[0])["id"] == ids[2]
+    assert after(ids[-1])["id"] == ids[0]  # What was skipped comes at the end.
+    for draft in Draft.objects.filter(pk__in=ids, status="pending").exclude(pk=ids[3]):
+        decide(admin_client, draft)
+    assert after(ids[3]) is None
+
+
+def test_the_next_message_shows_no_place_without_the_right(filled, client, admin_client):  # noqa: F811
+    clerk_with(client, "view_draft")
+    following = client.get(page(first_draft())).json()["next"]
+    assert following and following["rank"] is None

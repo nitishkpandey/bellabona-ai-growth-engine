@@ -6,6 +6,7 @@ import re
 import unicodedata
 
 from django.db.models.signals import post_delete, pre_save
+from django.utils import timezone
 
 from .models import Company, Contact, ErasedContact
 
@@ -97,14 +98,19 @@ def add_contact(
 
 
 def remember_erasure(sender, instance, **kwargs):
-    ErasedContact.objects.get_or_create(key=_key(instance.company, instance.name))
+    _erased_now(_key(instance.company, instance.name))
+
+
+def _erased_now(key: str) -> None:
+    """The last time counts: whoever was added again and erased again is gone since then."""
+    ErasedContact.objects.update_or_create(key=key, defaults={"erased_at": timezone.now()})
 
 
 def remember_correction(sender, instance, **kwargs):
     """The old spelling must not come back from a website beside the corrected one."""
     old = Contact.objects.filter(pk=instance.pk).select_related("company").first()
     if old and (key := _key(old.company, old.name)) != _key(instance.company, instance.name):
-        ErasedContact.objects.get_or_create(key=key)
+        _erased_now(key)
 
 
 def connect() -> None:

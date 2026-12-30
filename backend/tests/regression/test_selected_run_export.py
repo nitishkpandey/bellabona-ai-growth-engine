@@ -18,7 +18,8 @@ def test_a_later_run_updates_the_context_but_not_the_saved_drafts(
     draft_run,  # noqa: F811
     prove,
 ):
-    site = employers(1, staff=None)[0]
+    """The messages state the staff number, so it is the same in both runs here."""
+    site = employers(1, agency_listing=None)[0]
     text, rows = draft_run(include_unverified=True)
     first_run = CampaignRun.objects.get()
     assert "PREVIEW" in text
@@ -33,10 +34,10 @@ def test_a_later_run_updates_the_context_but_not_the_saved_drafts(
     before = list(Draft.objects.order_by("pk").values())
     snapshots = list(ScoreResult.objects.values())
 
-    site.site_staff, site.canteen = 120, "no"
+    site.agency_listing, site.canteen = False, "no"
     site.attendance_confirmed = site.delivery_confirmed = True
     site.save()
-    for name, value in [("site_staff", "120"), ("canteen", "no"), ("attendance", "yes")]:
+    for name, value in [("canteen", "no"), ("attendance", "yes")]:
         prove(site, name, value)
     prove(site, "delivery", "yes")
     prove(site, "genuine_interest", "yes")
@@ -100,3 +101,31 @@ def test_only_a_signal_date_is_part_of_the_draft_key(employers, draft_run, prove
     site.evidence.filter(field="listed_address").update(event_date=timezone.localdate())
     text, _ = draft_run()
     assert "New drafts: 0" in text
+
+
+def test_a_staff_number_found_later_makes_new_drafts_and_keeps_the_old(
+    employers,  # noqa: F811
+    draft_run,  # noqa: F811
+    prove,
+):
+    """Whoever approved a text did not approve a number that stands in it only now."""
+    site = employers(1, staff=None)[0]
+    draft_run(include_unverified=True)
+    for draft in Draft.objects.all():
+        draft.review(get_user_model().objects.get_or_create(username="reviewer")[0], approve=True)
+    before = list(Draft.objects.order_by("pk").values())
+    site.site_staff = 120
+    site.save()
+    prove(site, "site_staff", "120")
+    text, rows = draft_run(include_unverified=True)
+    assert "New drafts: 4" in text
+    assert list(Draft.objects.order_by("pk").values())[:6] == before
+    new = Draft.objects.exclude(pk__in=[row["id"] for row in before])
+    assert {(d.channel, d.step, d.status) for d in new} == {
+        ("email", 1, "pending"),
+        ("email", 2, "pending"),
+        ("email", 3, "pending"),
+        ("linkedin", 1, "pending"),
+    }
+    assert all("120" in d.body for d in new)
+    assert [r["status"] for r in rows].count("approved") == 2

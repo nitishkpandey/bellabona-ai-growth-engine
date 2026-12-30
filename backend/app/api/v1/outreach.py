@@ -14,7 +14,9 @@ city and persona of the campaign. If its city has none, "instead_of" names that 
 
 A review needs a CSRF token and the rights to change and to review drafts. It is refused with 409
 if the text changed since "seen", because a decision only counts for the text that was on screen,
-or if another account is signed in than the page shows. On an English page, "translation" and
+or if another account is signed in than the page shows. "greeting" is the name for the first line.
+It is read live, so that no saved text holds a name. "next" is the next open message of the run.
+On an English page, "translation" and
 "english" help to read the German text. Only the German text is reviewed.
 
 Other answers: 401 without a login, 403 without the right, 404 if there is no such draft or the
@@ -38,15 +40,16 @@ from crm.language import is_german, t, word
 from crm.models import Campaign, CampaignRun, Evidence, ScoreResult
 from crm.safety import EXAMPLE
 from discovery.models import ResearchRank
+from engines.lead_engine.export import recipient
 from engines.lead_engine.scoring import EXCLUDE
 from engines.outreach_engine.approval import review_shown_text
-from engines.outreach_engine.personalisation import fact_status
+from engines.outreach_engine.personalisation import fact_status, stated_value
 from engines.outreach_engine.sequences import in_english, is_same_employer
 from outreach.admin import DraftForm
 from outreach.models import Draft
 from planning.overview import may_see_campaigns
 
-from .leads import best_ranks
+from .leads import SEE_CONTACTS, best_ranks
 from .staff import frame, may, shown_name, staff_reads, staff_writes, web_link
 
 MOST = 100  # Employers on one page.
@@ -83,7 +86,7 @@ def drafts(request: HttpRequest) -> JsonResponse:
     groups = groupby(uses, lambda use: (use.scoreresult.pk, use.draft.persona))
     sequences = [list(group) for _, group in groups]
     # The places belong to the run. Whoever may not see them gets the drafts all the same.
-    ranked = bool(run) and all(may(request.user, name) for name in SEE_ORDER)
+    ranked = bool(run) and _sees_order(request)
     whole = not any(request.GET.get(name) for name in ("employer", "persona", "city", "campaign"))
     return JsonResponse(
         {
@@ -108,11 +111,13 @@ def draft_detail(request: HttpRequest, draft: int) -> JsonResponse:
     )
     if not found:
         return _missing()
-    others = Draft.objects.filter(result=found.result, persona=found.persona)
-    others = others.select_related("result")
+    latest = found.used_in.select_related("run").order_by("-run__created_at").first()
+    latest = latest or found.result
+    others = Draft.objects.filter(used_in=latest, persona=found.persona).select_related("result")
     may_open_run = may(request.user, "crm.view_campaignrun")
     may_open_result = may_open_run and may(request.user, "crm.view_scoreresult")
-    run = found.result.run
+    run, rank = found.result.run, _newest_rank(found)
+    person = recipient(rank) if rank and may(request.user, SEE_CONTACTS) else None
     english = in_english(found)
     return JsonResponse(
         {
@@ -120,6 +125,7 @@ def draft_detail(request: HttpRequest, draft: int) -> JsonResponse:
             "may_review": all(may(request.user, name) for name in REVIEW),
             "may_edit": all(may(request.user, name) for name in EDIT),
             "sequence": [_short(item) for item in sorted(others, key=_day)],
+            "next": _next(found, latest.run, _sees_order(request)),
             "draft": {
                 **_short(found),
                 "body": found.body,
@@ -131,7 +137,9 @@ def draft_detail(request: HttpRequest, draft: int) -> JsonResponse:
                 "city": run.settings["city"],
                 "persona": found.persona,
                 "preview": found.is_internal_preview,
-                "to_role": _is_to_role(found),
+                "to_role": bool(rank and not rank.persona_contact),
+                "recipient": f"{person['name']}, {person['role']}" if person else None,
+                "greeting": person["name"] if person and " / " not in person["name"] else None,
                 "verified_buyer": found.has_verified_buyer,
                 "synthetic": _is_invented(found),
                 "reviewed_by": shown_name(found.reviewed_by) if found.reviewed_by else None,
@@ -309,6 +317,45 @@ def _is_invented(draft: Draft) -> bool:
     return draft.result.site_ref.startswith(EXAMPLE)
 
 
+def _newest_rank(draft: Draft) -> ResearchRank | None:
+    """A draft is used again by later runs, and those know the contacts of today."""
+    ranks = ResearchRank.objects.filter(result__used_drafts=draft)
+    return ranks.select_related("run", "result__site__company").order_by("-run__created_at").first()
+
+
+def _sees_order(request: HttpRequest) -> bool:
+    return all(may(request.user, name) for name in SEE_ORDER)
+
+
+def _next(draft: Draft, run: CampaignRun, ranked: bool) -> dict | None:
+    """The next open message of the run, company by company as in the list.
+
+    After the last one comes what was skipped before.
+    """
+    uses = Draft.used_in.through.objects.filter(
+        scoreresult__run=run, draft__persona=draft.persona
+    ).select_related("draft__result", "scoreresult__research_rank")
+
+    def place(use) -> tuple:
+        rank = getattr(use.scoreresult, "research_rank", None)
+        office = (rank is None, rank.rank if rank else 0, use.scoreresult.rank, use.scoreresult_id)
+        return *office, *_day(use.draft)
+
+    in_order = sorted(uses, key=place)
+    here = next((n for n, use in enumerate(in_order) if use.draft_id == draft.pk), -1)
+    for use in in_order[here + 1 :] + in_order[: max(here, 0)]:
+        if use.draft.status == Draft.Status.PENDING:
+            rank = getattr(use.scoreresult, "research_rank", None)
+            return {
+                "id": use.draft_id,
+                "channel": use.draft.channel,
+                "step": use.draft.step,
+                "employer": use.scoreresult.company_name,
+                "rank": rank.rank if rank and ranked else None,
+            }
+    return None
+
+
 def _is_to_role(draft: Draft) -> bool:
     """Nobody with this role is known at the company, so somebody has to find the person first."""
     rank = getattr(draft.result, "research_rank", None)
@@ -355,10 +402,11 @@ def _sequence(group: list, of_one_run: bool) -> dict:
 
 
 def _source(fact: dict) -> dict:
+    value = stated_value(fact)
     return {
         "field": t(fact["field"]),
         # The words of a source stay as they are. Without a source it is our own sentence.
-        "value": word(fact["value"]) if fact.get("source_url") else t(fact["value"]),
+        "value": word(value) if fact.get("source_url") else t(value),
         "certainty": t(fact_status(fact) if "confidence" in fact else "stated in the source"),
         "verified": fact.get("confidence") == Evidence.Confidence.VERIFIED
         or not (fact.get("confidence") or fact.get("source_url")),  # From the brief.

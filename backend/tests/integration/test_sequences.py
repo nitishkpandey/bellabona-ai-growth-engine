@@ -106,8 +106,13 @@ def test_every_message_is_neutral_sourced_timed_and_asks_one_thing(employers, dr
             assert word not in draft.body
         fact = draft.provenance[0]
         assert (fact["field"], fact["source_url"]) == ("listed_address", "https://example.com/a")
-        # The only numbers are those of the published address.
-        assert set(re.findall(r"\d+", draft.body)) <= set(re.findall(r"\d+", fact["value"]))
+        # The only numbers are those of the facts listed with it, and a quarter of the staff.
+        stated = {f["field"]: f["value"] for f in draft.provenance if "source_url" in f}
+        numbers = set(re.findall(r"\d+", " ".join(stated.values())))
+        if "site_staff" in stated:
+            assert stated["site_staff"] == "120" and "120" in draft.body
+            numbers.add("30")
+        assert set(re.findall(r"\d+", draft.body)) <= numbers
 
 
 def test_a_verified_signal_opens_the_first_message(employers, draft_run, prove):
@@ -331,8 +336,10 @@ def test_export_is_formula_safe_private_and_links_the_evidence(employers, draft_
     _, rows = draft_run()
     assert {r["company"] for r in rows} == {'\'=HYPERLINK("x")'}
     assert not any("'" in r["body"].replace(r["company"], "") for r in rows)
-    assert rows[0]["evidence"] == "listed_address: Musterweg 1 (reported, checked 2026-12-27)"
-    assert rows[0]["evidence_links"] == "https://example.com/a"
+    address = "listed_address: Musterweg 1 (reported, checked 2026-12-27)"
+    staff = "site_staff: 120 (verified, checked 2026-12-27)"
+    assert [r["evidence"] for r in rows[:3]] == [f"{address} | {staff}"] * 3
+    assert rows[0]["evidence_links"] == "https://example.com/a | https://example.com/a"
     assert {(r["status"], r["outbound_allowed"]) for r in rows} == {("pending", "no")}
     file = next(tmp_path.glob("*/sequences.csv"))
     assert (file.stat().st_mode & 0o777, file.parent.stat().st_mode & 0o777) == (0o600, 0o700)

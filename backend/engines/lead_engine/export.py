@@ -151,6 +151,18 @@ def _named(rank, facts: list[dict], erased_since: bool) -> dict:
     }
 
 
+def recipient(rank) -> dict | None:
+    """Whoever the campaign's messages are for: name and role. Read live as in the table."""
+    if not rank.persona_contact:
+        return None
+    erased = ErasedContact.objects.filter(erased_at__gt=rank.run.created_at).exists()
+    found = _named(rank, rank.why.get("facts", []), erased)
+    if found["contact_name"] in ("unknown", ERASED_SINCE):
+        return None
+    # With " / " between the names it is one of them, and nobody can tell which.
+    return {"name": found["contact_name"], "role": found["contact_role"]}
+
+
 def _points(rank) -> dict:
     """From the parts saved with the run, such as "headcount 14; address 10"."""
     points = dict.fromkeys(PARTS.values(), 0.0)

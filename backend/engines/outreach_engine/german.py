@@ -6,21 +6,42 @@ import re
 from .headcount import Places, people_on_site, without_years
 from .named_time import NamedTime, Parts, next_date, next_days, settle
 
+# "Rufen Sie mich nicht vor zehn an" names a time and is no refusal.
+_DAY = r"(?:(?:mon|diens|donners|frei|sams|sonn)tag|mittwoch)"
+_HOUR = (
+    r"(?:\d+|halb|viertel|eins?|zwei|drei|vier|fünf|sechs|sieben|acht|neun|\w*zehn|elf|zwölf"
+    r"|dem mittag\w*|der mittagspause)"
+)
+_A_TIME = (  # Not "ab heute", which means from now on.
+    rf"(?<!\bab )(?<!\bvon )(?:(?:vor|nach|zwischen|um|bis) {_HOUR}|während der \w+|heute"
+    rf"|(?:über)?morgen|{_DAY}s?|vormittags|nachmittags|abends|mittags"
+    rf"|am (?:{_DAY}|wochenende|vormittag|nachmittag|abend|morgen|mittag))\b"
+)
+# "Kein Interesse an Fleisch" turns down one thing. Whether more is meant is asked, not assumed.
+_IN_ONE_THING = (
+    r"(?! (?:an|für) (?:(?:eine[mnr]?|de[mnr]|kalte\w*|warme\w*|eigene\w*) )*(?:fleisch|fisch"
+    r"|frühstück|abendessen|getränk\w*|obst|snacks?|kaffee|kuchen|salat\w*|suppe\w*|dessert\w*"
+    r"|nachtisch|buffets?|kantine|betriebsrestaurant|events?|veranstaltung\w*|pizza|sushi"
+    r"|sandwich\w*|brötchen|vegan\w*|vegetarisch\w*)\b"
+    r"(?![^.;!?]*\b(?:oder|und|noch) (?:mittag\w*|essen|irgend\w*|sonst\w*)\b))"
+)
 _REFUSAL = re.compile(
-    r"\bkein(?:e|en|erlei)?\s(?:\w+\s)?(?:interesse|bedarf)\b|\bnicht\s(?!nur\b)(?:\w+\s)?interessiert\b"
+    rf"\bkein(?:e|en|erlei)?\s(?:\w+\s)?(?:interesse|bedarf)\b{_IN_ONE_THING}"
+    r"|\bnicht\s(?!nur\b)(?:\w+\s)?interessiert\b"
     r"|\b(?:nicht mehr|nie wieder|nie mehr)\s(?:\w+\s){0,3}"
     r"(?:an|(?:an|ange)rufen|anzurufen|kontaktier\w*|zu kontaktieren|melden|belästig\w*)\b"
     r"|\b(?:ruf\w*|meld\w*|kontaktier\w*)\s(?:\w+\s){0,4}"
     r"(?:nicht (?:mehr|wieder|noch einmal)|nie wieder|nie mehr)\b"
-    r"|\bruf\w*\s(?:\w+\s){0,4}nicht\s(?:\w+\s){0,2}an\W*$"
+    rf"|\bruf\w*\s(?:(?!{_A_TIME})\w+\s){{0,4}}nicht\s(?!{_A_TIME})(?:\w+\s){{0,2}}an\W*$"
     r"|\bnicht\W+dass\s(?:\w+\s){1,3}(?:anruf\w*|kontaktier\w*|belästig\w*)\b"
     r"|\blass\w* (?:sie )?(?:mich|uns) (?:\w+ )?in ruhe\b"
     r"|\b(?:von|aus) (?:ihrer|der|ihrem|dem) (?:\w*liste|verteiler)\b"
     r"|^\W*(?:nein|nee)\W+(?:vielen )?dank\w*\W*$"
     r"|\bnicht\s(?:\w+\s){0,3}"
     r"(?:weiter(?:zu)?(?:reden|sprechen|machen|telefonieren|führen)|fort(?:zu)?(?:setzen|führen))\b"
-    r"|\b(?:beend\w*|abbrech\w*)\s(?:\w+\s){0,3}(?:gespräch|telefonat|anruf)\b"
-    r"|\b(?:gespräch|telefonat|anruf)\s(?:(?!nicht\b)\w+\s){0,3}(?:beend\w*|abbrech\w*)\b"
+    r"|\b(?:beend\w*|abbrech\w*)\s(?:(?!ander)\w+\s){0,3}(?:gespräch|telefonat|anruf)\b"
+    r"|(?<!anderes )(?<!anderen )(?<!anderer )\b(?:gespräch|telefonat|anruf)"
+    r"\s(?:(?!nicht\b)\w+\s){0,3}(?:beend\w*|abbrech\w*)\b"
     r"|\bleg\w*\s(?:\w+\s){0,2}auf\W*$|\bbrech\w*\s(?:\w+\s){0,3}ab\W*$",
     re.I,
 )
@@ -101,7 +122,7 @@ _FAREWELL = re.compile(
 # What a statement about the recording mentions. "Aufnehmen" also means taking on suppliers, so
 # without one of these words it counts only if it is about this conversation.
 _RECORDING = re.compile(
-    r"\b(?:auf(?:zu|ge)?zeichn|aufnahme|mit(?:zu|ge)?schn|tonband|mit(?:zu|ge)?lauf)\w*"
+    r"\b(?:auf(?:zu|ge)?zeichn|(?:ton|sprach|audio)?aufnahme|tonspur|(?:ton|audio)datei|mit(?:zu|ge)?schn|tonband|mit(?:zu|ge)?lauf)\w*"
     r"|\b(?:ge)?speicher(?:n|t|e|st|ung)\b",
     re.I,
 )
@@ -194,11 +215,43 @@ _DELETE_ALL = re.compile(
     rf"|\b(?:alles|{_ALL_THAT}|daten)\b[^.!?]*\b(?:lösch|vernicht)\w*",
     re.I,
 )
+# Beside words that sound like a withdrawal: approval, the person's own microphone, a short
+# pause, a note, or taking on others: "Für die Aufnahme neuer Kunden bin ich nicht zuständig".
+_MIXED = re.compile(
+    r"\bkeine? (?:sorgen?|angst|bange|panik)\b"
+    r"|\b(?:aufnahme|aufzeichnung|mitschnitt|das|es) (?:ist|geht|passt|wäre|läuft)"
+    r"(?: (?!nicht\b|kein)\w+){0,2} (?:in ordnung|okay|ok|gut)\b"
+    r"|\b(?:mein|unser)\w* (?:eigene\w* )?mikro\w*"
+    r"|\b(?:ich|wir)\b(?:(?!\b(?:sie|ihr)\b)[^.,;!?])*\bmikro\w*"
+    r"|\b(?:mich|uns|das|es) (?:nicht )?als (?!überwach)\w+"
+    r"|\baufnahme (?:(?:neue|weitere|andere|zusätzliche)\w*"
+    r"|in (?:\w+ )?(?:verteiler|liste|kartei|programm|menü|speiseplan|team)"
+    r"|von (?:\w+ )?(?:kund\w*|gäst\w*"
+    r"|lieferant\w*|allergi\w*|mitarbeit\w*|kolleg\w*|personal|besuch\w*|bestellung\w*))\b"
+    r"|\b(?:zustimmung|einwilligung|genehmigung|erlaubnis) für"
+    r" (?!(?:das|dies\w*|die aufnahme|die aufzeichnung|den mitschnitt|eine? auf\w*)\b)"
+    r"|\bdarf (?:ich|ich das|ich hier) (?:leider )?kein\w*\b|\bich darf\b[^.,;!?]*\bkein\w*\b",
+    re.I,
+)
 # These may be about the recording or about what was said last, so it is asked.
 _MAY_REVOKE = re.compile(
     r"\b(?:ich|wir)\b[^.,;!?]*\b(?:nie|niemals|nicht) zugestimmt\b"
+    # "Ich bereue, dass ich zugestimmt habe"
+    r"|\b(?:bereu\w*|zurücknehmen|(?:nehm\w*|zieh\w*)\b[^.;!?]*\bzurück"
+    r"|hätte\w*\b[^.;!?]*\b(?:nicht|nie))\b[^.;!?]*"
+    r"\b(?:zugestimmt|zustimm\w*|erlaub\w*|einverstanden|(?:ja|zu)(?:ge)?sag\w*|ja (?:ge)?sag\w*)\b"
+    r"|\bja (?:ge)?sag\w*\b[^;!?]*\bnehm\w*\b[^;!?]*\bzurück\b"
+    r"|\b(?:nie|niemals|nicht) ja gesagt\b|\bschalten sie (?:das|es|dies)(?: bitte)? (?:ab|aus)\b"
+    r"|\b(?:mein|unser|das) ja\b[^.;!?]*\b(?:zurück\w*|fehler|versehen|falsch|ungültig)\b"
     r"|\bstimm\w* (?:ich|wir|dem|da)\b[^.,;!?]*\bnicht zu\W*(?:$|[.,;!?])"
     r"|\b(?:ich stimme|wir stimmen)\b[^.,;!?]*\bnicht zu\W*(?:$|[.,;!?])",
+    re.I,
+)
+# "Ich möchte, dass das gelöscht wird" does not say what.
+_MAY_DELETE = re.compile(
+    r"\b(?:möcht|will|woll|wünsch)\w*\b(?:(?!\bnicht\b)[^.;!?])*"
+    r"\b(?:das|dies\w*|es|alles|\w*daten|gespräch|telefonat|anruf)(?: \w+){0,2}"
+    r" (?:gelöscht|vernichtet)\b",
     re.I,
 )
 # Beside "rufen Sie nicht mehr an" this is only a reason for it.
@@ -475,7 +528,23 @@ def _maybe_others(text: str) -> bool:
 
 
 def withdraws_recording(text: str) -> bool:
-    """A clear wish to end the recording or to take the consent back."""
+    """A clear wish to end the recording or to take the consent back. Deleting is final.
+
+    One clause that says so is enough, whatever stands beside it. Otherwise something that points
+    another way makes it unclear, and then the recording pauses and is asked about.
+    """
+    if not _sounds_withdrawn(text):
+        return False
+    clauses = re.split(r"[.,;:!?]+", text)
+    return not _mixed(text) or any(_sounds_withdrawn(c) and not _mixed(c) for c in clauses)
+
+
+def _mixed(text: str) -> bool:
+    """Something in it points another way, so nobody can be sure. Then the recording pauses."""
+    return bool(_MIXED.search(text))
+
+
+def _sounds_withdrawn(text: str) -> bool:
     text = _NO_OBJECTION.sub(" ", _THEIR_DATA.sub(" ", text))
     text = _OTHERS_CONSENT.sub(" ", _NOT_A_NO.sub(" ", text))
     revoked = _REVOKE.search(text) and not _BUSINESS.search(text)
@@ -508,6 +577,8 @@ def _may_revoke(text: str) -> bool:
     """ "Ich habe es mir anders überlegt" alone. With another day it is about that."""
     if _MAY_REVOKE.search(text) and not _BUSINESS.search(text):
         return True
+    if _MAY_DELETE.search(text):
+        return True
     if _UNEASY.search(text) and not is_refusal(text):
         return True
     if not _CHANGED_MIND.search(text):
@@ -523,8 +594,8 @@ def _may_revoke(text: str) -> bool:
 
 def doubts_recording(text: str) -> bool:
     """Speaks about the recording without agreeing to it and without clearly ending it."""
-    if withdraws_recording(text):
-        return False
+    if _sounds_withdrawn(text):
+        return _mixed(text)
     if _may_revoke(text):
         return True
     text = _OTHERS_CONSENT.sub(" ", text)
@@ -550,8 +621,9 @@ def refuses_recording(text: str) -> bool:
     Like a yes, it has to be a whole known sentence. Anything else is asked about again.
     """
     parts = [" ".join(re.findall(r"\w+", part.lower())) for part in _PART.split(text)]
-    said = any(_REFUSES.fullmatch(part) for part in parts)
-    said = said or _ONLY_NO.fullmatch(" ".join(part for part in parts if part))
+    mixed = _mixed(text)  # "Stopp, die Aufnahme ist okay": a word on its own is no answer then.
+    said = any(_REFUSES.fullmatch(part) and not (mixed and " " not in part) for part in parts)
+    said = said or (not mixed and _ONLY_NO.fullmatch(" ".join(part for part in parts if part)))
     return bool(said or withdraws_recording(text) or is_refusal(_NO_OBJECTION.sub(" ", text)))
 
 

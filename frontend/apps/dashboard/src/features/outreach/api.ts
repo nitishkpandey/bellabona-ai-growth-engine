@@ -52,6 +52,10 @@ export interface Draft extends DraftRow {
   persona: string;
   preview: boolean;
   to_role: boolean;
+  /** Name and role, read live. The saved text holds no name, so an erased person is gone. */
+  recipient: string | null;
+  /** The name for the first line, also read live. */
+  greeting: string | null;
   verified_buyer: boolean;
   synthetic: boolean;
   reviewed_by: string | null;
@@ -75,6 +79,8 @@ export interface DraftAnswer extends Frame {
   may_review: boolean;
   may_edit: boolean;
   sequence: DraftRow[];
+  /** The next message of the run that still needs a decision. */
+  next: (Pick<DraftRow, "id" | "channel" | "step"> & { employer: string; rank: number | null }) | null;
   draft: Draft;
 }
 
@@ -85,7 +91,7 @@ const STATUSES: Record<string, Text> = {
   rejected: "Rejected",
 };
 
-export const draftName = ({ channel, step }: DraftRow) => `${CHANNELS[channel] ? t(CHANNELS[channel]) : channel} ${step}`;
+export const draftName = ({ channel, step }: Pick<DraftRow, "channel" | "step">) => `${CHANNELS[channel] ? t(CHANNELS[channel]) : channel} ${step}`;
 export const statusName = (status: string) => (STATUSES[status] ? t(STATUSES[status]) : status);
 
 /** The approved copy names its days in German: "Tag 5, nur ohne Antwort". */

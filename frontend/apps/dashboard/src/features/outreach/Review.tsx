@@ -3,7 +3,9 @@ import { useState } from "react";
 import { t } from "../../language";
 import type { Text } from "../../language";
 import { change } from "../staffApi";
-import type { Draft } from "./api";
+import { draftUrl } from "../../routes/route";
+import { draftName } from "./api";
+import type { Draft, DraftAnswer } from "./api";
 
 const RESULTS: Record<string, Text> = {
   approved: "Approved. Nothing was sent.",
@@ -12,6 +14,7 @@ const RESULTS: Record<string, Text> = {
 
 interface Props {
   draft: Draft;
+  next: DraftAnswer["next"];
   user: string;
   reload: () => Promise<void>;
   /** The text on screen differs from the saved one, so a decision would be about another text. */
@@ -22,7 +25,7 @@ interface Props {
  * The decision counts for the text and the account that are on screen: `seen` and `user`.
  * Afterwards the page asks the server again how the draft stands.
  */
-export function Review({ draft, user, reload, unsaved }: Props) {
+export function Review({ draft, next, user, reload, unsaved }: Props) {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState("");
   const [problem, setProblem] = useState("");
@@ -60,7 +63,20 @@ export function Review({ draft, user, reload, unsaved }: Props) {
           {t("Reject this text")}
         </button>
       )}
+      {next && !busy && !unsaved && (
+        <a className={draft.status === "pending" ? "second" : "main"} href={draftUrl(next.id)}>
+          {t("Next message")}
+        </a>
+      )}
       <p role="status">{told || t("Approving marks the text as read. It sends nothing.")}</p>
+      <small>
+        {next
+          ? `${t("Next: {draft}, {employer}", {
+              draft: draftName(next),
+              employer: next.employer,
+            })}${next.rank === null ? "" : ` (${t("no. {rank}", { rank: next.rank })})`}`
+          : t("No other message of this run is open.")}
+      </small>
     </div>
   );
 }

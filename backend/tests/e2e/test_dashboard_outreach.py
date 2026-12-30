@@ -92,6 +92,37 @@ def test_a_draft_is_approved_and_can_be_rejected_later(outreach):
         assert outreach.status() == status
 
 
+def test_one_message_after_the_other_is_decided_without_the_list(outreach):
+    page = outreach.page
+    outreach.open(f"outreach/{outreach.draft(2, 0)}/")
+    text, button = (
+        page.locator(".letters").bounding_box(),
+        page.locator(".review").first.bounding_box(),
+    )
+    warnings = page.locator(".unconfirmed").bounding_box()
+    assert text["y"] + text["height"] <= button["y"] < warnings["y"]
+    page.get_by_role("button", name="Approve this text").click()
+    page.get_by_text("Approved. Nothing was sent.", exact=True).wait_for()
+    here = page.url
+    page.get_by_role("link", name="Next message").click()
+    page.wait_for_url(lambda url: url != here)
+    page.get_by_role("button", name="Approve this text").wait_for()
+    assert page.url.endswith(f"outreach/{outreach.draft(2, 1)}/")
+    assert outreach.status() == "Needs review"
+
+
+def test_a_draft_says_for_whom_it_is(outreach):
+    pk = outreach.draft(1, 0)
+    said = outreach.page.request.get(f"{API}outreach/{pk}/").json()["draft"]["recipient"]
+    assert said
+    assert f"For: {said}" in outreach.open(f"outreach/{pk}/")
+    name = said.split(",")[0]
+    assert f"Guten Tag {name}," in outreach.page.locator(".letter").inner_text()
+    assert f"Hello {name}," in outreach.page.locator(".translation").inner_text()
+    outreach.page.get_by_text("Change the text").click()
+    assert name not in outreach.page.locator("textarea").input_value()
+
+
 def test_a_text_that_changed_meanwhile_is_shown_again_and_not_approved(outreach):
     pk = outreach.draft(1, 1)
     outreach.open(f"outreach/{pk}/")

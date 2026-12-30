@@ -187,6 +187,7 @@ export const german = {
   "No drafts here. Open the overview and choose “Rank and draft” for your city and persona.":
     "Hier gibt es keine Entwürfe. In der Übersicht „Sortieren und entwerfen“ für Stadt und Zielperson wählen.",
   "These are {shown} of {total} sequences.": "Das sind {shown} von {total} Folgen.",
+  "For: {person}": "Für: {person}",
   "Internal preview: not a qualified lead.": "Interne Vorschau: kein qualifizierter Lead.",
   "{approved} approved, {rejected} rejected, {open} to review":
     "{approved} freigegeben, {rejected} abgelehnt, {open} zu prüfen",
@@ -225,6 +226,12 @@ export const german = {
   Statement: "Aussage",
   "Approve this text": "Diesen Text freigeben",
   "Reject this text": "Diesen Text ablehnen",
+  "Next message": "Nächste Nachricht",
+  "The name is only shown here. It is not part of the saved text.":
+    "Der Name wird nur hier angezeigt. Er gehört nicht zum gespeicherten Text.",
+  "Next: {draft}, {employer}": "Danach: {draft}, {employer}",
+  "no. {rank}": "Nr. {rank}",
+  "No other message of this run is open.": "Keine weitere Nachricht dieses Laufs ist offen.",
   "Approved. Nothing was sent.": "Freigegeben. Es wurde nichts gesendet.",
   "Rejected.": "Abgelehnt.",
   "Approving marks the text as read. It sends nothing.":

@@ -1,0 +1,96 @@
+{
+  "version": "sequence-en-2",
+  "locale": "en-GB",
+  "product_source": "Case study brief, Product section",
+  "openers": {
+    "office_opening_or_move": "we read a publication about an office opening or a move of {company} in {city}.",
+    "office_or_hr_vacancy": "we noticed a published job advert of {company} for an office or HR role in {city}.",
+    "listed_address": "we came across the published address of {company}: {address} in {city}.",
+    "site_staff": "according to public sources, {company} employs around {staff} people at its location {address} in {city}."
+  },
+  "canteen": {
+    "question": "Public sources mention a staff restaurant at {company}. Can the teams at this location use it too, or are there days or shifts without lunch?",
+    "short_question": "Public sources also mention a staff restaurant. Can the teams at this location use it?"
+  },
+  "example": "An example: if one in four of around {staff} people joins in on a given day, that is about {meals} meals.\n\n",
+  "personas": {
+    "Office Manager": {
+      "question": "How is lunch organised at this location today, and how much work does it mean for you?",
+      "short_question": "Who takes care of lunch at this location today?",
+      "checklist": "• Demand: how many people want to eat in the office, and on which days\n• Effort: who handles ordering, receiving deliveries and questions\n• Choice: which dietary wishes should be covered",
+      "tip": "For one week, note who spends time on ordering, receiving deliveries and questions, and when. That makes the effort visible.",
+      "topic": "organising lunch"
+    },
+    "CFO": {
+      "question": "How is lunch organised at this location today, and how well can you plan its cost?",
+      "short_question": "How well can you plan the cost of lunch at this location today?",
+      "checklist": "• Cost: what share of each meal the company pays and what share the employees pay\n• Planning: how much the number of meals changes from day to day\n• Administration: how many invoices and how much coordination it takes",
+      "tip": "Calculate with the cost per meal actually eaten, not only with the monthly total. Then different solutions can be compared directly.",
+      "topic": "the cost of lunch"
+    },
+    "HR": {
+      "question": "How is lunch organised at this location today, and what feedback do you get about it from the team?",
+      "short_question": "What feedback do you get from the team today about lunch at this location?",
+      "checklist": "• Participation: which teams and working hours the offer should reach\n• Choice: which dietary wishes there are in the team\n• Fairness: how part-time staff and new colleagues can take part too",
+      "tip": "Ask the team in a short survey on which days and with which dietary wishes they want to eat in the office. Then you plan with real answers.",
+      "topic": "lunch as an offer for the team"
+    },
+    "Facility Manager": {
+      "question": "How is lunch organised at this location today, and who receives deliveries in the building?",
+      "short_question": "Who receives food deliveries in the building at this location today?",
+      "checklist": "• Receiving: where deliveries arrive in the building and who takes them\n• Space: where people eat and how many seats there are\n• Disposal: how packaging and leftovers are collected",
+      "tip": "Walk the path of a delivery once, from the entrance to the place where people eat. This shows early where access, space or disposal need to be settled.",
+      "topic": "how lunch works in the building"
+    },
+    "Managing Director": {
+      "question": "How is lunch arranged at this location today, and who decides about it in your company?",
+      "short_question": "Who decides about lunch at this location in your company?",
+      "checklist": "• Goal: what the offer should achieve for the location\n• Responsibility: who decides and who takes care of it day to day\n• Scope: whether a test with one team makes sense before a larger solution",
+      "tip": "First set the goal and one responsible person. After that, offers can be compared much faster.",
+      "topic": "lunch at the location"
+    },
+    "Procurement": {
+      "question": "How is lunch purchased at this location today, and how many suppliers are involved?",
+      "short_question": "How many suppliers provide lunch at this location today?",
+      "checklist": "• Service: what is included in the price per meal and what is not\n• Contract: which term, minimum quantity and notice period apply\n• Billing: whether one joint invoice for the location is possible",
+      "tip": "Ask every supplier for the same details: services included, minimum quantity and notice period. Then you compare like with like.",
+      "topic": "purchasing lunch"
+    }
+  },
+  "channels": {
+    "email": [
+      {
+        "timing": "Tag 1",
+        "subject": "Lunch at {company} in {city}",
+        "body": "Hello,\n\n{opener}\n\nBella&Bona delivers freshly cooked lunch to companies. Employees choose their own dish.\n\n{question}\n\nKind regards"
+      },
+      {
+        "timing": "Tag 5, nur ohne Antwort",
+        "subject": "Three points for your comparison: lunch at {company}",
+        "body": "Hello,\n\nif you are comparing solutions for lunch in the office, you can start with three points:\n\n{checklist}\n\n{example}The list helps whichever supplier you choose.\n\nWhich of these points matters most for {company} in {city}?\n\nKind regards"
+      },
+      {
+        "timing": "Tag 12, nur ohne Antwort",
+        "subject": "Last message about lunch at {company}",
+        "body": "Hello,\n\nperhaps the topic of {topic} is not relevant at {company} in {city} right now. That is perfectly fine. Without a reply we will not write to you about it again.\n\nMay we get in touch again at a later time?\n\nThank you for your time and kind regards"
+      }
+    ],
+    "linkedin": [
+      {
+        "timing": "Tag 2",
+        "subject": "",
+        "body": "Hello, {opener} Bella&Bona delivers fresh lunch to companies. {short_question}"
+      },
+      {
+        "timing": "Tag 7, nur ohne Antwort",
+        "subject": "",
+        "body": "Hello, a tip on the topic of {topic}: {tip} Does {company} in {city} already have an overview like this?"
+      },
+      {
+        "timing": "Tag 10, nur ohne Antwort",
+        "subject": "",
+        "body": "Hello, if the topic of {topic} does not suit {company} in {city} right now, that is perfectly fine. We will not write to you about it again here on LinkedIn. Would a later time suit you better?"
+      }
+    ]
+  }
+}

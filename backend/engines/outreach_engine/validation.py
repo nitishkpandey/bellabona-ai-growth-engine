@@ -1,6 +1,7 @@
 """What must hold before a message is written: the run, the employer and how current a signal is."""
 
 import datetime as dt
+from collections.abc import Iterable
 
 from django.core.exceptions import ValidationError
 
@@ -39,7 +40,25 @@ def _is_recent(item: dict, limits: dict[str, int], today: dt.date) -> bool:
 def _is_unchanged(item: dict, record: Evidence) -> bool:
     """The frozen copy still says what the live record says."""
     names = ("value", "scope", "source_url", "event_date")
-    return all(str(getattr(record, name)) == item[name] for name in names)
+    return all(str(getattr(record, name) or "") == (item[name] or "") for name in names)
+
+
+def still_on_file(result: ScoreResult, items: list[dict]) -> list[dict]:
+    """Facts of a saved run that nobody has corrected or withdrawn since."""
+    fields = {item["field"] for item in items}
+    records = list(Evidence.objects.filter(site=result.site, field__in=fields))
+    return [
+        item
+        for item in items
+        if any(r.field == item["field"] and _is_unchanged(item, r) for r in records)
+    ]
+
+
+def said_otherwise_since(result: ScoreResult, field: str, scopes: Iterable[str]) -> bool:
+    """A value on file that the saved run did not know. An import adds it beside the earlier one."""
+    known = {item["value"] for item in result.evidence if item["field"] == field}
+    live = Evidence.objects.filter(site=result.site, field=field, scope__in=scopes)
+    return live.exclude(value__in=known).exists()
 
 
 def current_signals(result: ScoreResult, today: dt.date) -> list[dict]:

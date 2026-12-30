@@ -38,6 +38,11 @@ TAKEN_BACK = [
     ("de", "Ich stimme dem nicht mehr zu."),
     ("de", "Wir stimmen nicht länger zu."),
     ("de", "Ich gebe keine Einwilligung."),
+    ("en", "Wipe the recording."),
+    ("en", "Please don't record this and wipe everything."),
+    ("en", "We don't want that stored."),
+    ("en", "I don't want you to store that in our office system."),
+    ("en", "We don't want to store this call in the office."),
 ]
 ASKED = [
     ("en", "I've changed my mind."),
@@ -70,8 +75,27 @@ ASKED = [
     ("de", "Ich habe dem nie zugestimmt."),
     ("de", "Dem stimme ich nicht zu."),
     ("de", "Das ist mir jetzt doch nicht recht."),
+    ("en", "I want this wiped."),
+    ("en", "I'd like that wiped, please."),
+    ("en", "Wipe it."),
+    ("en", "I'm not interested, wipe everything you have on me."),
+    ("en", "I'm not interested, I want this deleted from your system."),
+    ("en", "Wipe all my data."),
+    ("de", "Kein Interesse, ich möchte, dass meine Daten gelöscht werden."),
+    ("de", "Ich möchte, dass dieses Gespräch gelöscht wird."),
+    ("de", "Kein Interesse an Ihrem Angebot, ich möchte, dass das gelöscht wird."),
+    ("en", "Can you wipe the recording?"),
+    ("en", "We would like all of this deleted."),
+    ("de", "Ich möchte, dass das gelöscht wird."),
 ]
 ABOUT_SOMETHING_ELSE = [
+    ("en", "We don't want to store that in our kitchen."),
+    ("en", "We don't want to keep it in the fridge."),
+    ("en", "We wipe the tables ourselves."),
+    ("en", "After lunch we wipe everything down ourselves."),
+    ("de", "Dem Preis stimme ich nicht zu."),
+    ("en", "I want this delivered at noon."),
+    ("de", "Wir wollen das nicht in unserer Küche lagern."),
     ("en", "Delete that last number, it's sixty."),
     ("en", "Please erase that last figure, it's ninety people."),
     ("en", "I had to delete it from my calendar, sorry."),
@@ -113,6 +137,8 @@ NOT_PASSED_OVER = [
     ("de", "Die Einwilligung vom Anfang gilt nicht mehr."),
 ]
 STAYS = [
+    ("en", "Let's not end the call yet."),
+    ("en", "Let us not hang up yet."),
     ("en", "I'm not hanging up, go on."),
     ("en", "I am not going to hang up, please continue."),
     ("en", "I won't hang up."),
@@ -197,6 +223,47 @@ def test_a_change_of_mind_pauses_and_a_no_then_deletes(talk):  # noqa: F811
     assert (talk.call.outcome, talk.call.state["paused"], folder.exists()) == ("open", True, True)
     talk.say("Nein.", None)
     assert (talk.call.outcome, folder.exists()) == ("consent_withdrawn", False)
+
+
+@pytest.mark.parametrize(
+    "language, text",
+    [
+        ("en", "Let's end the call."),
+        ("de", "Rufen Sie mich nicht an."),
+        ("de", "Rufen Sie mich bitte nicht mehr an."),
+        ("de", "Rufen Sie mich vor Weihnachten nicht mehr an."),
+        ("de", "Rufen Sie mich nicht am Handy an."),
+        ("de", "Rufen Sie mich nach Möglichkeit nicht an."),
+        ("de", "Rufen Sie um Gottes willen nicht an."),
+        ("de", "Rufen Sie mich ab heute nicht an."),
+        ("de", "Rufen Sie mich ab Montag nicht an."),
+        ("de", "Rufen Sie mich vor allem nicht an."),
+    ],
+)
+def test_a_wish_to_end_beside_a_similar_remark_still_ends(language, text):
+    assert RULES[language].is_refusal(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Rufen Sie mich nicht vor zehn an.",
+        "Rufen Sie mich vor zehn Uhr bitte nicht an.",
+        "Bitte rufen Sie mich nicht am Freitag an.",
+        "Rufen Sie mich nicht morgen an.",
+    ],
+)
+def test_a_time_that_does_not_suit_is_no_refusal(text):
+    assert not german.is_refusal(text)
+
+
+def test_cleaning_the_tables_does_not_delete_the_recording():
+    text = "The recording is fine. After lunch we wipe everything down ourselves."
+    assert not english.withdraws_recording(text)
+
+
+def test_no_wipe_it_is_an_answer_to_the_question():
+    assert english.refuses_recording("No, wipe it.")
 
 
 def test_a_dropped_line_is_no_wish_to_end():

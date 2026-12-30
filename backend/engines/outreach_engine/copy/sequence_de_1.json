@@ -1,0 +1,90 @@
+{
+  "version": "sequence-de-1",
+  "locale": "de-DE",
+  "product_source": "Case study brief, Product section",
+  "openers": {
+    "office_opening_or_move": "wir haben eine Veröffentlichung zu einer Büroeröffnung oder einem Umzug von {company} in {city} gelesen.",
+    "office_or_hr_vacancy": "wir sind auf eine veröffentlichte Stellenausschreibung von {company} im Office- oder HR-Bereich in {city} aufmerksam geworden.",
+    "listed_address": "wir sind auf die veröffentlichte Adresse von {company} gestoßen: {address} in {city}."
+  },
+  "personas": {
+    "Office Manager": {
+      "question": "Wie ist das Mittagessen an diesem Standort heute organisiert, und wie viel Aufwand entsteht dabei für Sie?",
+      "short_question": "Wer kümmert sich an diesem Standort heute um das Mittagessen?",
+      "checklist": "• Bedarf: wie viele Personen an welchen Tagen im Büro essen möchten\n• Aufwand: wer Bestellung, Annahme und Rückfragen übernimmt\n• Auswahl: welche Ernährungswünsche abgedeckt sein sollen",
+      "tip": "Notieren Sie eine Woche lang, wer sich wann um Bestellung, Annahme und Rückfragen kümmert. So wird der Aufwand sichtbar.",
+      "topic": "Organisation des Mittagessens"
+    },
+    "CFO": {
+      "question": "Wie ist das Mittagessen an diesem Standort heute organisiert, und wie gut lassen sich die Kosten dafür planen?",
+      "short_question": "Wie gut lassen sich die Kosten für das Mittagessen an diesem Standort heute planen?",
+      "checklist": "• Kosten: welchen Anteil pro Essen das Unternehmen und welchen die Mitarbeitenden tragen\n• Planbarkeit: wie stark die Zahl der Essen von Tag zu Tag schwankt\n• Verwaltung: wie viele Rechnungen und Abstimmungen anfallen",
+      "tip": "Rechnen Sie mit den Kosten pro tatsächlich gegessenem Essen statt nur mit der Monatssumme. So lassen sich verschiedene Lösungen direkt vergleichen.",
+      "topic": "Kosten für das Mittagessen"
+    },
+    "HR": {
+      "question": "Wie ist das Mittagessen an diesem Standort heute organisiert, und welche Rückmeldungen bekommen Sie dazu aus dem Team?",
+      "short_question": "Welche Rückmeldungen bekommen Sie heute aus dem Team zum Mittagessen an diesem Standort?",
+      "checklist": "• Teilnahme: welche Teams und Arbeitszeiten das Angebot erreichen soll\n• Auswahl: welche Ernährungswünsche im Team vorkommen\n• Fairness: wie auch Teilzeitkräfte und neue Kolleginnen und Kollegen teilnehmen können",
+      "tip": "Fragen Sie das Team in einer kurzen Umfrage, an welchen Tagen und mit welchen Ernährungswünschen es im Büro essen möchte. So planen Sie mit echten Antworten.",
+      "topic": "Mittagessen als Angebot für das Team"
+    },
+    "Facility Manager": {
+      "question": "Wie ist das Mittagessen an diesem Standort heute organisiert, und wer nimmt Lieferungen im Gebäude an?",
+      "short_question": "Wer nimmt an diesem Standort heute Essenslieferungen im Gebäude an?",
+      "checklist": "• Annahme: wo und durch wen Lieferungen im Gebäude angenommen werden\n• Flächen: wo gegessen wird und wie viele Plätze es dort gibt\n• Entsorgung: wie Verpackungen und Reste abgeholt werden",
+      "tip": "Gehen Sie den Weg einer Lieferung vom Eingang bis zum Essplatz einmal ab. So zeigt sich früh, wo Zugang, Platz oder Entsorgung geklärt werden müssen.",
+      "topic": "Ablauf des Mittagessens im Gebäude"
+    },
+    "Managing Director": {
+      "question": "Wie ist das Mittagessen an diesem Standort heute geregelt, und wer entscheidet bei Ihnen darüber?",
+      "short_question": "Wer entscheidet bei Ihnen über das Mittagessen an diesem Standort?",
+      "checklist": "• Ziel: was das Angebot für den Standort erreichen soll\n• Verantwortung: wer entscheidet und wer sich im Alltag darum kümmert\n• Umfang: ob ein Test mit einem Team vor einer größeren Lösung sinnvoll ist",
+      "tip": "Legen Sie zuerst das Ziel und eine verantwortliche Person fest. Danach lassen sich Angebote deutlich schneller vergleichen.",
+      "topic": "Mittagessen am Standort"
+    },
+    "Procurement": {
+      "question": "Wie ist das Mittagessen an diesem Standort heute eingekauft, und über wie viele Anbieter läuft es?",
+      "short_question": "Über wie viele Anbieter läuft das Mittagessen an diesem Standort heute?",
+      "checklist": "• Leistung: was im Preis pro Essen enthalten ist und was nicht\n• Vertrag: welche Laufzeit, Mindestmenge und Kündigungsfrist gelten\n• Abrechnung: ob eine gemeinsame Rechnung für den Standort möglich ist",
+      "tip": "Lassen Sie sich von jedem Anbieter dieselben Angaben geben: enthaltene Leistungen, Mindestmenge und Kündigungsfrist. So vergleichen Sie Gleiches mit Gleichem.",
+      "topic": "Einkauf des Mittagessens"
+    }
+  },
+  "channels": {
+    "email": [
+      {
+        "timing": "Tag 1",
+        "subject": "Mittagessen bei {company} in {city}",
+        "body": "Guten Tag,\n\n{opener}\n\nBella&Bona liefert frisch zubereitetes Mittagessen in Unternehmen. Die Mitarbeitenden wählen ihr Gericht selbst aus.\n\n{question}\n\nViele Grüße"
+      },
+      {
+        "timing": "Tag 5, nur ohne Antwort",
+        "subject": "Drei Punkte für den Vergleich: Mittagessen bei {company}",
+        "body": "Guten Tag,\n\nwer Lösungen für das Mittagessen im Büro vergleicht, kann mit drei Punkten beginnen:\n\n{checklist}\n\nDie Liste hilft unabhängig davon, für welchen Anbieter Sie sich entscheiden.\n\nWelcher dieser Punkte ist für {company} in {city} am wichtigsten?\n\nViele Grüße"
+      },
+      {
+        "timing": "Tag 12, nur ohne Antwort",
+        "subject": "Letzte Nachricht zum Mittagessen bei {company}",
+        "body": "Guten Tag,\n\nvielleicht ist das Thema {topic} bei {company} in {city} gerade nicht aktuell. Das ist völlig in Ordnung. Ohne Antwort schreiben wir Ihnen dazu nicht mehr.\n\nDürfen wir uns zu einem späteren Zeitpunkt noch einmal melden?\n\nVielen Dank für Ihre Zeit und viele Grüße"
+      }
+    ],
+    "linkedin": [
+      {
+        "timing": "Tag 2",
+        "subject": "",
+        "body": "Guten Tag, {opener} Bella&Bona liefert frisches Mittagessen in Unternehmen. {short_question}"
+      },
+      {
+        "timing": "Tag 7, nur ohne Antwort",
+        "subject": "",
+        "body": "Guten Tag, ein Tipp zum Thema {topic}: {tip} Gibt es bei {company} in {city} schon so eine Übersicht?"
+      },
+      {
+        "timing": "Tag 10, nur ohne Antwort",
+        "subject": "",
+        "body": "Guten Tag, falls das Thema {topic} für {company} in {city} gerade nicht passt, ist das völlig in Ordnung. Hier auf LinkedIn schreiben wir Ihnen dazu nicht mehr. Wäre ein späterer Zeitpunkt für Sie passender?"
+      }
+    ]
+  }
+}

@@ -14,7 +14,7 @@ from crm.examples import without_examples
 from crm.language import t, t_lazy, word
 from crm.models import Campaign, CampaignRun
 from engines.outreach_engine.approval import can_review, review_shown_text
-from engines.outreach_engine.personalisation import fact_status
+from engines.outreach_engine.personalisation import fact_status, stated_value
 from engines.outreach_engine.voice import language_of
 
 from . import voice_views
@@ -38,6 +38,13 @@ class DraftForm(forms.ModelForm):
         current = Draft.objects.get(pk=self.instance.pk).updated_at.isoformat()
         if self.cleaned_data.get("seen") != current:
             raise ValidationError(t("This draft was changed in the meantime. Reload the page."))
+        text = " ".join(str(self.cleaned_data.get(name, "")) for name in Draft.CONTENT)
+        people = self.instance.result.site.company.contacts.values_list("name", flat=True)
+        if any(name in text for name in people):
+            # A saved name would survive the erasure of that person.
+            raise ValidationError(
+                t("Leave out the contact's name. The greeting on the page adds it by itself.")
+            )
         return super().clean()
 
 
@@ -183,7 +190,7 @@ class DraftAdmin(admin.ModelAdmin):
             (
                 (
                     t(f["field"]),
-                    word(f["value"]) if "source_url" in f else t(f["value"]),
+                    word(stated_value(f)) if "source_url" in f else t(f["value"]),
                     t(fact_status(f) if "confidence" in f else "from the brief"),
                     link(f["source_url"]) if "source_url" in f else t(f["source"]),
                 )

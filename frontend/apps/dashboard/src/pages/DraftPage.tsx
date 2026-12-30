@@ -20,7 +20,7 @@ export function DraftPage({ draft: id }: { draft: string }) {
       list="draft"
       title={({ draft }) => `${draftName(draft)}, ${draft.employer}`}
     >
-      {({ draft, sequence, may_review, may_edit, user }, reload) => (
+      {({ draft, next, sequence, may_review, may_edit, user }, reload) => (
         <>
           <p className="path">
             <a href={sequenceUrl(draft.site, draft.persona)}>{t("All drafts for this employer")}</a>
@@ -34,24 +34,31 @@ export function DraftPage({ draft: id }: { draft: string }) {
           <p className="intro">
             {draft.city}, {draft.persona}. {timingName(draft.timing)}. {t("Draft language: German")}.
           </p>
+          {draft.recipient && (
+            <p data-recipient>{t("For: {person}", { person: draft.recipient })}</p>
+          )}
           {draft.synthetic && <Synthetic />}
           <div className="letters">
             {draft.translation && (
               <article className="translation" lang="en">
                 <small>{t("In English, only for reading")}</small>
                 {draft.translation.subject && <h2>{draft.translation.subject}</h2>}
-                <p>{draft.translation.body}</p>
+                <p>{greeted(draft.translation.body, draft.greeting)}</p>
               </article>
             )}
             <article>
               {draft.translation && <small>{t("In German, the text you approve")}</small>}
               <div className="letter" lang="de">
                 {draft.subject && <h2>{draft.subject}</h2>}
-                <p>{draft.body}</p>
+                <p>{greeted(draft.body, draft.greeting)}</p>
               </div>
+              {draft.greeting && (
+                <small className="after">
+                  {t("The name is only shown here. It is not part of the saved text.")}
+                </small>
+              )}
             </article>
           </div>
-          <BeforeDeciding draft={draft} />
           <p>
             <b data-review>{statusName(draft.status)}</b>
             {draft.reviewed_by &&
@@ -61,7 +68,8 @@ export function DraftPage({ draft: id }: { draft: string }) {
                 time: savedAt(draft.reviewed_at),
               })}`}
           </p>
-          <Decision {...{ draft, may_review, may_edit, user, reload }} />
+          <Decision {...{ draft, next, may_review, may_edit, user, reload }} />
+          <BeforeDeciding draft={draft} />
           <details>
             <summary>{t("The whole sequence")}</summary>
             <DraftList drafts={sequence} current={draft.id} />
@@ -76,17 +84,22 @@ export function DraftPage({ draft: id }: { draft: string }) {
   );
 }
 
-interface DecisionProps extends Pick<DraftAnswer, "draft" | "may_review" | "may_edit" | "user"> {
+/** The saved text greets nobody by name. The name is only shown, so an erased person is gone. */
+const greeted = (body: string, name: string | null) =>
+  name ? body.replace(/^(Guten Tag|Hello),/, (_, hello: string) => `${hello} ${name},`) : body;
+
+interface DecisionProps
+  extends Pick<DraftAnswer, "draft" | "next" | "may_review" | "may_edit" | "user"> {
   reload: () => Promise<void>;
 }
 
-function Decision({ draft, may_review, may_edit, user, reload }: DecisionProps) {
+function Decision({ draft, next, may_review, may_edit, user, reload }: DecisionProps) {
   const [unsaved, setUnsaved] = useState(false);
   const shared = { draft, user, reload, unsaved };
   return (
     <>
       {may_review ? (
-        <Review {...shared} />
+        <Review {...shared} next={next} />
       ) : (
         <p>{t("Your account may read drafts but not review them.")}</p>
       )}
