@@ -525,6 +525,13 @@ class Model:
             "enough_money": planned.companies >= self.target,
             "enough_capacity": route.ad_budget is not None,
             "ad_budget_needed": route.ad_budget,
+            # Less than the budget: a full channel cannot spend its share of it.
+            "ad_spend_needed": None
+            if route.ad_budget is None
+            else route.forecast.costs.total("ads"),
+            "cash_needed": None
+            if route.ad_budget is None
+            else route.forecast.costs.total(kind="cash"),
             "spend_needed": None if route.ad_budget is None else route.forecast.costs.total(),
             "most_within_limits": route.most,
             "shortfall_at_budget": max(self.target - planned.companies, 0),

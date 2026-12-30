@@ -9,7 +9,7 @@
 :root { --green: #043020; --green-2: #0A5B3D; --lime: #E5FFA6; --cream: #F9FFE9; --ink: #141414; --muted: #4F5B54; --line: #CBD3CD; --error: #A40000; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { background: #F2F3F3; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-body { width: 210mm; height: 297mm; margin: 0 auto; padding: 5.5mm 8mm 5mm; background: #fff; color: var(--ink); font: 7.3pt/1.21 Figtree, system-ui, sans-serif; display: flex; flex-direction: column; justify-content: space-between; }
+body { width: 210mm; height: 297mm; margin: 0 auto; padding: 5.5mm 8mm 5mm; background: #fff; color: var(--ink); font: 7.3pt/1.18 Figtree, system-ui, sans-serif; display: flex; flex-direction: column; justify-content: space-between; }
 footer td:first-child { white-space: nowrap; padding-right: 3mm; }
 header { background: var(--green); color: #fff; border-radius: 6px; padding: 2.6mm 4mm; display: flex; justify-content: space-between; align-items: center; }
 h1 { font-size: 15pt; font-weight: 600; line-height: 1.1; letter-spacing: -.02em; }
@@ -21,6 +21,7 @@ h2 { font-size: 9.2pt; font-weight: 650; color: var(--green); line-height: 1.2; 
 h3 { font-size: 7.6pt; font-weight: 650; color: var(--green); }
 .gate { border-left: 3px solid var(--error); padding: .6mm 2.4mm; }
 .two { display: grid; grid-template-columns: 1.08fr 1fr; gap: 5mm; }
+.routes { grid-template-columns: 1fr 1.25fr; gap: 4mm; }
 table { width: 100%; border-collapse: collapse; }
 th { text-align: left; font-weight: 600; color: var(--muted); }
 th, td { padding: .42mm 1.2mm .42mm 0; border-bottom: .5px solid var(--line); vertical-align: top; }
@@ -83,26 +84,27 @@ footer { background: var(--cream); border-radius: 6px; padding: 1.6mm 3mm; }
   <p class="note">{% say "Sum less overlap between channels: {expected}, rounded down to {companies}. Companies found: {found}; researched: {researched}; research-ready: {ready}." expected=expected companies=base.companies found=market.discovered|count researched=market.researched|count ready=market.ready|count %} {{ market.ready_note }} {% if base.discover_by_post_alone %}{% say "Letters alone would need {number} companies found." number=base.discover_by_post_alone|count %} {% endif %}{% for channel in unfunded %}{% say "{channel} is not funded: about {cost} in ads per qualified lead." channel=channel.label|say cost=channel.ad_cost_per_lead|euro %} {% endfor %}{% say "Rates, prices and limits are estimates, not results." %}</p>
 </section>
 
-<section class="two">
+<section class="two routes">
   <div>
     <h2>{% say "Three scenarios: money and channel limits" %}</h2>
     <table>
       <tr><th></th><th class="n">{% say "Spend" %}</th><th class="n">{% say "Qualified" %}</th><th class="n">{% say "Per lead" %}</th><th class="n">{% say "Missing" %}</th><th class="n">{% say "Most within limits" %}</th><th class="n">{% say "Ads for {target}" target=target %}</th></tr>
-      {% for name, item in scenarios.items %}<tr{% if name == "base" %} class="pick"{% endif %}><td>{{ name|say|title }}</td><td class="n">{{ item.forecast.costs.total|euro }}</td><td class="n">{{ item.forecast.companies }}</td><td class="n">{{ item.forecast.cost_per_lead|euro }}</td><td class="n">{{ item.shortfall_at_budget }}</td><td class="n">{{ item.most_within_limits }}</td><td class="n{% if not item.enough_capacity %} over{% endif %}">{% if item.enough_capacity %}{{ item.ad_budget_needed|euro }}{% else %}{% say "not possible" %}{% endif %}</td></tr>{% endfor %}
+      {% for name, item in scenarios.items %}<tr{% if name == "base" %} class="pick"{% endif %}><td>{{ name|say|title }}</td><td class="n">{{ item.forecast.costs.total|euro }}</td><td class="n">{{ item.forecast.companies }}</td><td class="n">{{ item.forecast.cost_per_lead|euro }}</td><td class="n">{{ item.shortfall_at_budget }}</td><td class="n">{{ item.most_within_limits }}</td><td class="n{% if not item.enough_capacity %} over{% endif %}">{% if item.enough_capacity %}{{ item.ad_spend_needed|euro }}{% else %}{% say "not possible" %}{% endif %}</td></tr>{% endfor %}
     </table>
-    <p class="note">{% say 'Planned ads: {budget} on {days} days. "Most": every funded ad channel at its limit.' budget=ad_budget|euro days=ad_days %}</p>
+    <p class="note">{% say 'Planned ads: {budget} on {days} days. "Most": every funded ad channel at its limit.' budget=ad_budget|euro days=ad_days %}{% if shortfall and scenarios.base.most_within_limits == base.companies %} {% say "More ads add no company: with every channel full the base stays at {companies}." companies=base.companies %}{% endif %}</p>
     {% if doubled %}<p><b>{% say "3. If the cost per lead doubles to {cost}:" cost=doubled.cost_per_lead|euro %}</b> {% say "the same budget brings {companies}. Keeping {forecast} costs {extra} more, buying {target} at that price {extra_target} more. Do not add money." companies=doubled.companies_at_same_spend forecast=base.companies extra=doubled.extra_for_forecast|euro target=target extra_target=doubled.extra_for_target|euro %} {{ doubling }}</p>{% else %}<p><b>{% say "3. Cost per lead is undefined" %}</b> {% say "without a qualified company." %} {{ doubling }}</p>{% endif %}
   </div>
   <div>
-    {% if route.ad_budget is None %}<h2>{% say "No route to {target} in {days} days" target=target days=days %}</h2>
+    {% if shortfall and introductions %}<p><b>{% say "First choice for {target}." target=target %} {% say "By introductions:" %}</b> {% say "{requests} requests, not {planned}, reach {companies} for {spend}, if enough customers can ask." requests=introductions.requests|count planned=introductions.planned companies=introductions.companies spend=introductions.spend|euro %} {% say "{each} each. Its rates, {introduced} and {fits}, are guesses." each=introductions.each|euro introduced=introductions.rates.0 fits=introductions.rates.1 %}</p>
+    {% endif %}{% if route.ad_budget is None %}<h2>{% say "No route to {target} in {days} days" target=target days=days %}</h2>
     <p>{% say "Even the optimistic case reaches only {most} with every funded ad channel at its limit." most=route.most %}</p>
     {% elif not route.more_ads %}<h2>{% say "Budget needed for {target}" target=target %}</h2>
-    <p>{% say "The {scenario} case needs {needed} of ads, within the planned {budget}." scenario=route.scenario needed=route.ad_budget|euro budget=ad_budget|euro %}</p>
+    <p>{% say "The {scenario} case needs {needed} of ads, within the planned {budget}." scenario=route.scenario needed=route.ad_spend|euro budget=ad_budget|euro %}</p>
     {% else %}<h2>{% say "Conditional route to {target}, not a forecast" target=target %}</h2>
-    <p>{% say "{needed} of ads instead of {budget}; {spend} in total, {cash} of it cash. It works only if the whole {scenario} case comes true" needed=route.ad_budget|euro budget=ad_budget|euro spend=route.spend|euro cash=route.cash|euro scenario=route.scenario %}{% if route.channel %}{% say ": {channel} clicks at {price} or less, {compare} compare, {enquire} enquire, {qualify} qualify; {introduced} of customers introduce a peer, {fits} of those qualify." channel=route.channel price=route.price compare=route.rates.0 enquire=route.rates.1 qualify=route.rates.2 introduced=route.introduced fits=route.introduced_qualified %} {% if route.values %}{% say "{number} values must hold together; one alone at its base level can miss {target}." number=route.values target=target %}{% endif %}</p>
-    <p><b>{% say "Day {day}:" day=route.gate_day %}</b> {% say "raise ads only after {enquiries} enquiries from about {clicks} {channel} clicks and {introductions} introductions from the first 10 requests. Otherwise stay at {budget}." enquiries=route.gate_enquiries clicks=route.gate_clicks channel=route.channel introductions=route.gate_introductions budget=ad_budget|euro %}{% if route.last_day and route.last_day > days %} {% say "At the assumed search demand this ends near day {day}, not {days}." day=route.last_day days=days %}{% endif %}</p>{% else %}.</p>{% endif %}
+    <p>{% say "{needed} of ads ({split}) instead of {budget}; {spend} in total, {cash} of it cash. It works only if the whole {scenario} case comes true" needed=route.ad_spend|euro split=route.split budget=route.planned_spend|euro spend=route.spend|euro cash=route.cash|euro scenario=route.scenario %}{% if route.channel %}{% say ": {channel} clicks at {price} or less, {compare} compare, {enquire} enquire, {qualify} qualify; {introduced} of customers introduce a peer, {fits} of those qualify." channel=route.channel price=route.price compare=route.rates.0 enquire=route.rates.1 qualify=route.rates.2 introduced=route.introduced fits=route.introduced_qualified %} {% if route.values %}{% say "{number} values must hold together; one alone at its base level can miss {target}." number=route.values target=target %}{% endif %}</p>
+    <p><b>{% say "Day {day}:" day=route.gate_day %}</b> {% if route.only_move %}{% say "move ad money only after" %}{% else %}{% say "raise ads only after" %}{% endif %} {% say "{enquiries} enquiries from about {clicks} {channel} clicks and {introductions} introductions from the first 10 requests. Otherwise keep the plan." enquiries=route.gate_enquiries clicks=route.gate_clicks channel=route.channel introductions=route.gate_introductions %}{% if route.last_day and route.last_day > days %} {% say "At the assumed search demand this ends near day {day}, not {days}." day=route.last_day days=days %}{% endif %}</p>{% else %}.</p>{% endif %}
     {% endif %}
-    {% if shortfall %}<p><b>{% say "Recommended:" %}</b> {% say "commit the base plan only." %} {% if days_for_target %}{% say "At its pace {target} takes about {days} days if fresh companies keep coming." target=target days=days_for_target %} {% endif %}{{ recovery }}{% if introductions %} <b>{% say "By introductions:" %}</b> {% say "{requests} requests, not {planned}, reach {companies} for {spend}, if enough customers can ask." requests=introductions.requests|count planned=introductions.planned companies=introductions.companies spend=introductions.spend|euro %}{% endif %}</p>{% endif %}
+    {% if shortfall %}<p><b>{% say "Recommended:" %}</b> {% say "commit the base plan only." %} {% if days_for_target %}{% say "At its pace {target} takes about {days} days if fresh companies keep coming." target=target days=days_for_target %} {% endif %}{{ recovery }}</p>{% endif %}
   </div>
 </section>
 

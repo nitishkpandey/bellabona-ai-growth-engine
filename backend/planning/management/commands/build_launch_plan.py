@@ -63,8 +63,8 @@ class Command(BaseCommand):
         if "ad_budget" not in route:
             return f"No route to {page['target']} within the channels' limits."
         return (
-            f"{page['target']} needs {report.euro(route['ad_budget'])} of ads and every "
-            f"{route['scenario']} assumption."
+            f"{page['target']} needs {report.euro(route['ad_spend'])} of ads "
+            f"({route['split']}) and every {route['scenario']} assumption."
         )
 
     def _so_far(self, city: str) -> int | None:

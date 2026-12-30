@@ -266,8 +266,9 @@ def respond(
         return state.last_reply
     now = now.astimezone(ZoneInfo(script.time_zone))
     withdrawn = bool(meant) and "withdraw_consent" in meant.intents
+    # Deleting cannot be undone, so the model's reading alone only leads to a question.
     if script.rules.withdraws_recording(text) or (
-        withdrawn and not script.rules.agrees_to_recording(text)
+        withdrawn and script.rules.refuses_recording(text)
     ):
         return _end(state, script, "consent_withdrawn")
     rest = script.rules.after_wish_to_stay(text)
@@ -288,7 +289,8 @@ def respond(
         # Whoever leaves and also doubts the recording has not agreed to keeping it.
         unsure = script.rules.doubts_recording(text)
         return _end(state, script, "consent_withdrawn" if unsure else "refused")
-    if script.rules.doubts_recording(text):
+    guessed = withdrawn and not script.rules.agrees_to_recording(text)
+    if guessed or script.rules.doubts_recording(text):
         state.paused, state.misses = True, 0  # Earlier misunderstandings are not about this.
         return script.ask(state)
     if not text.strip():

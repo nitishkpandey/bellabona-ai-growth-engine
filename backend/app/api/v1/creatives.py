@@ -1,6 +1,6 @@
 """The ads for the dashboard, and the release of one. Nothing here publishes an ad.
 
-GET  /api/v1/creatives/               every ad with its picture and state
+GET  /api/v1/creatives/               every ad with its picture, state and calculator requests
 GET  /api/v1/creatives/<ad>/          its brief, files, texts to vouch for and recommendation
 POST /api/v1/creatives/<ad>/release/  user=<the "user" of the page>
 
@@ -23,6 +23,7 @@ from engines.creative_engine.copywriter import registered_texts_without_source
 from engines.creative_engine.export import find_file
 from engines.creative_engine.feedback import SettingsProblem
 from engines.creative_engine.report import judged
+from engines.inbound_engine.lead_capture import requests_per_ad
 
 from .staff import frame, may, shown_name, staff_reads, staff_writes
 
@@ -34,6 +35,7 @@ RELEASE = "creative.add_creativerelease"
 @staff_reads(SEE_ADS)
 def creatives(request: HttpRequest) -> JsonResponse:
     ads = CreativeVersion.objects.select_related("release__released_by")
+    counts = requests_per_ad() if may(request.user, "inbound.view_lead") else None
     # The page that serves a file checks it. Here that would mean reading every file each time.
     return JsonResponse(
         {
@@ -43,6 +45,7 @@ def creatives(request: HttpRequest) -> JsonResponse:
                     **_short(ad),
                     "pictures": _pictures(ad, list(ad.files)),
                     "videos": _videos(ad, list(ad.files)),
+                    "requests": None if counts is None else counts.get(ad.creative_id, 0),
                 }
                 for ad in ads
             ],

@@ -1,6 +1,7 @@
 import json
 import re
 from collections import Counter
+from copy import copy as copy_of
 from pathlib import Path
 
 from django.conf import settings
@@ -26,7 +27,7 @@ from engines.lead_engine.discovery import (
     research_queue,
 )
 from engines.lead_engine.enrichment import audit_sample, sampled
-from engines.lead_engine.research import facts_on_file, save_research
+from engines.lead_engine.research import facts_on_file, refuse_changed, save_research
 from engines.lead_engine.signals import signal_age_limits
 from engines.lead_engine.targets import TargetProblem, import_targets, read_targets
 from engines.outreach_engine.personalisation import load_copy
@@ -130,6 +131,7 @@ class Command(BaseCommand):
     def handle(self, *args, campaign, folder, file, companies, sample, seed, **options):
         limit, extra_pages = options["limit"], options["extra_pages"]
         campaign = find_campaign(campaign)
+        as_read = copy_of(campaign)
         if options["city"]:
             _move(campaign, options["city"])  # Saved with the research.
         # Everything that can be wrong is checked first, because reading takes minutes.
@@ -188,6 +190,7 @@ class Command(BaseCommand):
             # The facts come from the CRM, so there is nothing to import.
             with transaction.atomic():  # The campaign moves with its first results, or not at all.
                 if options["city"]:
+                    refuse_changed(as_read)  # Before the move overwrites what was changed.
                     campaign.save(update_fields=["city", *AREA, "updated_at"])
                 saved = save_research(campaign, {}, rows, today)
                 batch = Batch(limit, campaign.persona, estimated=True)

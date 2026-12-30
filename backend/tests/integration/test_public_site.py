@@ -318,6 +318,58 @@ def test_privacy_text_says_where_entries_really_go(client, db, settings):
     assert "nicht automatisch gelöscht" not in public
 
 
+@form_site
+@pytest.mark.parametrize(
+    ("language", "parts"),
+    [
+        (
+            "de",
+            ("Art. 6 Abs. 1 Buchst. f DSGVO", "freiwillig", "Auskunft", "Berichtigung", "Löschung")
+            + ("Einschränkung", "Datenübertragbarkeit", "widersprechen", "Datenschutzbehörde"),
+        ),
+        (
+            "en",
+            ("Art. 6(1)(f) GDPR", "voluntary", "access", "correction", "deletion", "restriction")
+            + ("portability", "object", "data protection authority"),
+        ),
+    ],
+)
+def test_the_hosted_notice_names_basis_and_rights(client, db, settings, language, parts):
+    settings.HOSTING = HOSTING
+    page = client.get("/", {"lang": language}).content.decode()
+    for part in parts:
+        assert part in page, part
+    # The copy in the CRM goes by itself when the requests are opened there, not by hand.
+    assert "von Hand" not in page and "by hand" not in page
+
+
+def test_the_crm_never_keeps_a_request_longer_than_the_website_promised(
+    db, run_command, monkeypatch, settings
+):
+    aged("k-1", 1)
+    settings.HOSTING = {**HOSTING, "keep_days": 7}
+    lines = run_command("export_leads")
+    Lead.objects.all().delete()
+    settings.HOSTING = None  # From here on this is the private CRM.
+    settings.LEAD_KEEP_DAYS = 14
+    with pytest.raises(CommandError, match="LEAD_KEEP_DAYS=7"):
+        move(monkeypatch, run_command, lines)
+    assert not Lead.objects.exists()
+    settings.LEAD_KEEP_DAYS = 7
+    assert move(monkeypatch, run_command, lines) == "new: 1, known: 0, edited here: 0"
+    settings.LEAD_KEEP_DAYS = 3  # Shorter is always fine.
+    assert move(monkeypatch, run_command, lines) == "new: 0, known: 1, edited here: 0"
+
+
+def test_an_older_website_is_named_as_the_reason(db, run_command, monkeypatch):
+    aged("k-1", 1)
+    lines = run_command("export_leads").replace(', "keep_days": 14', "")
+    Lead.objects.all().delete()
+    with pytest.raises(CommandError, match="older version"):
+        move(monkeypatch, run_command, lines)
+    assert not Lead.objects.exists()
+
+
 def aged(key, days):
     lead = Lead.objects.create(**{**LEAD, "headcount": 120, "submission_key": key})
     FollowUpTask.objects.create(lead=lead)

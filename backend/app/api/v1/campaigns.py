@@ -11,13 +11,15 @@
     "research": true,          whether any company is on file, in any city
     "companies": 5,            companies researched
     "ready": 3,                ready for outreach research
-    "drafts": 12,              drafts on file, null for a person who may not open drafts
+    "drafts": 12,              drafts of the run that gives the order, null for a person who may
+                               not open drafts
     "qualified": 0,            qualified leads
     "saved_at": "2026-12-28T21:14:05+00:00",  null without a saved run
     "synthetic": true,         invented employers, null without a saved run
     "notes": [],               what to know about this run, as sentences
-    "employers": [{"id": 7, "name": "...", "rank": 1, "state": "ready", "fit": "...",
-                   "evidence": "...", "missing": "", "url": "/admin/..."}],
+    "employers": [{"id": 7, "name": "...", "rank": 1, "state": "ready", "points": 49, "tied": 1,
+                   "facts": [...], "gap": "...", "also": [], as in "top" of a run (leads.py)
+                   "fit": "...", "evidence": "...", "missing": "", "url": "/admin/..."}],
     "forecast": {"companies": 3, "target": 20, "spend": "..."},  null without a market plan
     "links": {"run": "/dashboard/leads/.../", "runs": ..., "drafts": ..., "campaign": ...,
               "launch_plan": ..., "refresh": ...}   null where this person or campaign has none
@@ -53,6 +55,7 @@ from planning.overview import (
     visible_campaigns,
 )
 
+from .leads import why
 from .staff import answers, frame, staff_reads
 
 
@@ -83,9 +86,7 @@ def _campaign(campaign: Campaign, user) -> dict:
         "research": shown["research"],
         "companies": shown["companies"] if run else None,
         "ready": shown["ready"] if run else None,
-        "drafts": (shown["drafts_of_run"] or shown["drafts"])
-        if run and may_see_drafts(user)
-        else None,
+        "drafts": shown["drafts"] if run and may_see_drafts(user) else None,
         "qualified": shown["qualified"] if run else None,
         "saved_at": run.created_at.isoformat() if run else None,
         "synthetic": is_invented(run) if run else None,
@@ -122,10 +123,7 @@ def _employer(rank: ResearchRank, user) -> dict:
     if user.has_perm("crm.view_campaignrun"):
         page = reverse("dashboard-employer", args=[rank.run_id, rank.result_id])
     return {
-        "id": rank.result_id,
-        "name": rank.result.company_name,
-        "rank": rank.rank,
-        "state": rank.group,
+        **why(rank),
         "checks": answers(rank.fit),
         "fit": t(rank.fit),
         "evidence": t(rank.evidence_quality),
@@ -139,8 +137,8 @@ def _links(shown: dict, user) -> dict:
     may_see_runs = user.has_perm("crm.view_campaignrun")
     campaign = shown["campaign"]
     target = {"campaign": pk, "city": campaign.city, "persona": campaign.persona}
-    if shown["drafts_of_run"]:
-        target = {"run": run.pk}  # In the order of the run that this page shows.
+    if run:
+        target = {"run": (shown["ordered"] or run).pk}  # The run whose order this page shows.
     drafts = f"{reverse('dashboard-outreach')}?{urlencode(target)}"
     return {
         "run": reverse("dashboard-run", args=[run.pk]) if run and may_see_runs else None,

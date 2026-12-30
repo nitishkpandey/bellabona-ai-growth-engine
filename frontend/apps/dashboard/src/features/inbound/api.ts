@@ -20,11 +20,22 @@ export interface CalculatorRequest {
   task: Task | null;
 }
 
+export interface RequestsOfAd {
+  /** The ad in the visitor's link. Empty: the visitor came without one. */
+  creative_id: string;
+  requests: number;
+  /** null: no such ad is on file, or this account may not see ads. */
+  ad: { id: number; hook: string; language: "de" | "en" } | null;
+}
+
 export interface InboundAnswer extends Frame {
   total: number;
   calculator_url: string | null;
   may_see_tasks: boolean;
   may_follow_up: boolean;
   may_delete: boolean;
+  may_see_ads: boolean;
   requests: CalculatorRequest[];
+  /** All current requests, not only the newest. The most first. */
+  ads: RequestsOfAd[];
 }

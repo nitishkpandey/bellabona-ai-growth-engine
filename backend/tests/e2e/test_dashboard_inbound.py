@@ -95,6 +95,20 @@ def test_a_request_is_followed_up_and_opened_again(inbound, request_on_file):
         assert inbound.state() == state
 
 
+def test_a_request_is_counted_for_the_ad_that_brought_it(inbound, request_on_file):
+    inbound.open()
+    row = inbound.page.locator("[data-ad='TEST-HR-1']")
+    assert row.locator("b").inner_text() == "1"
+    row.get_by_role("link").click()  # To the ad itself.
+    inbound.page.get_by_text("Checked at").wait_for()
+    assert "TEST-HR-1" in inbound.page.locator("main").inner_text()
+    inbound.page.goto(f"{HOME}creatives/")
+    inbound.page.get_by_role("button", name=re.compile("German ads")).click()
+    card = inbound.page.locator("li", has_text="TEST-HR-1").first
+    assert "Calculator requests: 1" in card.inner_text()
+    assert inbound.page.locator("[data-requests]").count() == 1
+
+
 @pytest.mark.parametrize("fault", ["no connection", "refused"])
 def test_a_change_that_was_not_saved_is_never_shown_as_done(inbound, request_on_file, fault):
     body = '{"error": "Another account is signed in now."}'

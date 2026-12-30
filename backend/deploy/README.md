@@ -46,8 +46,10 @@ All but `FORM_CAMPAIGN` are required. Without them the site does not start and n
 | `BACKEND_DB` | Full path on the disk. Its folder must exist |
 | `BACKEND_VISITOR_HEADER` | Header in which the provider sends the visitor's address |
 | `PUBLIC_OPERATOR`, `PUBLIC_CONTACT`, `PUBLIC_PROVIDER` | Shown in the privacy notice |
-| `PUBLIC_KEEP_DAYS` | Requests are deleted after this many days |
+| `PUBLIC_KEEP_DAYS` | Requests are deleted after this many days. The CRM keeps them for `LEAD_KEEP_DAYS`, 14 by default. `import_leads` refuses if that is longer |
 | `FORM_CAMPAIGN` | Optional. The campaign version whose city and button the page shows, if the database has several. Otherwise the page names no city and the log says why |
+
+For Render, `PUBLIC_PROVIDER` must name a company in the USA: `Render Services, Inc., USA (server in Frankfurt; EU-US Data Privacy Framework or EU standard contractual clauses)`. Its [data processing agreement](https://render.com/dpa) relies on the EU-US Data Privacy Framework or else on the EU standard contractual clauses. The notice names a legal basis and the visitor's rights. It is a draft: have it checked before the link is shared.
 
 The provider must terminate HTTPS and set the original protocol header. For Render's public Cloudflare route, use `BACKEND_VISITOR_HEADER=CF-Connecting-IP`. [Render explains the public and private routes](https://render.com/articles/host-pocketbase-on-render). Cloudflare supplies the visitor address and can reject a client-supplied value before Django sees it. Private-network requests bypass this protection. Use a dedicated demo environment with no untrusted private callers. If the route changes, verify the proxy again before sharing the URL. The per-visitor counter is in memory and resets at restart. A missing header can group visitors behind one proxy.
 

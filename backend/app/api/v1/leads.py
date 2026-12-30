@@ -12,6 +12,7 @@ today. A value that this person may not see in the admin is null. 401 without a 
 without the right to see runs or employers, 404 for a run or employer that does not exist.
 """
 
+import datetime as dt
 from urllib.parse import urlencode
 from uuid import UUID
 
@@ -22,7 +23,7 @@ from django.urls import reverse
 
 from crm.contacts import person_key
 from crm.history import with_counts
-from crm.language import t, word
+from crm.language import is_german, t, word
 from crm.models import CampaignRun, Contact, DataClass, ScoreResult
 from discovery.models import ResearchRank
 from engines.lead_engine.export import EXPORT_RIGHTS, run_to_csv
@@ -75,7 +76,7 @@ def run_detail(request: HttpRequest, run: UUID) -> JsonResponse:
             "warning": t(saved.coverage_warning),
             "settings": _settings(saved.settings),
             "employers": [_row(result, may_see_order) for result in results],
-            "top": [_why(rank) for rank in best_ranks(saved)] if may_see_order else None,
+            "top": [why(rank) for rank in best_ranks(saved)] if may_see_order else None,
         }
     )
 
@@ -242,7 +243,7 @@ def best_ranks(run: CampaignRun) -> list[ResearchRank]:
     return list(ranks.order_by("rank")[:TOP])
 
 
-def _why(rank: ResearchRank) -> dict:
+def why(rank: ResearchRank) -> dict:
     """Only what was saved with the run. Runs from before that have no facts and no gap."""
     facts, gaps = rank.why.get("facts", []), rank.why.get("gaps", [])
     return {
@@ -261,7 +262,9 @@ def _why(rank: ResearchRank) -> dict:
                 "source": web_link(fact["source"]),
                 "date": fact["date"] or None,
             }
-            for fact in facts[:2]
+            # The two that earned most. A current buying signal is never left out.
+            for number, fact in enumerate(facts)
+            if number < 2 or fact["factor"] == "signals"
         ],
         "gap": _sentence(gaps[0]) if gaps else None,
         # A missing buyer and a missing signal are always named, whatever weighs most.
@@ -281,8 +284,17 @@ def _sentence(saved: dict) -> str:
     """A role stays as the source has it. A date and a kind of signal are ours."""
     values = dict(saved["values"])
     for name in {"date", "day", "kind"} & set(values):
-        values[name] = t(values[name].replace("_", " "))
+        values[name] = _day(values[name]) or t(values[name].replace("_", " "))
     return t(saved["text"], **values)
+
+
+def _day(value: str) -> str | None:
+    """2026-12-20 as people write it. The German texts have their own form for it."""
+    try:
+        date = dt.date.fromisoformat(value)
+    except ValueError:
+        return None
+    return t(value) if is_german() else f"{date.day} {date:%B %Y}"
 
 
 def _place(result: ScoreResult) -> tuple[bool, int]:

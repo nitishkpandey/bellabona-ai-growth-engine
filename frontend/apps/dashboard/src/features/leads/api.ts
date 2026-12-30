@@ -37,7 +37,7 @@ export interface TopEmployer {
   points: number;
   /** How many have the same points and as many open questions, this one included. */
   tied: number;
-  /** The one or two that earned most. Empty for a run from before reasons were saved. */
+  /** The two that earned most and every current buying signal. Empty for a run from before reasons were saved. */
   facts: {
     factor: string;
     points: number;

@@ -33,7 +33,7 @@ def _rows() -> list[dict]:
 
 def leads_as_lines() -> str:
     """One JSON object per lead, exactly as stored. The last line proves that none is missing."""
-    rows = _rows()
+    rows = [{**row, "keep_days": keep_days()} for row in _rows()]
     rows.append({"leads": len(rows)})
     return "".join(json.dumps(row, default=lambda t: t.isoformat()) + "\n" for row in rows)
 
@@ -46,14 +46,23 @@ def leads_as_csv() -> str:
     return rows_to_csv([{**row, "created_at": row["created_at"].isoformat()} for row in _rows()])
 
 
-def _read(line: str) -> tuple[dict, datetime]:
+class _WithoutPromise(ValueError):
+    """A line as the website wrote it before it named how long it keeps a request."""
+
+
+def _read(line: str) -> tuple[dict, datetime, int]:
     row = json.loads(line)
-    if not isinstance(row, dict) or set(row) != {*FIELDS, "created_at"}:
+    if isinstance(row, dict) and set(row) == {*FIELDS, "created_at"}:
+        raise _WithoutPromise
+    if not isinstance(row, dict) or set(row) != {*FIELDS, "created_at", "keep_days"}:
+        raise ValueError
+    promised = row.pop("keep_days")
+    if type(promised) is not int:
         raise ValueError
     created_at = parse_datetime(row.pop("created_at"))
     if created_at is None or created_at.tzinfo is None or type(row["headcount"]) is not int:
         raise ValueError
-    return row, created_at
+    return row, created_at, promised
 
 
 def deletion_note(submission_key: str) -> str:
@@ -72,7 +81,13 @@ def import_lines(lines) -> dict:
     counts = {"new": 0, "known": 0, "edited here": 0}
     for number, line in enumerate(lines, start=1):
         try:
-            row, created_at = _read(line)
+            row, created_at, promised = _read(line)
+            if keep_days() > promised:
+                raise TransferProblem(
+                    f"The website promises to delete requests after {promised} days, but here they "
+                    f"would stay for {keep_days()}. Nothing imported. Start this with "
+                    f"LEAD_KEEP_DAYS={promised}, and the app too."
+                )
             if created_at < expiry(keep_days()):
                 counts["expired"] = counts.get("expired", 0) + 1
                 continue
@@ -84,7 +99,13 @@ def import_lines(lines) -> dict:
             lead = save_submission(row)
         except KeyReused:
             counts["edited here"] += 1
-        except (ValueError, TypeError, ValidationError):
+        except (ValueError, TypeError, ValidationError) as error:
+            if number == 1 and isinstance(error, _WithoutPromise):  # Later it is a damaged line.
+                raise TransferProblem(
+                    "The website runs an older version that does not say how long it keeps "
+                    "requests. Nothing imported. Publish the current version there, then collect "
+                    "them again."
+                ) from None
             raise TransferProblem(f"Line {number} is not a valid lead. Nothing imported.") from None
         else:
             counts["known" if known else "new"] += 1

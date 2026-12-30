@@ -210,10 +210,53 @@ def test_choosing_another_campaign_replaces_everything(dashboard):
     assert dashboard.numbers() == (5, 3, 0, 18)
     dashboard.page.get_by_label("Campaign").select_option("999")
     assert (dashboard.heading(), dashboard.numbers()) == ("Bremen, CFO", (91, 92, 93, 94))
-    assert dashboard.page.locator("tbody a").all_inner_texts() == ["Example Zweite GmbH"]
+    assert dashboard.page.locator("tbody th a").all_inner_texts() == ["Example Zweite GmbH"]
     dashboard.page.reload()
     dashboard.page.get_by_text(CHECKED).wait_for()
     assert dashboard.heading() == "Bremen, CFO"
+
+
+def reasons(rank, tied=1, facts=(), gap=None, also=()):
+    """An employer as the endpoint describes it."""
+    return {
+        "rank": rank,
+        "points": 49.5,
+        "tied": tied,
+        "facts": [
+            {"factor": "Size", "points": 14, "max": 20, "text": text, "source": source}
+            | {"date": None}
+            for text, source in facts
+        ],
+        "gap": gap,
+        "also": list(also),
+    }
+
+
+@pytest.mark.parametrize("width", [320, 390, 1360])
+def test_the_overview_says_why_the_first_employers_are_there(dashboard, width):
+    first, second = dashboard.real["campaigns"][0]["employers"][:2]
+    facts = [
+        ("120 staff at this office", "https://example.com/" + "a" * 90),
+        ("on-site work is documented", None),
+        ("current signal: office move, 1 December 2026", "https://example.com/news"),
+    ]
+    gap = {"gap": "canteen unknown", "also": ["nobody known who is responsible as HR"]}
+    rows = [first | reasons(1, 3, facts, **gap), second | reasons(2) | {"missing": "headcount"}]
+    dashboard.answer_with(dashboard.changed(employers=rows))
+    dashboard.page.set_viewport_size({"width": width, "height": 800})
+    dashboard.open()
+    one, two = dashboard.page.locator("table.employers tbody tr").all()
+    seen = one.inner_text()
+    for part in ("49.5 of 100 points", "Tied with 2 others", *(text for text, _ in facts)):
+        assert part in seen, part
+    assert "Biggest gap: canteen unknown; nobody known who is responsible as HR" in seen
+    assert one.get_attribute("data-rank") == "1"
+    links = [link.get_attribute("href") for link in one.locator("ul a").all()]
+    assert links == [facts[0][1], facts[2][1]]
+    # A run from before reasons were saved still names what is missing.
+    assert "Missing facts: headcount" in two.inner_text() and "Tied" not in two.inner_text()
+    too_wide = "document.documentElement.scrollWidth - document.documentElement.clientWidth"
+    assert dashboard.page.evaluate(too_wide) == 0
 
 
 def test_a_late_answer_does_not_replace_a_newer_one(dashboard):

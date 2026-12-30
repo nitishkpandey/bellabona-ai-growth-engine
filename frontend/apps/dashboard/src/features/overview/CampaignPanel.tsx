@@ -146,7 +146,7 @@ function Counts({ campaign }: { campaign: SavedCampaign }) {
             )
           }
         >
-          {t("Messages from this campaign’s runs for this city. Nothing is sent.")}
+          {t("Messages for the employers of this run. Nothing is sent.")}
         </Count>
       )}
     </dl>

@@ -1,13 +1,10 @@
 // GET /api/v1/overview/, as documented in backend/app/api/v1/campaigns.py.
 
 import type { Check } from "../../components/Checks";
+import type { TopEmployer } from "../leads/api";
 import type { Frame, Link } from "../staffApi";
 
-export interface Employer {
-  id: number;
-  name: string;
-  rank: number;
-  state: string;
+export interface Employer extends TopEmployer {
   checks: Check[];
   evidence: string;
   missing: string;

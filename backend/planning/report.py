@@ -216,9 +216,16 @@ def _route(model: Model) -> dict:
     result = {
         "scenario": say(name),
         "ad_budget": budget,
+        "ad_spend": route.forecast.costs.total("ads"),
         "spend": route.forecast.costs.total(),
         "cash": route.forecast.costs.total(kind="cash"),
+        "planned_spend": model.forecast("base").costs.total("ads"),
+        "split": ", ".join(
+            say("{spend} on {channel}", spend=euro(c.ad_spend), channel=say(c.label)) for c in paid
+        ),
         "more_ads": budget > model.ad_budget,
+        # Enough money in total, but the planned shares would leave a channel too little.
+        "only_move": route.forecast.costs.total("ads") <= model.ad_budget < budget,
     }
     if not paid:
         return result
@@ -259,6 +266,8 @@ def _introductions(model: Model) -> dict | None:
         "planned": referral.limit,
         "companies": forecast.companies,
         "spend": forecast.costs.total(),
+        "each": forecast.cost_per_lead,
+        "rates": [percent(rate) for rate in referral.rates[::-1]],  # First stage first.
     }
 
 

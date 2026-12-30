@@ -5,6 +5,7 @@ site or confirm that somebody buys lunch.
 """
 
 import datetime as dt
+import json
 import re
 from collections import Counter
 from dataclasses import dataclass, field
@@ -177,6 +178,7 @@ def save_research(
     run_id: UUID | None = None,
 ) -> SavedResearch:
     """Import the facts, score as usual, and keep the research order beside the official result."""
+    refuse_changed(campaign)  # `rows` follow the old settings, the run would keep the new.
     if warning := coverage_warning(campaign):
         raise ValidationError(warning)
     items = {c.candidate_id: c for c in candidates_of(campaign)}
@@ -225,6 +227,18 @@ def save_research(
         if row["site_id"] in sites
     )
     return SavedResearch(run, new, +left_out, sorted(changed))
+
+
+def refuse_changed(campaign: Campaign) -> None:
+    """Stop if somebody saved the campaign after `campaign` was read."""
+    now = Campaign.objects.get(pk=campaign.pk)
+    old, new = (
+        json.dumps([c.as_settings(), c.source_region], sort_keys=True) for c in (campaign, now)
+    )
+    if old != new:
+        raise ValidationError(
+            "The campaign was changed while this was running, so no run was saved. Start again."
+        )
 
 
 def facts_on_file(campaign: Campaign) -> list[dict]:

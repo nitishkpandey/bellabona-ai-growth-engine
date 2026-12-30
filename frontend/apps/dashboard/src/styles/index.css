@@ -154,7 +154,11 @@ td a, th a, .contact { overflow-wrap: anywhere; }
 .top ol > li { display: grid; grid-template-columns: 2.5rem 1fr; gap: .25rem 1rem; padding: 1rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .top .rank { font-size: 1.5rem; line-height: 1.2; color: var(--brand); font-variant-numeric: tabular-nums; }
 .top ol { list-style: none; margin: 0; padding: 0; }
-.top ul { list-style: disc; padding-left: 1.2rem; }
+.reasons { list-style: disc; padding-left: 1.2rem; }
+.employers .rank { width: 3rem; font-weight: 700; color: var(--brand); font-variant-numeric: tabular-nums; }
+.employers .reasons li { overflow-wrap: anywhere; }
+.per-ad li { display: grid; grid-template-columns: 3rem 1fr; gap: 1rem; padding: .6rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.per-ad b { font-size: 1.25rem; color: var(--brand); font-variant-numeric: tabular-nums; }
 .sequence { padding: 1.25rem 0; border-top: 1px solid var(--line); }
 .drafts { margin: .75rem 0 1rem; }
 .drafts li { display: grid; grid-template-columns: 11rem 13rem 1fr auto; gap: .25rem 1.25rem; padding: .45rem 0; }

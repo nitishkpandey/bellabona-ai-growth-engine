@@ -81,7 +81,7 @@ export function CreativesPage() {
 }
 
 function OneAd({ ad }: { ad: AdRow }) {
-  const { id, creative_id, hook, angle, persona, format, platform, language, released } = ad;
+  const { id, creative_id, hook, angle, persona, format, platform, language, released, requests } = ad;
   return (
     <li>
       <Thumbnail ad={ad} />
@@ -94,6 +94,11 @@ function OneAd({ ad }: { ad: AdRow }) {
         {persona}, {t("{format} on {platform}", { format: shown(format), platform: shown(platform) })}
         {angle && <small lang={language}>{angle}</small>}
         <small>{creative_id}</small>
+        {!!requests && (
+          <small data-requests={requests}>
+            {t("Calculator requests: {number}", { number: requests })}
+          </small>
+        )}
       </p>
       <b data-released={released !== null}>
         {released ? t("Released by {name}", { name: released.by }) : t("Needs review")}

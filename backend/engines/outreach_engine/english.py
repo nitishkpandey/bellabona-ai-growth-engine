@@ -36,6 +36,12 @@ _REFUSAL = re.compile(
     r"|^\W*(?:(?:please )?stop(?: it| now| please| that)*|good ?bye|bye(?: bye)?)\W*$",
     re.I,
 )
+# "You can record this until we end the call" ends nothing now.
+_LATER = re.compile(
+    r"\b(?:until|till|before|when|once|after) (?:i|we|you) "
+    r"(?:end|finish|stop|close|terminate|hang up)\b[^,.!?]*",
+    re.I,
+)
 _DOUBLE_NEGATIVE = re.compile(
     r"(?:\bnot|n't)\s(?:\w+\s)?that (?:i|we|they|it|there|our)\b[^.!?]{0,20}(?:\bnot|\bno|n't)\b",
     re.I,
@@ -114,7 +120,32 @@ _FORBIDS = re.compile(
 )
 _ABOUT_THE_PAST = re.compile(r"\b(?:had|was|were)\b", re.I)
 # What the prospect says about the recording, one part of a sentence at a time.
-_PART = re.compile(r"[.;:!?]|,(?!\s*(?:that|what)\b)")
+_PART = re.compile(
+    r"[.;:!?]|,(?!\s*(?:that|what)\b)|\bbut\b"
+    r"|\b(?:and|because|so|until|while)\b(?=\s+(?:i|we|you|they|it|my|our|the)\b)",
+    re.I,
+)
+# "Stop it" beside a word about the recording is about it. "I have to end at three" is not.
+_THAT = re.compile(
+    # Not "cancel this contract", which names something else.
+    rf"\b(?:{_ENDS}) (?:it|everything|all of (?:it|that|this)"
+    r"|(?:that|this)(?=\W*$|\s(?:now|please|right|immediately|at|again|and)\b))\b"
+    r"|\b(?:turn|switch|shut) (?:it|that|this) off\b|\btake (?:it|that|this) back\b",
+    re.I,
+)
+# Where a company keeps its own data. Without a word about this call it is not about the recording.
+_THEIR_DATA = re.compile(
+    r"\b(?:save|store|keep)\w* our data\b(?:(?!\byours?\b)[^,.!?])*"
+    r"\b(?:cloud|servers?|system|software)\b",
+    re.I,
+)
+# Whole sentences that end the recording if it was the last thing mentioned.
+_OBJECTS = re.compile(
+    r"(?:(?:no|yes|actually|sorry|well|please) )*"
+    r"(?:(?:i|we) (?:object|refuse)(?: to (?:that|it|this))?"
+    r"|(?:stop|delete|erase|cancel)(?: now| immediately| at once| right away| please)*)"
+)
+_POINTS = re.compile(r"\b(?:that|this|it|you)\b", re.I)
 _DELETE_ALL = re.compile(
     r"\b(?:delete|erase|destroy)\b[^.!?]*\b(?:everything|all|that|this|it|data|what (?:i|we))\b",
     re.I,
@@ -181,6 +212,9 @@ _BESIDE_A_YES = (  # Polite and harmless, but too little on its own.
 )
 _PERMISSION = re.compile(
     rf"(?:(?:{_BESIDE_A_YES}) )*(?:{_FULL_YES})(?: (?:{_FULL_YES}|{_BESIDE_A_YES}))*"
+    # Without the yes, "you can do that" may mean ending the call, which was offered too.
+    r"|(?:(?:yes|yeah|yep|yup|sure|certainly|absolutely|definitely|of course) )+"
+    r"you (?:may|can)(?: do (?:that|this|it|so))?(?: (?:please|thanks|thank you))*"
 )
 _IT = r"(?:it|that|this|everything|the recording|recording(?: (?:me|us|this|that|it))?)"
 _ASIDE = (
@@ -289,7 +323,7 @@ def after_wish_to_stay(text: str) -> str | None:
 
 
 def is_refusal(text: str) -> bool:
-    text = _STAY.sub(" ", _plain(text))
+    text = _LATER.sub(" ", _STAY.sub(" ", _plain(text)))
     one = _ONE_THING.search(text)
     if one and _WISH.search(_FAREWELL.sub(" ", one["wish"])) and not _NO.search(one["wish"]):
         text = one["wish"]
@@ -301,20 +335,52 @@ def _mentions_recording(text: str) -> bool:
     return bool(_RECORDING.search(text) or _CONSENT.search(text) or _DELETE_ALL.search(text))
 
 
+def _parts(text: str):
+    """Each part of a statement, with whether the recording is what it talks about.
+
+    "Stop that" means the last thing mentioned: the recording, or the caterer named after it.
+    """
+    about = False
+    for part in _PART.split(text):
+        words = re.findall(r"\w+", part)
+        if not words:
+            continue
+        here = _mentions_recording(part)
+        about = here or (about and (len(words) <= 2 or bool(_THAT.search(part) or _bare(part))))
+        yield part, here, about
+
+
+def _bare(part: str) -> bool:
+    """A whole known sentence that says no, such as "I object"."""
+    words = " ".join(re.findall(r"\w+", part.lower()))
+    return bool(_REFUSES.fullmatch(words) or _OBJECTS.fullmatch(words))
+
+
 def withdraws_recording(text: str) -> bool:
     """A clear wish to end the recording or to take the consent back."""
-    text = _NO_OBJECTION.sub(" ", _NOT_A_NO.sub(" ", _plain(text)))
+    text = _NO_OBJECTION.sub(" ", _NOT_A_NO.sub(" ", _THEIR_DATA.sub(" ", _plain(text))))
     if _MICROPHONE_OFF.search(text):
         return not _KEEP_ON.search(text) and not _ABOUT_THE_PAST.search(text)
     if not _mentions_recording(text):
         return False
-    for part in _PART.split(text):
+    for part, here, about in _parts(text):
         ends = bool(_STOPS_IT.search(part))
-        if ends and not _NEGATED.search(part):  # "You need not stop" is asked about.
-            return True
-        if not ends and _FORBIDS.search(part) and _mentions_recording(part):
+        if ends and not _NEGATED.search(part) and (about or _bare(part)):
+            return True  # "You need not stop" is asked about.
+        if not ends and _FORBIDS.search(part) and here:
             return True
     return False
+
+
+def _objects_to_something(text: str) -> bool:
+    """A stop or a no beside an approval of the recording. Nobody can be sure what it means."""
+    return any(
+        _bare(part)
+        or _ONLY_NO.fullmatch(" ".join(re.findall(r"\w+", part.lower())))
+        or (_STOPS_IT.search(part) and not _NEGATED.search(part))
+        or (_FORBIDS.search(part) and _POINTS.search(part))
+        for part in _PART.split(text)
+    )
 
 
 def doubts_recording(text: str) -> bool:
@@ -322,6 +388,8 @@ def doubts_recording(text: str) -> bool:
     text = _plain(text)
     if withdraws_recording(text):
         return False
+    if _mentions_recording(text) and _objects_to_something(_NOT_A_NO.sub(" ", text)):
+        return True
     # A polite "okay" beside it does not count: only a sentence that approves of it as a whole.
     sentences = re.split(r"(?<=[.!?])\s+", text)
     return any(_mentions_recording(s) and not agrees_to_recording(s) for s in sentences)

@@ -1,5 +1,6 @@
 {% load language %}{% if hosting %}
 <p>{% t "Responsible is {operator}, contact: {contact}. The page is hosted by {provider}." operator=hosting.operator contact=hosting.contact provider=hosting.provider %}</p>
+<p><strong>{% t "Right to object: you can object to the processing of your details at any time. A short message to the contact above is enough." %}</strong></p>
 {% else %}
 <p>{% t "Your four entries are saved on this computer for a test. Nothing is sent." %}</p>
 {% endif %}
@@ -7,9 +8,11 @@
 <summary>{% t "What happens with your details" %}</summary>
 {% if hosting %}
 <p>{% t "Saved are name, company, email, number of employees, the time and, if you come from an ad, its identifier. An internal task to look at the request is made from this. This prototype sends no messages." %}</p>
-<p>{% t "This website deletes the request after {days} days. In backups of the hosting provider it can remain a little longer. Before that it can be copied to a private CRM on our own computer. There it is deleted by hand after the same period. You can ask for access and deletion through the contact above." days=hosting.keep_days %}</p>
+<p>{% t "This website deletes the request after {days} days. In backups of the hosting provider it can remain a little longer. Before that it can be copied to a private CRM on our own computer. There it is deleted after the same period, as soon as somebody opens the requests." days=hosting.keep_days %}</p>
 <p>{% t "The other numbers of the comparison are not saved with the request. They are in the page address and can appear in the browser history and in logs of the hosting provider." %}</p>
 <p>{% t "Against abuse, the page counts new requests per IP address for one hour. The check value for this is only in memory and disappears at the latest when the page restarts. The hosting provider processes the IP address to deliver the page. A technically necessary cookie protects the form." %}</p>
+<p>{% t "Legal basis is Art. 6(1)(f) GDPR: our interest in answering your request and in protecting the page against abuse. Your details are voluntary. Without them you can use the comparison, but not leave a request. No automated decision is made." %}</p>
+<p>{% t "You have the right to access, correction, deletion, restriction of processing and data portability. Write to the contact above. You can also complain to a data protection authority." %}</p>
 {% else %}
 <p>{% t "Saved are name, company, email, number of employees, the time and, if you come from an ad, its identifier. The other numbers of the comparison are not saved with the request. They are in the page address and can appear in the browser history and in server logs." %}</p>
 <p>{% t "An internal task to look at the request is made from this. This prototype sends nothing and passes nothing on. Only people with access to the internal test system can see and delete the details. After {days} days they are deleted as soon as somebody opens the requests there." days=keep_days %}</p>

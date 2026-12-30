@@ -249,7 +249,7 @@ class Operator:
             "run": run,
             "companies": number(r"(\d+)\s+employers researched", text) if run else None,
             "drafts": number(r"(\d+)\s+drafts on file for", text) if run else None,
-            "ready": self.page.locator("[data-state=ready] a").all_inner_texts(),
+            "ready": self.page.locator("[data-state=ready] th a").all_inner_texts(),
         }
 
     def compare_with_the_api(self, run):

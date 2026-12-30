@@ -80,7 +80,7 @@ See [the operator guide](backend/README.md) for running the staff CRM on loopbac
 4. `draft_sequences` writes three emails and three LinkedIn messages per employer from fixed templates. A voice agent talks German or English with a person who plays an invented prospect, on this computer only.
 5. `make_creatives` turns a brief into 30 ads. They need a person's review and release. The calculator compares employer costs and saves test requests.
 6. `build_launch_plan` prints a one-page plan. Its base forecast is 6 qualified companies, not the target of 20. No researched company is a qualified lead yet.
-7. `run_city` runs the research for the campaign's city. In trials with 60 offices each in Nuremberg and Bremen and 94 hand-picked employers, no website published enough for a draft. The 43 companies ready for Nuremberg needed facts from further sources, such as a business directory.
+7. `run_city` runs the research for the campaign's city. In trials with 60 offices each in Nuremberg and Bremen and 94 hand-picked employers, no website published enough for a draft. The 30 companies ready for Nuremberg needed facts from further sources, such as a business directory.
 
 ## Before each commit
 

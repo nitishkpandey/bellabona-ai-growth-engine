@@ -1,4 +1,4 @@
-import { Source } from "../../components/Source";
+import { Reasons } from "../../components/Reasons";
 import { number, t } from "../../language";
 import { employerUrl } from "../../routes/route";
 import type { Run, TopEmployer } from "./api";
@@ -34,28 +34,7 @@ export function TopTen({ run, top }: { run: Run; top: TopEmployer[] }) {
               {facts.length === 0 && gap === null && (
                 <p>{t("This run was saved before reasons were kept. Rank again to see them.")}</p>
               )}
-              <ul>
-                {facts.map((fact) => (
-                  <li key={fact.text}>
-                    <b>{fact.factor}:</b> {fact.text}{" "}
-                    ({t("{points} of {max} points", {
-                      points: number(fact.points),
-                      max: number(fact.max),
-                    })})
-                    {fact.source && (
-                      <>
-                        {", "}
-                        <Source address={fact.source} />
-                      </>
-                    )}
-                  </li>
-                ))}
-                {gap && (
-                  <li data-gap>
-                    <b>{t("Biggest gap:")}</b> {[gap, ...also].join("; ")}
-                  </li>
-                )}
-              </ul>
+              <Reasons facts={facts} gap={gap} also={also} />
             </div>
           </li>
         ))}

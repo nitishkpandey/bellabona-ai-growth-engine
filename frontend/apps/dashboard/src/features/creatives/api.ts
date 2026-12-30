@@ -13,6 +13,8 @@ export interface AdRow {
   released: { by: string; at: string } | null;
   pictures: string[];
   videos: string[];
+  /** Current calculator requests through this ad. null: not visible to this account. */
+  requests?: number | null;
 }
 
 const NAMES: Record<string, string> = {

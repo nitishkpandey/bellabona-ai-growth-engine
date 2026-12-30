@@ -36,7 +36,7 @@ class Summary:
     ordered: CampaignRun | None  # The latest run with a research order. It can be an earlier one.
     companies: int
     ready: int
-    drafts: int
+    drafts: int  # Those of the run whose order is shown.
     qualified: int
 
 
@@ -89,7 +89,7 @@ def summarise(campaign: Campaign) -> Summary:
         ordered=ordered,
         companies=_companies(run.results.all()) if run else 0,
         ready=ResearchRank.objects.filter(run=ordered, group="ready").count(),
-        drafts=Draft.objects.filter(result__run__in=ours, persona=campaign.persona).count(),
+        drafts=Draft.objects.filter(used_in__run=ordered or run).count() if run else 0,
         qualified=_companies(run.results.filter(qualified=True)) if run else 0,
     )
 
@@ -109,17 +109,11 @@ def panel(campaign: Campaign) -> dict:
         "companies": summary.companies,
         "qualified": summary.qualified,
         "ready": summary.ready,
-        "top": ranks.filter(group="ready").select_related("result")[:TOP],
-        "open": ranks.exclude(group="ready").select_related("result")[:TOP],
+        "top": ranks.filter(group="ready").select_related("result__site")[:TOP],
+        "open": ranks.exclude(group="ready").select_related("result__site")[:TOP],
         "drafts": summary.drafts,
-        "drafts_of_run": Draft.objects.filter(used_in__run=run).count() if run else 0,
-        "drafts_query": urlencode(
-            {
-                "persona": campaign.persona,
-                "run_city": campaign.city,
-                "result__run__campaign__id__exact": campaign.pk,
-            }
-        ),
+        # The run whose drafts are counted, or a word that no run has.
+        "drafts_query": urlencode({"used_in_run": (ordered or run).pk if run else "none"}),
         "forecast": _forecast(campaign.city),
     }
 

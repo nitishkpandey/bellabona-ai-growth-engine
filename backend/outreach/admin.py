@@ -1,4 +1,5 @@
 import re
+from uuid import UUID
 
 from django import forms
 from django.contrib import admin, messages
@@ -60,6 +61,28 @@ class RunCityFilter(admin.SimpleListFilter):
         )
 
 
+class UsedInRunFilter(admin.SimpleListFilter):
+    """The drafts a run shows, also those it took over from an earlier run.
+
+    Only a link leads here, so the sidebar has no such list to choose from.
+    """
+
+    title = t_lazy("saved run")
+    parameter_name = "used_in_run"
+
+    def lookups(self, request, model_admin):
+        run = self.value()
+        return [(run, run)] if run else []
+
+    def queryset(self, request, queryset):
+        if not (run := self.value()):
+            return None
+        try:
+            return queryset.filter(used_in__run=UUID(run))
+        except ValueError:
+            return queryset.none()
+
+
 @admin.register(Draft)
 class DraftAdmin(admin.ModelAdmin):
     """Review one draft at a time. The buttons act on the text shown on the page."""
@@ -78,6 +101,7 @@ class DraftAdmin(admin.ModelAdmin):
     list_filter = (
         "status",
         RunCityFilter,
+        UsedInRunFilter,
         "persona",
         ("channel", TranslatedValues),
         "step",
@@ -113,7 +137,7 @@ class DraftAdmin(admin.ModelAdmin):
         found = super().get_queryset(request)
         page = request.resolver_match and request.resolver_match.url_name or ""
         if not page.endswith("_changelist") or any(
-            name.startswith("result__run__id") for name in request.GET
+            name.startswith(("result__run__id", "used_in_run")) for name in request.GET
         ):
             return found
         return without_examples(found, "result__site_ref")

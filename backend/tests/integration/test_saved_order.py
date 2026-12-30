@@ -652,16 +652,19 @@ def test_the_address_is_shown_with_the_page_that_confirms_it(employers, save):  
     assert address["source"] == "https://example.com/a"
 
 
-@pytest.mark.parametrize("day, sooner", [("2027-06-30", "30.06.2027"), ("2027-06", "2027-06")])
-def test_an_office_that_will_close_says_so_first(employers, save, admin_client, day, sooner):  # noqa: F811
+@pytest.mark.parametrize(
+    "day, en, de",
+    [("2027-06-30", "30 June 2027", "30.06.2027"), ("2027-06", "2027-06", "2027-06")],
+)
+def test_an_office_that_will_close_says_so_first(employers, save, admin_client, day, en, de):  # noqa: F811
     (site,) = employers(1)
     save([*researched(site), fact(site, "closed", "yes", event_date=day)])
     run = rerank(persona="Office Manager")
     page = f"/api/v1/leads/{run.pk}/"
-    assert admin_client.get(page).json()["top"][0]["gap"] == f"this office will close: {day}"
+    assert admin_client.get(page).json()["top"][0]["gap"] == f"this office will close: {en}"
     admin_client.get("/?lang=de")
     german = admin_client.get(page).json()["top"][0]["gap"]
-    assert german == f"Dieser Standort schließt: {sooner}"
+    assert german == f"Dieser Standort schließt: {de}"
 
 
 @pytest.mark.parametrize(

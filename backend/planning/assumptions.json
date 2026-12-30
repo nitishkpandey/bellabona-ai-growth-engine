@@ -708,7 +708,7 @@
   {
    "rule": "Calculator enquiries",
    "law": "GDPR 6(1), 13, 21: full notice, no newsletter",
-   "handling": "Notice incomplete; copies in the CRM are deleted by hand.",
+   "handling": "Notice drafted, not legally checked; old CRM copies go when opened.",
    "control": "missing",
    "sources": [
     "gdpr"
@@ -731,7 +731,7 @@
   "no verified company or decision-maker yet"
  ],
  "doubling": "Pause Meta first, then search. Keep introductions. Check comparisons per click, then qualified per enquiry. Resume after two leads at the planned cost.",
- "recovery": "Extend the period, ask more customers and add a licensed company list.",
+ "recovery": "Extend the period and add a licensed company list.",
  "sources": {
   "ecb": {
    "title": "ECB reference rate, 24 December 2026: 1 EUR = 1.0695 USD",

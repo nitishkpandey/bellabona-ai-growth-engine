@@ -1,8 +1,9 @@
 import { Page } from "../components/layout/Page";
 import { Confirmed } from "../components/Confirmed";
-import type { InboundAnswer } from "../features/inbound/api";
+import type { InboundAnswer, RequestsOfAd } from "../features/inbound/api";
 import { FollowUp } from "../features/inbound/FollowUp";
 import { current, day, number, savedAt, t } from "../language";
+import { adUrl } from "../routes/route";
 
 export function InboundPage() {
   return (
@@ -12,7 +13,7 @@ export function InboundPage() {
       list="requests"
       title={() => t("Calculator requests")}
     >
-      {({ requests, total, user, ...answer }, reload) => (
+      {({ requests, total, ads, may_see_ads, user, ...answer }, reload) => (
         <>
           <h1>{t("Calculator requests")}</h1>
           <p className="intro">
@@ -106,8 +107,41 @@ export function InboundPage() {
               })}
             </p>
           )}
+          {ads.length > 0 && <PerAd ads={ads} visible={may_see_ads} />}
         </>
       )}
     </Page>
+  );
+}
+
+function PerAd({ ads, visible }: { ads: RequestsOfAd[]; visible: boolean }) {
+  return (
+    <section className="group">
+      <h2>{t("Requests per ad")}</h2>
+      <p>
+        {t(
+          "Counted from the ad in the visitor’s link. Deleted requests no longer count. These are numbers only: a few requests do not show which ad is better.",
+        )}
+      </p>
+      <ul className="per-ad">
+        {ads.map(({ creative_id, requests, ad }) => (
+          <li key={creative_id} data-ad={creative_id}>
+            <b>{number(requests)}</b>
+            <span>
+              {ad ? (
+                <a href={adUrl(ad.id)} lang={ad.language}>
+                  {ad.hook}
+                </a>
+              ) : creative_id ? (
+                visible ? t("An ad that is not listed here") : t("Not visible to your account")
+              ) : (
+                t("Without an ad in the link")
+              )}
+              {creative_id && <small>{creative_id}</small>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

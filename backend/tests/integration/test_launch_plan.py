@@ -368,13 +368,14 @@ def test_the_route_to_the_target_is_conditional_and_calculated(build, edited):
     base = build()[2]["forecast"]["base"]
     assert base["feasibility"]["enough_capacity"] is False
     best = build()[2]["forecast"]["optimistic"]["feasibility"]
-    assert f"€{int(best['ad_budget_needed']):,}" in route
+    # 383 search clicks at €4 are all there are in 23 days, and 671 Meta clicks at €1.20.
+    assert "€2,337 of ads" in route and round(float(best["ad_spend_needed"]), 2) == 2337.20
 
     def fewer_customers(values):
         values["referral"]["requests_per_30_days"]["optimistic"] = 0
 
     without = text_of(build(assumptions=edited(fewer_customers))[1])
-    assert f"€{int(best['ad_budget_needed']):,}" not in without.split("route to 20")[1]
+    assert "€2,337" not in without.split("route to 20")[1]
     assert "No route" in text_of(build(target="60")[1])
 
 
@@ -412,6 +413,46 @@ def test_introductions_are_a_condition_next_to_the_unchanged_base(build):
     text = text_of(page)
     assert "By introductions: 221 requests, not 30, reach 20 for €7,544, if" in text
     assert audit["forecast"]["base"]["qualified_companies"] == 6
+    # They come before the ads, with their price and with the two rates they depend on.
+    assert text.index("By introductions:") < text.index("Conditional route to 20")
+    introductions = text.split("By introductions:")[1].split("Conditional route")[0]
+    assert "€377 each" in introductions
+    assert "20%" in introductions and "40%" in introductions and "guess" in introductions
+
+
+def test_money_for_ads_that_nobody_can_click_is_not_asked_for(build):
+    """The search channel is full long before its share of a larger budget is spent."""
+    _, page, audit = build()
+    for scenario in audit["forecast"].values():
+        needed = scenario["feasibility"]
+        if needed["ad_spend_needed"] is not None:
+            assert float(needed["ad_spend_needed"]) < needed["ad_budget_needed"]
+            cash = float(needed["cash_needed"])
+            legal, hosting = 600, 6.78
+            assert cash > float(needed["ad_spend_needed"]) + legal + hosting
+    assert "€3,221" not in text_of(page)
+
+
+@pytest.mark.parametrize("budget", ["2338", "3000"])
+def test_a_budget_split_wrongly_is_told_to_move_not_to_grow(build, budget):
+    """Enough money in total, but the planned shares leave too little for Meta."""
+    text = text_of(build(ad_budget=budget)[1])
+    route = text.split("route to 20")[1].split("Recommended")[0]
+    assert "€1,532 on Google Search, €805 on Meta" in route
+    assert "raise ads only after" not in route and "move ad money only after" in route
+
+
+def test_the_route_names_how_the_ad_money_is_split(build):
+    route = text_of(build()[1]).split("route to 20")[1].split("Recommended")[0]
+    # The base plan can spend 1,423 of its 1,500, so spending is compared with spending.
+    assert "€2,337 of ads (€1,532 on Google Search, €805 on Meta) instead of €1,423" in route
+    assert "raise ads only after" in route
+
+
+def test_the_page_says_when_more_ad_money_brings_no_whole_company(build):
+    sentence = "More ads add no company: with every channel full the base stays"
+    assert f"{sentence} at 6" in text_of(build()[1])
+    assert sentence not in text_of(build(ad_budget="100")[1])  # There more money does help.
 
 
 NUMBER = r"\d+(?:[.,]\d+)*"

@@ -1,6 +1,8 @@
 """Requests from the lunch calculator for the dashboard. Nothing here writes to anybody.
 
-GET  /api/v1/inbound/               current requests, each with its one follow-up task
+GET  /api/v1/inbound/               current requests, each with its one follow-up task, and how
+                                    many came through each ad ("" without one, "ad" null if it
+                                    is not on file or not for this account to see)
 POST /api/v1/inbound/tasks/<task>/  status=done or open, user=<the "user" of the page>
 POST /api/v1/inbound/<request>/delete/  user=<the "user" of the page>
 
@@ -18,8 +20,14 @@ from django.db import transaction
 from django.http import HttpRequest, JsonResponse
 from django.utils import timezone
 
+from creative.models import CreativeVersion
 from crm.language import t
-from engines.inbound_engine.lead_capture import current_leads, keep_days, remove_expired
+from engines.inbound_engine.lead_capture import (
+    current_leads,
+    keep_days,
+    remove_expired,
+    requests_per_ad,
+)
 from inbound.models import FollowUpTask, Lead
 from inbound.transfer import deletion_note
 
@@ -27,6 +35,7 @@ from .staff import frame, may, staff_reads, staff_writes
 
 NEWEST = 100
 SEE_REQUESTS = "inbound.view_lead"
+SEE_ADS = "creative.view_creativeversion"
 SEE_TASKS = "inbound.view_followuptask"
 CHANGE_TASKS = "inbound.change_followuptask"
 DELETE_REQUESTS = "inbound.delete_lead"
@@ -46,8 +55,24 @@ def requests(request: HttpRequest) -> JsonResponse:
             "may_delete": may(request.user, DELETE_REQUESTS),
             "may_follow_up": see_tasks and may(request.user, CHANGE_TASKS),
             "requests": [_request(lead, see_tasks) for lead in found[:NEWEST]],
+            "may_see_ads": may(request.user, SEE_ADS),
+            "ads": _per_ad(may(request.user, SEE_ADS))[:NEWEST],
         }
     )
+
+
+def _per_ad(may_see_ads: bool) -> list[dict]:
+    """How many of the current requests came through each ad. The most first."""
+    counts = requests_per_ad()
+    ads = CreativeVersion.objects.filter(creative_id__in=counts) if may_see_ads else []
+    known = {
+        ad.creative_id: {"id": ad.pk, "hook": ad.content["hook"], "language": ad.language}
+        for ad in ads
+    }
+    return [
+        {"creative_id": name, "requests": number, "ad": known.get(name)}
+        for name, number in sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    ]
 
 
 @staff_writes(SEE_TASKS, CHANGE_TASKS)

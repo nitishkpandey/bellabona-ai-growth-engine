@@ -103,8 +103,11 @@ export const german = {
     "Bestätigte Passung, bestätigte zuständige Person und echtes Interesse. Recherche allein reicht nie.",
   "drafts on file for {persona}": "Entwürfe für {persona}",
   "drafts on file": "Entwürfe",
-  "Messages from this campaign’s runs for this city. Nothing is sent.":
-    "Nachrichten aus den Läufen dieser Kampagne für diese Stadt. Es wird nichts gesendet.",
+  "Messages for the employers of this run. Nothing is sent.":
+    "Nachrichten für die Arbeitgeber dieses Laufs. Es wird nichts gesendet.",
+  Rank: "Rang",
+  "Why here": "Warum an dieser Stelle",
+  "Tied with {number} others": "Gleichstand mit {number} anderen",
   "What the columns mean": "Was die Spalten bedeuten",
   "Also open": "Außerdem offen",
   "Nothing yet.": "Noch nichts.",
@@ -289,6 +292,12 @@ export const german = {
   "Contact and origin": "Kontakt und Herkunft",
   "Came from ad": "Kam über Anzeige",
   "Shown until {date}, then deleted": "Sichtbar bis {date}, dann gelöscht",
+  "Requests per ad": "Anfragen je Anzeige",
+  "Counted from the ad in the visitor’s link. Deleted requests no longer count. These are numbers only: a few requests do not show which ad is better.":
+    "Gezählt nach der Anzeige im Link. Gelöschte Anfragen zählen nicht mehr. Das sind nur Zahlen: Wenige Anfragen zeigen nicht, welche Anzeige besser ist.",
+  "An ad that is not listed here": "Eine Anzeige, die hier nicht vorliegt",
+  "Without an ad in the link": "Ohne Anzeige im Link",
+  "Calculator requests: {number}": "Anfragen im Rechner: {number}",
   "No follow-up on file": "Keine Aufgabe vorhanden",
   "Not visible to your account": "Für dein Konto nicht sichtbar",
   "These are the newest {shown} of {total} requests.":

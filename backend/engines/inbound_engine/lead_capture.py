@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.db import DatabaseError, connection, transaction
-from django.db.models import QuerySet
+from django.db.models import Count, QuerySet
 from django.utils import timezone
 
 from inbound.models import Lead
@@ -66,6 +66,12 @@ def expiry(days: int) -> datetime:
 def current_leads() -> QuerySet[Lead]:
     """Requests that may still be used, even if the last cleanup failed."""
     return Lead.objects.filter(created_at__gte=expiry(keep_days()))
+
+
+def requests_per_ad() -> dict[str, int]:
+    """Current requests by the ad in the visitor's link. "" stands for requests without one."""
+    rows = current_leads().order_by().values_list("creative_id").annotate(Count("pk"))
+    return dict(rows)
 
 
 def remove_expired(days: int) -> int:
