@@ -1,13 +1,13 @@
 """The ads for the dashboard, and the release of one. Nothing here publishes an ad.
 
-GET  /api/v1/creatives/               every ad with its picture, state and calculator requests
+GET  /api/v1/creatives/               every current ad: picture, state, calculator requests
 GET  /api/v1/creatives/<ad>/          its brief, files, texts to vouch for and recommendation
 POST /api/v1/creatives/<ad>/release/  user=<the "user" of the page>
 
 A release says that this person read every text and that every claim is true. It cannot be taken
 back. Answers: 401 without a login, 403 without the right or the CSRF token, 404 if there is no
-such ad, 409 if it is released already, if its files are missing or changed, or if another account
-is signed in than the page shows.
+such ad, 409 if it is released already or replaced by a corrected one, if its files are missing or
+changed, or if another account is signed in than the page shows.
 """
 
 import logging
@@ -34,7 +34,7 @@ RELEASE = "creative.add_creativerelease"
 
 @staff_reads(SEE_ADS)
 def creatives(request: HttpRequest) -> JsonResponse:
-    ads = CreativeVersion.objects.select_related("release__released_by")
+    ads = CreativeVersion.current().select_related("release__released_by")
     counts = requests_per_ad() if may(request.user, "inbound.view_lead") else None
     # The page that serves a file checks it. Here that would mean reading every file each time.
     return JsonResponse(
@@ -63,7 +63,7 @@ def creative_detail(request: HttpRequest, creative: int) -> JsonResponse:
     if not ad:
         return _missing()
     found = _shown(ad)
-    open_for = may(request.user, RELEASE) and not hasattr(ad, "release")
+    open_for = may(request.user, RELEASE) and not hasattr(ad, "release") and not ad.is_replaced
     problem, results = "", None
     if may(request.user, "creative.view_performanceresult"):
         try:
@@ -103,6 +103,8 @@ def release(request: HttpRequest, creative: int) -> JsonResponse:
             return _missing()
         if ad.is_released:
             return JsonResponse({"error": t("This ad was released already.")}, status=409)
+        if ad.is_replaced:
+            return JsonResponse({"error": t("A corrected ad replaced this one.")}, status=409)
         if len(_shown(ad)) < len(ad.files):
             error = t("The files of this ad are missing or changed, so nobody can check it here.")
             return JsonResponse({"error": error}, status=409)

@@ -70,11 +70,13 @@ class Creative:
     scene: dict
     experiment: dict = field(default_factory=dict)  # Where a variant comes from.
     language: str = "de"
+    replaces: str = ""  # The ID of the earlier ad that this one corrects.
 
 
 def as_content(creative: Creative) -> dict:
     """The parts of an ad. German is not named, because the first ads were made without it."""
     parts = asdict(creative)
+    del parts["replaces"]  # Nobody sees it in the ad.
     if creative.language == "de":
         del parts["language"]
     return parts
@@ -183,7 +185,10 @@ def read_batch(path: Path, default_cta: str) -> tuple[str, list[Creative]]:
         _need(bool(story["creatives"]), f"{where}: creatives are missing.")
         for item in story["creatives"]:
             item = _only(
-                item, {"creative_id", "format", "platform"}, {"experiment"}, f"{where}, creative"
+                item,
+                {"creative_id", "format", "platform"},
+                {"experiment", "replaces"},
+                f"{where}, creative",
             )
             key = item["creative_id"]
             # The same rule as the request form, so every ID can be carried through.
@@ -197,6 +202,9 @@ def read_batch(path: Path, default_cta: str) -> tuple[str, list[Creative]]:
                 _is_text(item["platform"]) and item["platform"] in formats["platforms"],
                 f"{key}: unknown platform {item['platform']}.",
             )
+            earlier = item.get("replaces", "")
+            valid = "replaces" not in item or _is_text(earlier) and earlier.lower() != key.lower()
+            _need(valid, f"{key}: replaces must be the ID of an earlier ad.")
             if "experiment" in item:
                 _check_experiment(item["experiment"], key)
             texts = {name: story[name] for name in STORY_TEXT}
@@ -297,7 +305,7 @@ def find_duplicates(creatives: list[Creative]) -> dict[str, str]:
         seen = {
             k: v
             for k, v in asdict(creative).items()
-            if k not in ("creative_id", "platform", "experiment")
+            if k not in ("creative_id", "platform", "experiment", "replaces")
         }
         for name in ("story", "angle"):  # Labels that nobody sees in the ad.
             del seen[name]

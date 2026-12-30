@@ -115,6 +115,7 @@ def register_batch(name: str, campaign: dict) -> tuple[int, int]:
             files=files,
             parent=parent,
             experiment=ad.experiment,
+            replaces=CreativeVersion.objects.filter(creative_id=ad.replaces).first(),
         ).save()
         new += 1
     return new, known

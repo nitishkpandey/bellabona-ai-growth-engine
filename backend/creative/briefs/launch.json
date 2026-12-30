@@ -1,5 +1,5 @@
 {
-  "batch": "launch-1",
+  "batch": "launch-2",
   "stories": [
     {
       "story": "bestellzettel",
@@ -86,7 +86,7 @@
       "story": "gewerbegebiet",
       "persona": "Office Manager",
       "angle": "Standort ohne Angebot",
-      "hook": "Im Gewerbegebiet gibt es alles. Außer Mittagessen.",
+      "hook": "Im Gewerbegebiet gibt es fast alles. Nur Mittagessen oft nicht.",
       "layout": "map",
       "theme": "cream",
       "facts": ["kitchen", "choice", "price"],
@@ -108,9 +108,9 @@
         "answer": "Gutes Mittagessen braucht keinen Imbiss nebenan."
       },
       "creatives": [
-        {"creative_id": "NUE-04-STATIC", "format": "static", "platform": "linkedin"},
-        {"creative_id": "NUE-04-CAROUSEL", "format": "carousel", "platform": "meta"},
-        {"creative_id": "NUE-04-VIDEO", "format": "video", "platform": "linkedin"}
+        {"creative_id": "NUE-04B-STATIC", "format": "static", "platform": "linkedin", "replaces": "NUE-04-STATIC"},
+        {"creative_id": "NUE-04B-CAROUSEL", "format": "carousel", "platform": "meta", "replaces": "NUE-04-CAROUSEL"},
+        {"creative_id": "NUE-04B-VIDEO", "format": "video", "platform": "linkedin", "replaces": "NUE-04-VIDEO"}
       ]
     },
     {
@@ -144,7 +144,7 @@
       "story": "obstkorb",
       "persona": "HR",
       "angle": "Angebot für Bewerbungen",
-      "hook": "Der Obstkorb steht schon in jeder Stellenanzeige.",
+      "hook": "Der Obstkorb steht schon in vielen Stellenanzeigen.",
       "layout": "fruit",
       "theme": "rose",
       "cta": "Benefit fürs Team durchrechnen",
@@ -163,9 +163,9 @@
         "answer": "Auch das kann ein Benefit sein."
       },
       "creatives": [
-        {"creative_id": "NUE-06-STATIC", "format": "static", "platform": "linkedin"},
-        {"creative_id": "NUE-06-CAROUSEL", "format": "carousel", "platform": "meta"},
-        {"creative_id": "NUE-06-VIDEO", "format": "video", "platform": "linkedin"}
+        {"creative_id": "NUE-06B-STATIC", "format": "static", "platform": "linkedin", "replaces": "NUE-06-STATIC"},
+        {"creative_id": "NUE-06B-CAROUSEL", "format": "carousel", "platform": "meta", "replaces": "NUE-06-CAROUSEL"},
+        {"creative_id": "NUE-06B-VIDEO", "format": "video", "platform": "linkedin", "replaces": "NUE-06-VIDEO"}
       ]
     },
     {
@@ -242,12 +242,12 @@
         ],
         "total": "Summe: noch offen",
         "question": "Und wer ordnet das alles zu?",
-        "answer": "Ein Preisrahmen pro Gericht statt eines Stapels Belege."
+        "answer": "Ein klarer Preisrahmen pro Gericht für eure Budgetplanung."
       },
       "creatives": [
-        {"creative_id": "NUE-09-STATIC", "format": "static", "platform": "meta"},
-        {"creative_id": "NUE-09-CAROUSEL", "format": "carousel", "platform": "linkedin"},
-        {"creative_id": "NUE-09-VIDEO", "format": "video", "platform": "meta"}
+        {"creative_id": "NUE-09B-STATIC", "format": "static", "platform": "meta", "replaces": "NUE-09-STATIC"},
+        {"creative_id": "NUE-09B-CAROUSEL", "format": "carousel", "platform": "linkedin", "replaces": "NUE-09-CAROUSEL"},
+        {"creative_id": "NUE-09B-VIDEO", "format": "video", "platform": "meta", "replaces": "NUE-09-VIDEO"}
       ]
     },
     {

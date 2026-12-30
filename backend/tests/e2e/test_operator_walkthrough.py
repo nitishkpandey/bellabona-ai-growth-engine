@@ -124,7 +124,7 @@ class App:
         # Five ads that are drawn already. The app would draw its own 60 at the first start.
         self._manage("migrate", "-v0")
         self._manage("import_campaign")
-        for brief, batch in {"ads.json": "launch-1", "ads.en.json": "launch-1-en"}.items():
+        for brief, batch in {"ads.json": "launch-2", "ads.en.json": "launch-2-en"}.items():
             self._manage("make_creatives", f"tests/data/{brief}", "--output", batch)
         self._manage("fill_empty_database")
         if examples:  # The app has none of its own.

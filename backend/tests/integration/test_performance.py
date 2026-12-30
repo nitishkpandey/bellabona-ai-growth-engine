@@ -222,7 +222,7 @@ def plan(write, config, changes, source, use_model=False):
     return regeneration.plan_next_batch(rows, source, simulated, config, set(), RULES, use_model)
 
 
-GROUP = ("NUE-06-STATIC", "NUE-08-STATIC", "NUE-10-STATIC")
+GROUP = ("NUE-06B-STATIC", "NUE-08-STATIC", "NUE-10-STATIC")
 
 LEVEL = ("NUE-05-STATIC", "NUE-07-STATIC")  # Another group, where both ads do equally well.
 
@@ -396,7 +396,7 @@ def test_a_weak_lead_rate_changes_only_the_call_to_action(campaign, write, ads, 
 
 @pytest.mark.urls("inbound.urls")
 def test_the_new_id_reaches_the_form(client, ads):
-    key = regeneration.variant_name("NUE-06-STATIC", "hook", "Neu")
+    key = regeneration.variant_name("NUE-06B-STATIC", "hook", "Neu")
     assert f'value="{key}"' in client.get("/", {"creative_id": key}).content.decode()
 
 

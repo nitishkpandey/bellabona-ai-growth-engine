@@ -123,7 +123,7 @@ FORM_CAMPAIGN = os.environ.get("FORM_CAMPAIGN", "").strip()
 LEAD_KEEP_DAYS = int(os.environ.get("LEAD_KEEP_DAYS", "14"))
 HOSTING = None  # Who runs the public page, and how long it keeps requests.
 # The ads of a new database: brief and folder below var/creatives.
-LAUNCH_ADS = {"launch.json": "launch-1", "launch.en.json": "launch-1-en"}
+LAUNCH_ADS = {"launch.json": "launch-2", "launch.en.json": "launch-2-en"}
 # Where ./dev serves the lunch calculator. Empty without it, and then the CRM shows no link.
 FORM_URL = os.environ.get("FORM_URL", "").strip()
 STATIC_URL = "static/"

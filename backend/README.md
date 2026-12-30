@@ -123,14 +123,15 @@ One command turns a German brief into finished ads: a static picture, a carousel
 ```sh
 uv run --offline python manage.py migrate
 uv run --offline python manage.py import_campaign   # only once
-uv run --offline python manage.py make_creatives creative/briefs/launch.json --output launch-1   # all 30 ads, about a minute
-open var/creatives/launch-1/index.html
+uv run --offline python manage.py make_creatives creative/briefs/launch.json --output launch-2   # all 30 ads, about a minute
+open var/creatives/launch-2/index.html
 ```
 
 - To change an ad, edit a copy of the brief, such as its `hook` or `persona`, and run the command with a new `--output`. Prices and the usual call to action come from the campaign.
-- A second run into the same folder reuses unchanged ads. With `--reuse launch-1`, a new `--output` copies unchanged ads from that batch and leaves it as it is, so you can always go back.
+- A second run into the same folder reuses unchanged ads. With `--reuse launch-2`, a new `--output` copies unchanged ads from that batch and leaves it as it is, so you can always go back.
 - Each batch folder holds the ads, `index.html`, `index.json`, `index.csv`, `overview.png`, contact sheets, `quality_report.json` with times and costs, and the `brief.json` it was made from.
 - A brief holds one story or a batch. Each ad has its own `creative_id`, format and platform. Once an ad was shown to people, a new text needs a new ID, otherwise results get mixed up.
+- A corrected ad names the earlier one, such as `"replaces": "NUE-06-STATIC"`. The dashboard then shows only the corrected ad. The earlier one stays on record with its results.
 - `approved/` holds ads that passed the automatic checks. They still need a person's review, whatever the folder is called. `rejected/` holds those that failed. The command ends with an error if any ad was rejected. `index.html` still works after moving the folder.
 - The checks refuse typed prices, offers, reviews, customers and companies from the CRM. They also refuse text that does not fit, is covered, is too small or has too little contrast. Every video is decoded.
 - They also refuse repeated ads, simple spelling slips, and a call to action that does not fit the persona (`engines/creative_engine/settings/brand.json`).
@@ -144,17 +145,17 @@ open var/creatives/launch-1/index.html
 
 ## From results to the next ads
 
-All numbers here are invented and marked as simulated. Nothing is published. The steps need the finished batch `launch-1` from above and give the same result every time, because they start with a new database and use no language model:
+All numbers here are invented and marked as simulated. Nothing is published. The steps need the finished batch `launch-2` from above and give the same result every time, because they start with a new database and use no language model:
 
 ```sh
 export BACKEND_DB="$PWD/var/feedback-trial.sqlite3"   # must not exist yet
 uv run --offline python manage.py migrate
 uv run --offline python manage.py import_campaign
-uv run --offline python manage.py register_creatives launch-1
-uv run --offline python manage.py simulate_performance --source trial-a --seed 7 --start 2027-01-04 --end 2027-01-17 --batch launch-1
+uv run --offline python manage.py register_creatives launch-2
+uv run --offline python manage.py simulate_performance --source trial-a --seed 7 --start 2027-01-04 --end 2027-01-17 --batch launch-2
 uv run --offline python manage.py import_performance var/experiments/trial-a.csv
 uv run --offline python manage.py plan_next_batch --source trial-a --no-model
-uv run --offline python manage.py simulate_performance --source trial-b --seed 8 --start 2027-01-04 --end 2027-01-17 --batch launch-1
+uv run --offline python manage.py simulate_performance --source trial-b --seed 8 --start 2027-01-04 --end 2027-01-17 --batch launch-2
 uv run --offline python manage.py import_performance var/experiments/trial-b.csv
 uv run --offline python manage.py plan_next_batch --source trial-b --no-model
 open var/experiments/trial-a/report.html var/experiments/trial-b/report.html

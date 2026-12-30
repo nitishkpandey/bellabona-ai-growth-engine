@@ -180,7 +180,7 @@ def _outreach(user, run: CampaignRun | None) -> dict | None:
 def _creative(user) -> dict | None:
     if not user.has_perm("creative.view_creativeversion"):
         return None
-    ads = CreativeVersion.objects
+    ads = CreativeVersion.current()
     released = ads.filter(release__isnull=False).count()
     facts = [("Needs review", ads.count() - released), ("Released by a person", released)]
     return _card("Ads", "creative_creativeversion", facts)

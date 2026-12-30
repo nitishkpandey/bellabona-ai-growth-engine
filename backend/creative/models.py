@@ -49,6 +49,10 @@ class CreativeVersion(FixedRecord):
         "self", on_delete=models.PROTECT, null=True, blank=True, related_name="variants"
     )
     experiment = models.JSONField(default=dict, blank=True)
+    # Only for a corrected ad: the earlier one, which is no longer shown or released.
+    replaces = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="replaced_by"
+    )
 
     class Meta(FixedRecord.Meta):
         ordering = ["creative_id"]
@@ -71,6 +75,15 @@ class CreativeVersion(FixedRecord):
     @property
     def is_released(self) -> bool:
         return CreativeRelease.objects.filter(version=self).exists()
+
+    @classmethod
+    def current(cls) -> "models.QuerySet[CreativeVersion]":
+        """Without ads that a corrected one has replaced. Those stay on record."""
+        return cls.objects.filter(replaced_by=None)
+
+    @property
+    def is_replaced(self) -> bool:
+        return CreativeVersion.objects.filter(replaces=self).exists()
 
 
 class CreativeRelease(FixedRecord):

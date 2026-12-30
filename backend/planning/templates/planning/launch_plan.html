@@ -9,36 +9,41 @@
 :root { --green: #043020; --green-2: #0A5B3D; --lime: #E5FFA6; --cream: #F9FFE9; --ink: #141414; --muted: #4F5B54; --line: #CBD3CD; --error: #A40000; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { background: #F2F3F3; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-body { width: 210mm; height: 297mm; margin: 0 auto; padding: 5.5mm 8mm 5mm; background: #fff; color: var(--ink); font: 7.3pt/1.18 Figtree, system-ui, sans-serif; display: flex; flex-direction: column; justify-content: space-between; }
-footer td:first-child { white-space: nowrap; padding-right: 3mm; }
-header { background: var(--green); color: #fff; border-radius: 6px; padding: 2.6mm 4mm; display: flex; justify-content: space-between; align-items: center; }
-h1 { font-size: 15pt; font-weight: 600; line-height: 1.1; letter-spacing: -.02em; }
+body { width: 210mm; height: 297mm; margin: 0 auto; padding: 6mm 9mm 5mm; background: #fff; color: var(--ink); font: 7.6pt/1.24 Figtree, system-ui, sans-serif; display: flex; flex-direction: column; justify-content: space-between; }
+body:has(details[open]) { height: auto; min-height: 297mm; gap: 5mm; }
+header { background: var(--green); color: #fff; border-radius: 6px; padding: 3mm 5mm; display: flex; justify-content: space-between; align-items: center; }
+h1 { font-size: 16pt; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; }
 header p { color: var(--lime); }
-.key { display: flex; gap: 6mm; }
+.key { display: flex; gap: 7mm; }
 .key div { text-align: right; }
-.key b { display: block; font-size: 14pt; line-height: 1.1; font-weight: 600; color: var(--lime); }
-h2 { font-size: 9.2pt; font-weight: 650; color: var(--green); line-height: 1.2; margin-bottom: .7mm; }
-h3 { font-size: 7.6pt; font-weight: 650; color: var(--green); }
-.gate { border-left: 3px solid var(--error); padding: .6mm 2.4mm; }
-.two { display: grid; grid-template-columns: 1.08fr 1fr; gap: 5mm; }
-.routes { grid-template-columns: 1fr 1.25fr; gap: 4mm; }
+.key b { display: block; font-size: 15pt; line-height: 1.15; font-weight: 600; color: var(--lime); }
+h2 { font-size: 10pt; font-weight: 650; color: var(--green); line-height: 1.2; margin-bottom: .6mm; }
+h3 { font-size: 8pt; font-weight: 650; color: var(--green); }
+.gate { border-left: 3px solid var(--error); padding: .4mm 3mm; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; }
 table { width: 100%; border-collapse: collapse; }
 th { text-align: left; font-weight: 600; color: var(--muted); }
-th, td { padding: .42mm 1.2mm .42mm 0; border-bottom: .5px solid var(--line); vertical-align: top; }
+th, td { padding: .5mm 2mm .5mm 0; border-bottom: .5px solid var(--line); vertical-align: top; }
 td.n, th.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; padding-right: 0; padding-left: 2mm; }
 tr.sum td { font-weight: 650; border-bottom: 0; }
-.note { color: var(--muted); margin-top: .5mm; }
-.soft { color: var(--muted); }
+.note, .soft { color: var(--muted); }
+.note { margin-top: 1mm; }
 .over { color: var(--error); font-weight: 650; }
-.columns { display: grid; gap: 3mm; }
+.columns { display: grid; gap: 5mm; }
 .four { grid-template-columns: repeat(4, 1fr); }
 .three { grid-template-columns: repeat(3, 1fr); }
-.columns > div { border-top: 2px solid var(--green-2); padding-top: .7mm; }
+.columns > div { border-top: 2px solid var(--green-2); padding-top: 1mm; }
+.columns p + p { margin-top: .5mm; }
 .pick { background: var(--lime); }
-.columns p + p { margin-top: .3mm; }
-body:lang(de) { font-size: 7pt; line-height: 1.18; }  /* German needs more letters. */
-:lang(de) > * > .two { grid-template-columns: 1fr 1.08fr; }
-footer { background: var(--cream); border-radius: 6px; padding: 1.6mm 3mm; }
+.rules td { white-space: nowrap; padding-right: 4mm; }
+.rules td:last-child { white-space: normal; width: 100%; padding-right: 0; }
+.funnel td:first-child { white-space: nowrap; padding-right: 6mm; }
+summary { cursor: pointer; width: fit-content; padding: 1mm 4mm; border: 1px solid var(--green); border-radius: 99px; color: var(--green); font-weight: 650; }
+details > div { display: grid; gap: 5mm; padding-top: 5mm; }
+details p + p { margin-top: 1mm; }
+body:lang(de) { font-size: 7.2pt; line-height: 1.22; }  /* German needs more letters. */
+details:not([open]) > div { display: none; }
+@media print { details { display: none; } }
 </style>
 </head>
 <body>
@@ -52,7 +57,7 @@ footer { background: var(--cream); border-radius: 6px; padding: 1.6mm 3mm; }
   </div>
 </header>
 
-<p class="gate"><b>{% if shortfall %}{% say "The plan falls {missing} short of {target}." missing=shortfall target=target %}{% else %}{% say "The plan reaches its target on paper." %}{% endif %} {% say "Before launch:" %}</b> {{ market.gate }} {% say "Qualified means all three: at least {staff} staff at the site and a real lunch need, a named decision-maker, and a stated wish to talk." staff=campaign.min_employees_at_site %}</p>
+<p class="gate"><b>{% if shortfall %}{% say "The plan falls {missing} short of {target}." missing=shortfall target=target %}{% else %}{% say "The plan reaches its target on paper." %}{% endif %} {% say "Before launch:" %}</b> {{ market.gate }}</p>
 
 <section class="two">
   <div>
@@ -60,7 +65,7 @@ footer { background: var(--cream); border-radius: 6px; padding: 1.6mm 3mm; }
     <table>
       <tr><td>{% say "Tools: hosting, power, computer share" %}</td><td class="n">{{ shown.tools|euro }}</td></tr>
       {% for name, cost in shown.ads %}<tr><td>{% say "Ads:" %} {{ name }}</td><td class="n">{{ cost|euro }}</td></tr>{% endfor %}
-      <tr><td>{% say "Other: people, letters, legal, reserve. Largest:" %} {% for name, cost in largest %}{{ name }} {{ cost|euro }}{% if not forloop.last %}, {% endif %}{% endfor %}</td><td class="n">{{ shown.other|euro }}</td></tr>
+      <tr><td>{% say "Other: people, letters, legal, reserve" %}</td><td class="n">{{ shown.other|euro }}</td></tr>
       <tr class="sum"><td>{% say "Total: {cash} cash, {labour} own work, {computer} own computer" cash=shown.cash|euro labour=shown.labour|euro computer=shown.in_kind|euro %}</td><td class="n">{{ shown.total|euro }}</td></tr>
     </table>
   </div>
@@ -70,33 +75,88 @@ footer { background: var(--cream); border-radius: 6px; padding: 1.6mm 3mm; }
       {% for name, cost in engines %}<tr><td>{{ name }}</td><td class="n">{{ cost|euro:2 }}</td></tr>{% endfor %}
       <tr class="sum"><td>{% say "All four, shared costs counted once" %}</td><td class="n">{{ engines_total|euro:2 }}</td></tr>
     </table>
-    <p class="note">{% say "{cost} of it is one batch of {ready} companies a month. Without ads, sales talks and one-time costs. Mostly work at {hour}/hour; local AI has no fees." cost=batch|euro ready=market.ready|count hour=hour|euro %}</p>
+  </div>
+</section>
+
+<section class="funnel">
+  <h2>{% say "2. Funnel: what the budget buys" %}</h2>
+  <table>
+    <tr><th>{% say "Channel" %}</th><th>{% say "Planned volume and assumed rates" %}</th><th class="n">{% say "Qualified" %}</th></tr>
+    {% for row in funnel %}<tr><td><b>{{ row.label }}</b><br><span class="soft">{{ row.reason }}</span></td><td>{% for step in row.steps %}{% if step.share %}, {{ step.share }} → {% endif %}{{ step.volume }} {{ step.name }}{% endfor %}</td><td class="n">{{ row.companies }}</td></tr>
+    {% endfor %}
+  </table>
+  <p class="note">{% say "Sum less overlap between channels: {expected}, rounded down to {companies}. Companies found: {found}; researched: {researched}; research-ready: {ready}." expected=expected companies=base.companies found=market.discovered|count researched=market.researched|count ready=market.ready|count %} {% say "Rates, prices and limits are estimates, not results." %}</p>
+</section>
+
+<section class="two">
+  <div>
+    {% if doubled %}<h2>{% say "3. If the cost per lead doubles to {cost}" cost=doubled.cost_per_lead|euro %}</h2>
+    <p>{% say "The same budget then brings {companies}. Do not add money." companies=doubled.companies_at_same_spend %} {{ doubling }}</p>{% else %}<h2>{% say "3. Cost per lead is undefined" %}</h2>
+    <p>{% say "without a qualified company." %} {{ doubling }}</p>{% endif %}
+  </div>
+  <div>
+    {% if shortfall %}<h2>{% say "How to reach {target}" target=target %}</h2>
+    {% if introductions %}<p><b>{% say "First choice for {target}." target=target %} {% say "By introductions:" %}</b> {% say "{requests} requests, not {planned}, reach {companies} for {spend}, if enough customers can ask." requests=introductions.requests|count planned=introductions.planned companies=introductions.companies spend=introductions.spend|euro %} {% say "{each} each. Its rates, {introduced} and {fits}, are guesses." each=introductions.each|euro introduced=introductions.rates.0 fits=introductions.rates.1 %} {% say "That is {tools} for tools, {ads} for ads and {other} for other costs." tools=introductions.split.0|euro ads=introductions.split.1|euro other=introductions.split.2|euro %}</p>{% endif %}
+    {% if shortfall %}<p><b>{% say "Recommended:" %}</b> {% if introductions %}{% say "commit the base plan, then more introductions, not more ads." %}{% else %}{% say "commit the base plan only." %}{% endif %} {% if days_for_target %}{% say "At its pace {target} takes about {days} days if fresh companies keep coming." target=target days=days_for_target %} {% endif %}{{ recovery }}</p>{% endif %}{% else %}<h2>{% say "The plan reaches its target on paper." %}</h2>{% endif %}
   </div>
 </section>
 
 <section>
-  <h2>{% say "2. Funnel: what the budget buys and what {target} would need" target=target %}</h2>
-  <table>
-    <tr><th>{% say "Channel" %}</th><th>{% say "Planned volume and assumed rates" %}</th><th class="n">{% say "Qualified" %}</th><th class="n">{% say "Ads per lead" %}</th><th class="n">{% say "Needed for {target}" target=target %}</th><th class="n">{% say "Available" %}</th></tr>
-    {% for row in funnel %}<tr><td><b>{{ row.label }}</b></td><td>{% for step in row.steps %}{% if step.share %}, {{ step.share }} → {% endif %}{{ step.volume }} {{ step.name }}{% endfor %}<br><span class="soft">{{ row.reason }}</span></td><td class="n">{{ row.companies }}</td><td class="n">{% if row.ad_cost %}{{ row.ad_cost|euro }}{% else %}{% say "none" %}{% endif %}</td><td class="n">{{ row.needed }} {{ row.steps.0.name }}</td><td class="n{% if row.beyond %} over{% endif %}">{{ row.limit }}</td></tr>
-    {% endfor %}
-  </table>
-  <p class="note">{% say "Sum less overlap between channels: {expected}, rounded down to {companies}. Companies found: {found}; researched: {researched}; research-ready: {ready}." expected=expected companies=base.companies found=market.discovered|count researched=market.researched|count ready=market.ready|count %} {{ market.ready_note }} {% if base.discover_by_post_alone %}{% say "Letters alone would need {number} companies found." number=base.discover_by_post_alone|count %} {% endif %}{% for channel in unfunded %}{% say "{channel} is not funded: about {cost} in ads per qualified lead." channel=channel.label|say cost=channel.ad_cost_per_lead|euro %} {% endfor %}{% say "Rates, prices and limits are estimates, not results." %}</p>
+  <h2>{% say "4. Four steps, each with a decision" %}</h2>
+  <div class="columns four">
+    {% for week in weeks %}<div><h3>{% if days == 30 %}{% say "Week {number}:" number=forloop.counter %} {% endif %}{{ week.title }}</h3><p class="soft">{% say "Days {days}, {spend}" days=week.days spend=week.spend|euro %}{% if week.ads %} ({% say "{cost} ads" cost=week.ads|euro %}){% endif %}</p><p>{{ week.do }}</p><p><b>{% say "Decision:" %}</b> {{ week.decide }}</p></div>{% endfor %}
+  </div>
 </section>
 
-<section class="two routes">
+<section>
+  <h2>{% say "5. First three experiments" %}</h2>
+  <div class="columns three">
+    {% for item in experiments %}<div><h3>{{ item.title }}</h3><p class="soft">{{ item.period }}</p><p>{{ item.hypothesis }}</p><p><b>{% say "Scale if:" %}</b> {{ item.success }}.</p></div>{% endfor %}
+  </div>
+</section>
+
+<section class="rules">
+  <h2>{% say "6. GDPR and §7 UWG: legal limits and control status" %}</h2>
+  <table>
+    {% for rule in compliance %}<tr><td><b>{{ rule.rule }}</b></td><td class="soft">{{ rule.law }}</td><td>{% if rule.control == "missing" %}<b class="over">{% say "Open:" %}</b> {% else %}<b>{% say "Built:" %}</b> {% endif %}{{ rule.handling }}</td></tr>{% endfor %}
+  </table>
+  <p class="note">{% say "Approval by a person does not make a message lawful. A lawyer must confirm this first." %}</p>
+</section>
+
+<details>
+  <summary>{% say "Show the calculation" %}</summary>
   <div>
-    <h2>{% say "Three scenarios: money and channel limits" %}</h2>
+    <section>
+      <h2>{% say "What counts, and what is not certain" %}</h2>
+      <p>{% say "Qualified means all three: at least {staff} staff at the site and a real lunch need, a named decision-maker, and a stated wish to talk." staff=campaign.min_employees_at_site %} {{ market.ready_note }}</p>
+      <p><b>{% say "Main risks:" %}</b> {{ risks|join:"; " }}.</p>
+    </section>
+    <section>
+      <h2>{% say "Costs" %}</h2>
+      <p>{% say "Largest other costs:" %} {% for name, cost in largest %}{{ name }} {{ cost|euro }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
+      <p>{% say "The monthly cost includes {cost} for one batch of {ready} companies. It leaves out ads, sales talks and one-time costs. Mostly work at {hour}/hour; local AI has no fees." cost=batch|euro ready=market.ready|count hour=hour|euro %}</p>
+      {% if doubled %}<p>{% say "At the doubled cost, keeping {forecast} costs {extra} more, buying {target} {extra_target} more." forecast=base.companies extra=doubled.extra_for_forecast|euro target=target extra_target=doubled.extra_for_target|euro %}</p>{% endif %}
+    </section>
+    <section class="two">
+      <div>
+        <h2>{% say "Channels: what {target} would need" target=target %}</h2>
+        <table>
+          <tr><th>{% say "Channel" %}</th><th class="n">{% say "Ads per lead" %}</th><th class="n">{% say "Needed for {target}" target=target %}</th><th class="n">{% say "Available" %}</th></tr>
+          {% for row in funnel %}<tr><td>{{ row.label }}</td><td class="n">{% if row.ad_cost %}{{ row.ad_cost|euro }}{% else %}{% say "none" %}{% endif %}</td><td class="n">{{ row.needed }} {{ row.steps.0.name }}</td><td class="n{% if row.beyond %} over{% endif %}">{{ row.limit }}</td></tr>{% endfor %}
+        </table>
+        <p class="note">{% if base.discover_by_post_alone %}{% say "Letters alone would need {number} companies found." number=base.discover_by_post_alone|count %} {% endif %}{% for channel in unfunded %}{% say "{channel} is not funded: about {cost} in ads per qualified lead." channel=channel.label|say cost=channel.ad_cost_per_lead|euro %} {% endfor %}</p>
+      </div>
+      <div>
+        <h2>{% say "Three scenarios: money and channel limits" %}</h2>
     <table>
       <tr><th></th><th class="n">{% say "Spend" %}</th><th class="n">{% say "Qualified" %}</th><th class="n">{% say "Per lead" %}</th><th class="n">{% say "Missing" %}</th><th class="n">{% say "Most within limits" %}</th><th class="n">{% say "Ads for {target}" target=target %}</th></tr>
       {% for name, item in scenarios.items %}<tr{% if name == "base" %} class="pick"{% endif %}><td>{{ name|say|title }}</td><td class="n">{{ item.forecast.costs.total|euro }}</td><td class="n">{{ item.forecast.companies }}</td><td class="n">{{ item.forecast.cost_per_lead|euro }}</td><td class="n">{{ item.shortfall_at_budget }}</td><td class="n">{{ item.most_within_limits }}</td><td class="n{% if not item.enough_capacity %} over{% endif %}">{% if item.enough_capacity %}{{ item.ad_spend_needed|euro }}{% else %}{% say "not possible" %}{% endif %}</td></tr>{% endfor %}
     </table>
     <p class="note">{% say 'Planned ads: {budget} on {days} days. "Most": every funded ad channel at its limit.' budget=ad_budget|euro days=ad_days %}{% if shortfall and scenarios.base.most_within_limits == base.companies %} {% say "More ads add no company: with every channel full the base stays at {companies}." companies=base.companies %}{% endif %}</p>
-    {% if doubled %}<p><b>{% say "3. If the cost per lead doubles to {cost}:" cost=doubled.cost_per_lead|euro %}</b> {% say "the same budget brings {companies}. Keeping {forecast} costs {extra} more, buying {target} at that price {extra_target} more. Do not add money." companies=doubled.companies_at_same_spend forecast=base.companies extra=doubled.extra_for_forecast|euro target=target extra_target=doubled.extra_for_target|euro %} {{ doubling }}</p>{% else %}<p><b>{% say "3. Cost per lead is undefined" %}</b> {% say "without a qualified company." %} {{ doubling }}</p>{% endif %}
-  </div>
-  <div>
-    {% if shortfall and introductions %}<p><b>{% say "First choice for {target}." target=target %} {% say "By introductions:" %}</b> {% say "{requests} requests, not {planned}, reach {companies} for {spend}, if enough customers can ask." requests=introductions.requests|count planned=introductions.planned companies=introductions.companies spend=introductions.spend|euro %} {% say "{each} each. Its rates, {introduced} and {fits}, are guesses." each=introductions.each|euro introduced=introductions.rates.0 fits=introductions.rates.1 %} {% say "That is {tools} for tools, {ads} for ads and {other} for other costs." tools=introductions.split.0|euro ads=introductions.split.1|euro other=introductions.split.2|euro %}</p>
-    {% endif %}{% if route.ad_budget is None %}<h2>{% say "No route to {target} in {days} days" target=target days=days %}</h2>
+      </div>
+    </section>
+    <section>
+      {% if route.ad_budget is None %}<h2>{% say "No route to {target} in {days} days" target=target days=days %}</h2>
     <p>{% say "Even the optimistic case reaches only {most} with every funded ad channel at its limit." most=route.most %}</p>
     {% elif not route.more_ads %}<h2>{% say "Budget needed for {target}" target=target %}</h2>
     <p>{% say "The {scenario} case needs {needed} of ads, within the planned {budget}." scenario=route.scenario needed=route.ad_spend|euro budget=ad_budget|euro %}</p>
@@ -104,30 +164,13 @@ footer { background: var(--cream); border-radius: 6px; padding: 1.6mm 3mm; }
     <p>{% say "{needed} of ads ({split}) instead of {budget}; {spend} in total, {cash} of it cash. It works only if the whole {scenario} case comes true" needed=route.ad_spend|euro split=route.split budget=route.planned_spend|euro spend=route.spend|euro cash=route.cash|euro scenario=route.scenario %}{% if route.channel %}{% say ": {channel} clicks at {price} or less, {compare} compare, {enquire} enquire, {qualify} qualify; {introduced} of customers introduce a peer, {fits} of those qualify." channel=route.channel price=route.price compare=route.rates.0 enquire=route.rates.1 qualify=route.rates.2 introduced=route.introduced fits=route.introduced_qualified %} {% if route.values %}{% say "{number} values must hold together; one alone at its base level can miss {target}." number=route.values target=target %}{% endif %}</p>
     <p><b>{% say "Day {day}:" day=route.gate_day %}</b> {% if route.only_move %}{% say "move ad money only after" %}{% else %}{% say "raise ads only after" %}{% endif %} {% say "{enquiries} enquiries from about {clicks} {channel} clicks and {introductions} introductions from the first 10 requests. Otherwise keep the plan." enquiries=route.gate_enquiries clicks=route.gate_clicks channel=route.channel introductions=route.gate_introductions %}{% if route.last_day and route.last_day > days %} {% say "At the assumed search demand this ends near day {day}, not {days}." day=route.last_day days=days %}{% endif %}</p>{% else %}.</p>{% endif %}
     {% endif %}
-    {% if shortfall %}<p><b>{% say "Recommended:" %}</b> {% if introductions %}{% say "commit the base plan, then more introductions, not more ads." %}{% else %}{% say "commit the base plan only." %}{% endif %} {% if days_for_target %}{% say "At its pace {target} takes about {days} days if fresh companies keep coming." target=target days=days_for_target %} {% endif %}{{ recovery }}</p>{% endif %}
+    </section>
+    <section>
+      <h2>{% say "Weeks and experiments in detail" %}</h2>
+      {% for week in weeks %}<p><b>{{ week.title }}.</b> {% say "Result:" %} {{ week.deliver }}.</p>{% endfor %}
+      {% for item in experiments %}<p><b>{{ item.title }}.</b> {{ item.control }} {% say "against" %} {{ item.treatment }}. {{ item.changes }}. {% say "Measure:" %} {{ item.metric }}. {{ item.guardrail }}. {% say "Sample:" %} {{ item.sample }}. {% say "Stop:" %} {{ item.stop }}</p>{% endfor %}
+    </section>
   </div>
-</section>
-
-<section>
-  <h2>{% say "4. Four steps, each with a decision" %}</h2>
-  <div class="columns four">
-    {% for week in weeks %}<div><h3>{% if days == 30 %}{% say "Week {number}:" number=forloop.counter %} {% endif %}{{ week.title }}</h3><p class="note">{% say "Days {days}, {spend}" days=week.days spend=week.spend|euro %}{% if week.ads %} ({% say "{cost} ads" cost=week.ads|euro %}){% endif %}</p><p>{{ week.do }}</p><p><b>{% say "Result:" %}</b> {{ week.deliver }}</p><p><b>{% say "Decision:" %}</b> {{ week.decide }}</p></div>{% endfor %}
-  </div>
-</section>
-
-<section>
-  <h2>{% say "5. First three experiments" %}</h2>
-  <div class="columns three">
-    {% for item in experiments %}<div><h3>{{ item.title }}</h3><p>{{ item.hypothesis }}</p><p><b>{{ item.control }}</b> {% say "against" %} <b>{{ item.treatment }}</b>. {{ item.changes }}.</p><p><b>{% say "Measure:" %}</b> {{ item.metric }}. {{ item.guardrail }}.</p><p><b>{% say "Sample:" %}</b> {{ item.sample }}. {{ item.period }}.</p><p><b>{% say "Scale if:" %}</b> {{ item.success }}. <b>{% say "Stop:" %}</b> {{ item.stop }}</p></div>{% endfor %}
-  </div>
-</section>
-
-<footer>
-  <h2>{% say "6. GDPR and §7 UWG: legal limits and control status" %}</h2>
-  <table>
-    {% for rule in compliance %}<tr><td><b>{{ rule.rule }}</b></td><td>{{ rule.law }}</td><td>{% if rule.control == "missing" %}<b class="over">{% say "Open:" %}</b> {% else %}<b>{% say "Built:" %}</b> {% endif %}{{ rule.handling }}</td></tr>{% endfor %}
-  </table>
-  <p class="note">{% say "Approval by a person does not make a message lawful. A lawyer must confirm this first." %} <b>{% say "Main risks:" %}</b> {{ risks|join:"; " }}.</p>
-</footer>
+</details>
 </body>
 </html>
