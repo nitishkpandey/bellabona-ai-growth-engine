@@ -23,7 +23,7 @@ _IN_ONE_THING = (
     r"|frühstück|abendessen|getränk\w*|obst|snacks?|kaffee|kuchen|salat\w*|suppe\w*|dessert\w*"
     r"|nachtisch|buffets?|kantine|betriebsrestaurant|events?|veranstaltung\w*|pizza|sushi"
     r"|sandwich\w*|brötchen|vegan\w*|vegetarisch\w*)\b"
-    r"(?![^.;!?]*\b(?:oder|und|noch) (?:mittag\w*|essen|irgend\w*|sonst\w*)\b))"
+    r"(?![^.;!?]*\b(?:oder|und|noch) (?:mittag\w*|essen|catering|liefer\w*|irgend\w*|sonst\w*)\b))"
 )
 _REFUSAL = re.compile(
     rf"\bkein(?:e|en|erlei)?\s(?:\w+\s)?(?:interesse|bedarf)\b{_IN_ONE_THING}"
@@ -219,6 +219,8 @@ _DELETE_ALL = re.compile(
 # pause, a note, or taking on others: "Für die Aufnahme neuer Kunden bin ich nicht zuständig".
 _MIXED = re.compile(
     r"\bkeine? (?:sorgen?|angst|bange|panik)\b"
+    # "Können Sie das löschen? Ich meinte sechzig."
+    r"|\b(?:können|könnten|würden) sie (?:bitte )?(?:das|es|dies)(?: bitte)?(?: wieder)? löschen\b"
     r"|\b(?:aufnahme|aufzeichnung|mitschnitt|das|es) (?:ist|geht|passt|wäre|läuft)"
     r"(?: (?!nicht\b|kein)\w+){0,2} (?:in ordnung|okay|ok|gut)\b"
     r"|\b(?:mein|unser)\w* (?:eigene\w* )?mikro\w*"
@@ -879,6 +881,27 @@ def price_words(low_cents: int, high_cents: int) -> str:
     return " bis ".join(f"{euros} Euro {cents:02}" for euros, cents in (low, high))
 
 
+_OFFER_ASIDE = r"(?:(?:genau|eigentlich|denn|so|überhaupt|bitte|uns|mir) )*"
+_BELLA = r"bell\w*(?:\W+(?:und )?\w+)?"
+_OFFER_ENDS = r"(?=\W*(?:$|[.?!]))"
+# "Was macht Bella&Bona?". "Was machen Sie mit den Resten?" is about something else.
+_ASKS_OFFER = re.compile(
+    rf"\bwas {_OFFER_ASIDE}"
+    r"(?:macht|machen|bietet|bieten|verkauft|verkaufen|liefert|liefern|tun|tut)"
+    rf" (?:sie|{_BELLA}|(?:die|ihre?) (?:firma|unternehmen))"
+    rf"(?: (?:genau|eigentlich|denn|so|überhaupt|uns|an))*{_OFFER_ENDS}"
+    r"|\bwelche(?:n|s)? (?:leistung|leistungen|service|services|angebote?|produkte?)"
+    rf" (?:bieten|haben|verkaufen) sie(?: (?:genau|eigentlich|denn|uns|an))*{_OFFER_ENDS}"
+    rf"|\bwas (?:genau |eigentlich )?ist (?:{_BELLA}|ihr (?:angebot|service)){_OFFER_ENDS}"
+    r"|\b(?:können|könnten|würden) sie (?:mir|uns) (?:bitte )?(?:noch )?"
+    r"(?:etwas |ein bisschen |ein paar )?(?:mehr|details?|einzelheiten|informationen)"
+    r"(?: (?:details?|informationen|darüber|dazu))?"
+    rf" (?:erzählen|sagen|nennen|geben){_OFFER_ENDS}"
+    r"|\b(?:erzählen|sagen|nennen|geben) sie (?:mir|uns) (?:bitte )?(?:noch )?"
+    r"(?:etwas |ein bisschen |ein paar )?(?:mehr|details?|einzelheiten|informationen)"
+    rf"(?: (?:details?|informationen|darüber|dazu))?{_OFFER_ENDS}",
+    re.I,
+)
 _ASKS = re.compile(
     r"\?|\b(?:wer|wie\w*|wann|wo|woher|womit|wofür|warum|weshalb|ob|welch\w*|wissen|wüsst\w*)\b"
     r"|\b(?:frag\w*|preis\w*|kost\w*|interessier\w*|sie|ihnen|ihr\w*|man)\b"
@@ -888,6 +911,17 @@ _ASKS = re.compile(
 _ABOUT_US = re.compile(r"\b(?:wir|uns|unser\w*|ich|mir|bei uns)\b", re.I)
 _ASKS_FIRST = re.compile(r"^(?:was|\w+(?:en|n|nd|e)\s(?:wir|ich)|(?:ist|hat|geht|gibt)\s)", re.I)
 _STOPGAP = re.compile(r"(?:ja|nein|also|na ja|naja|hm+|äh+m*|genau|gut|nun|ach|okay|ok)", re.I)
+
+
+def beside_offer_question(text: str) -> str | None:
+    """What else was said beside "Was machen Sie?", or None if that was not asked."""
+    rest, asked = _ASKS_OFFER.subn(" ", text)
+    if not asked:
+        return None
+    words = re.sub(
+        r"\b(?:ja|okay|ok|und|also|aber|entschuldigung|bitte|hallo|ach|oh)\b", " ", rest, flags=re.I
+    )
+    return re.sub(r"\W+", " ", words).strip()
 
 
 def may_ask(text: str) -> bool:

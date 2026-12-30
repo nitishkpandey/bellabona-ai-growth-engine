@@ -32,6 +32,7 @@
     "price_again": "Ihre Bedenken zum Preis habe ich notiert. Ein Vergleich mit Ihren heutigen Kosten gehört in den Termin.",
     "asks_price": "Ein Gericht kostet {price}.",
     "asks_identity": "Ich bin ein KI-Assistent und kein Mensch. In dieser Simulation geht es um Mittagessen fürs Büro von Bella&Bona.",
+    "asks_offer": "Bella&Bona liefert frisch zubereitetes Mittagessen in Unternehmen. Die Mitarbeitenden wählen ihr Gericht selbst aus. Ein Gericht kostet {price}.",
     "asks_other": "Das weiß ich nicht sicher und möchte nichts Falsches sagen. Ich notiere, dass eine Frage offen ist.",
     "propose": "Das war schon alles. Ich schlage eine kurze Vorstellung vor.",
     "other_slot": "Gern ein anderer Termin.",

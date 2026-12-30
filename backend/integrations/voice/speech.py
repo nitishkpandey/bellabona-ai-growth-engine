@@ -2,6 +2,7 @@
 
 import io
 import json
+import re
 import selectors
 import subprocess
 import threading
@@ -14,6 +15,7 @@ WORKER = Path(__file__).parent / "speech_worker.py"
 TOOLS = ("python", "listen_model")  # For every language.
 VOICES = {"de": "speak_model", "en": "mac_say"}
 AND = {"de": " und ", "en": " and "}
+_NOISE = re.compile(r"\[[^\]]*\]|\([^)]*\)")  # Whisper notes "[BLANK_AUDIO]" or "(water running)".
 MAX_SECONDS = 27  # Stays below the size Django accepts for one request.
 MAX_BYTES = 48_000 * 2 * MAX_SECONDS + 1000
 
@@ -104,7 +106,8 @@ def check_recording(data: bytes) -> None:
 
 
 def hear(path: Path, language: str = "de") -> str:
-    return worker.ask(do="hear", path=str(path), language=language)["text"]
+    text = worker.ask(do="hear", path=str(path), language=language)["text"]
+    return " ".join(_NOISE.sub(" ", text).split())
 
 
 def say(text: str, path: Path, language: str = "de") -> None:

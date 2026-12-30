@@ -44,6 +44,25 @@ def person_key(name: str) -> str:
     return _last_and_first(_TITLES.sub(" ", plain)) or plain_words(name)
 
 
+_ADDRESS = (
+    r"(?:herrn?|frau|mrs?|ms|miss|dr|doktor|prof|professor|hallo|hello|hi|dear|liebe[rs]?"
+    r"|guten (?:tag|morgen|abend)|good (?:morning|afternoon|evening)|geehrte[rs]?)"
+)
+
+
+def names_person(text: str, name: str) -> bool:
+    """Whether a text names this person: in full, or a part of the name behind "Frau" or "Hallo".
+
+    A surname alone is not enough: it is often a word such as "Koch" or the company itself.
+    """
+    if name in text:
+        return True
+    said, words = plain_words(text), person_key(name).split()
+    part = f"(?:{'|'.join(words)})"  # Only letters and digits, see plain_words.
+    in_full = rf"\b{part}(?: {part}){{{max(len(words) - 1, 1)}}}\b"
+    return bool(re.search(rf"{in_full}|\b{_ADDRESS} {part}\b", said))
+
+
 def _last_and_first(words: str) -> str:
     return " ".join(sorted(word for word in words.split() if len(word) > 1))
 

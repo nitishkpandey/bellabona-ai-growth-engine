@@ -9,6 +9,7 @@ from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
 
 from crm.admin import TranslatedValues, link, shown
+from crm.contacts import names_person
 from crm.coverage import main_name, same_place
 from crm.examples import without_examples
 from crm.language import t, t_lazy, word
@@ -40,7 +41,7 @@ class DraftForm(forms.ModelForm):
             raise ValidationError(t("This draft was changed in the meantime. Reload the page."))
         text = " ".join(str(self.cleaned_data.get(name, "")) for name in Draft.CONTENT)
         people = self.instance.result.site.company.contacts.values_list("name", flat=True)
-        if any(name in text for name in people):
+        if any(names_person(text, name) for name in people):
             # A saved name would survive the erasure of that person.
             raise ValidationError(
                 t("Leave out the contact's name. The greeting on the page adds it by itself.")

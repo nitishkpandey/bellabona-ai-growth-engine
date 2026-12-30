@@ -28,7 +28,7 @@ _IN_ONE_THING = (
     r"(?! in (?:(?:an?|any|the|your|more|hot|cold|own|free) )*(?:meat|fish|pork|beef|breakfasts?"
     r"|dinners?|snacks?|fruit|coffee|drinks?|desserts?|salads?|soups?|sandwich(?:es)?|pizza|sushi"
     r"|vegan|vegetarian|buffets?|events?|canteens?)\b"
-    r"(?![^.;!?]*\b(?:or|nor|and) (?:lunch|food|any\w*)\b))"
+    r"(?![^.;!?]*\b(?:or|nor|and) (?:lunch|food|catering|deliver\w*|any\w*)\b))"
 )
 _REFUSAL = re.compile(
     rf"(?:\bnot|\bnever|n't)\s(?!(?:only|just|merely)\b)(?:\w+\s){{0,2}}interested\b{_IN_ONE_THING}"
@@ -166,6 +166,8 @@ _MIXED = re.compile(
     r"|\b(?:my|our) (?:own )?(?:microphone|mic|mike)\b"
     r"|\b(?:i|i'm|i'll|we|we're|we'll|me|us)\b(?:(?!\b(?:you|want|like|prefer)\b)[^.,;!?])*\b(?:microphone|mic|mike)\b"
     r"|\bmut(?:e|ing) (?:me|us|myself|ourselves)\b"
+    # "Can you delete that? I meant sixty."
+    r"|\b(?:can|could|would|will) you (?:please |just )?(?:delete|erase) (?:that|this|it)\b"
     r"|\brecord (?:me|us|it|that|this|him|her) as (?:an?|the|our|my|your|yes|no)\b"
     r"|\b(?:approval|permission|consent) for"
     r" (?!(?:this|that|it|you|me|any|record\w*|the (?:record\w*|call)|being)\b)",
@@ -885,6 +887,22 @@ def price_words(low_cents: int, high_cents: int) -> str:
     return " to ".join(f"{euros} euros {cents:02}" for euros, cents in (low, high))
 
 
+_OFFER_ENDS = r"(?=\W*(?:$|[.?!]))"
+_OFFER_ASIDE = r"(?: (?:exactly|actually|then|really|please|for (?:me|us|companies)))*"
+# "What does Bella&Bona do?", also when the name was misheard. "What do you do with leftovers?"
+# and "What do we do on Fridays?" are about something else.
+_ASKS_OFFER = re.compile(
+    r"\bwh(?:at|ich) (?:kind of |sort of )?(?:services?|products?) (?:do|does|can) (?:you|your \w+)"
+    rf" (?:provide|offer|sell|deliver|have){_OFFER_ASIDE}{_OFFER_ENDS}"
+    r"|\bwhat (?:exactly )?(?:is it (?:that )?|(?:do|does|can) )"
+    r"(?!(?:we|i|it|that|this|they|people|employees|an?|the|our|my)\b)(?:\w+\W+){1,4}?"
+    rf"(?:do|does|offer|provide|sell|deliver){_OFFER_ASIDE}{_OFFER_ENDS}"
+    rf"|\bwhat(?:'s| is) (?:bell\w*(?:\W+\w+){{0,2}}|your (?:company|service|offer)){_OFFER_ENDS}"
+    r"|\b(?:(?:can|could|would|will) you )?(?:please )?(?:tell|give) (?:me|us) (?:please )?"
+    r"(?:(?:some|a few|a bit|a little|the) )?(?:more )?(?:more|details?|information|info)"
+    rf"(?: about (?:it|this|that|you|bell\w*(?:\W+\w+){{0,2}}))?{_OFFER_ASIDE}{_OFFER_ENDS}",
+    re.I,
+)
 _ASKS = re.compile(
     r"\?|\b(?:who|what|how|when|where|why|which|whether|if|wonder\w*|know|tell|you\w*)\b"
     r"|\b(?:question\w*|ask\w*|price\w*|cost\w*|interested)\b"
@@ -896,6 +914,17 @@ _ASKS_FIRST = re.compile(
     r"^(?:do|does|did|is|are|can|could|will|would|have|has|should|may)\s", re.I
 )
 _STOPGAP = re.compile(r"(?:yes|yeah|no|well|oh|um+|uh+|right|okay|ok|so|actually|usually)", re.I)
+
+
+def beside_offer_question(text: str) -> str | None:
+    """What else was said beside "What do you do?", or None if that was not asked."""
+    rest, asked = _ASKS_OFFER.subn(" ", text)
+    if not asked:
+        return None
+    words = re.sub(
+        r"\b(?:yes|yeah|okay|ok|so|and|sorry|well|please|but|oh|hello|hi)\b", " ", rest, flags=re.I
+    )
+    return re.sub(r"\W+", " ", words).strip()
 
 
 def may_ask(text: str) -> bool:

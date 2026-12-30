@@ -32,6 +32,7 @@
     "price_again": "I have noted your concern about the price. A comparison with your costs today belongs in the meeting.",
     "asks_price": "A dish costs {price}.",
     "asks_identity": "I am an AI assistant, not a human. This simulation is about office lunch from Bella&Bona.",
+    "asks_offer": "Bella&Bona delivers freshly cooked lunch to companies. Employees choose their own dish. A dish costs {price}.",
     "asks_other": "I do not know that for certain and do not want to say anything wrong. I will note that one question is open.",
     "propose": "That is all I needed to know. I suggest a short presentation.",
     "other_slot": "Of course, another time.",

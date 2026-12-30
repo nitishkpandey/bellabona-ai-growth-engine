@@ -179,6 +179,14 @@ def _own_food(meant: Understanding) -> Understanding:
     return replace(meant, intents=meant.intents - {"has_canteen"} | {"answer"}, lunch="own_food")
 
 
+def _asks_offer(meant: Understanding, beside: str) -> Understanding:
+    """The model has no category for "What do you do?" and may even take it for a wrong contact."""
+    misread = {"asks_other", "asks_identity", "unclear"}
+    if not beside:
+        misread |= {"wrong_contact", "refuse", "confirm"}
+    return replace(meant, intents=meant.intents - misread | {"asks_offer"})
+
+
 def _acknowledge(state: State, script: Script, meant: Understanding) -> list[str]:
     """Answer objections and questions. A repeated objection gets a shorter answer."""
     parts = []
@@ -190,6 +198,8 @@ def _acknowledge(state: State, script: Script, meant: Understanding) -> list[str
         parts.append(script.say("asks_price"))
     if "asks_identity" in meant.intents:
         parts.append(script.say("asks_identity"))
+    if "asks_offer" in meant.intents:
+        parts.append(script.say("asks_offer"))
     if "asks_other" in meant.intents:
         state.open_questions += 1
         parts.append(script.say("asks_other"))
@@ -315,6 +325,9 @@ def respond(
         meant = _without_canteen(meant)
     if meant and "has_canteen" in meant.intents and script.rules.brings_own_food(text):
         meant = _own_food(meant)
+    beside = script.rules.beside_offer_question(text)
+    if meant and beside is not None:
+        meant = _asks_offer(meant, beside)
     if state.stage == "refusal":
         # Ending is always safe, so only a clear wish to go on continues the call.
         lost = meant is None and not script.rules.is_no(text)
