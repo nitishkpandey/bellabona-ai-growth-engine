@@ -32,6 +32,8 @@ To start the CRM and the calculator together, use `./dev` in the repository's ma
 | Export another run | `export_run --run RUN_ID --output var/run.csv` |
 | Accept changed values from a file | `import_campaign --update` or `import_sites --update` |
 
+To bring research from another database file into this one, use `import_research var/YOUR_RESEARCH.sqlite3`. Several files are possible. Add `--withhold var/LIST.csv` to leave out contacts that must not be used. Everything already in your database stays: logins, reviews, calls with their consent, requests and erasures.
+
 Imports can be repeated safely. An import that disagrees with the CRM stops and names the difference. Staff numbers and canteen status set by a reviewer are never overwritten.
 
 **Change a requirement live:** in the admin open Campaigns, edit it (for example minimum employees 50 to 200), save, tick it and choose "Score research companies". Earlier runs stay as they were.
@@ -215,7 +217,7 @@ unset BACKEND_DB
 `run_city` does the whole path for a campaign's city: find employers, read their websites, order them, draft messages and list the gaps.
 
 ```sh
-export BACKEND_DB="$PWD/var/my-city.sqlite3"   # a separate database is required
+export BACKEND_DB="$PWD/var/my-city.sqlite3"   # keeps a trial apart from your data
 uv run python manage.py migrate
 uv run python manage.py import_campaign
 uv run python manage.py run_city --city München
