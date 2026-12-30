@@ -28,7 +28,7 @@ def explain(company: str, facts: list[dict], earned: dict, weights: dict, found:
         if found["persona_contact"]
         else ("another contact is known: {role}", role),
         "lunch_gap": ("no canteen here, or a documented lunch gap", {}),
-        "attendance": ("office days are documented", {}),
+        "attendance": ("on-site work is documented", {}),
         "address": ("the address stands on a source page", {}),
     }
     pages = {

@@ -106,6 +106,19 @@ def test_the_persona_changes_the_points_but_not_the_order_where_nobody_fits_bett
     assert order(cfo) == [(first, 41), (last, 26)]
 
 
+def test_on_site_work_is_not_called_office_days(employers, save, admin_client):  # noqa: F811
+    (site,) = employers(1)
+    save([*researched(site), fact(site, "attendance", "yes")])  # Shifts in a plant count as well.
+    url = f"/api/v1/leads/{rerank().pk}/"
+
+    def reasons():
+        return [f["text"] for f in admin_client.get(url).json()["top"][0]["facts"]]
+
+    assert "on-site work is documented" in reasons()
+    admin_client.cookies["lang"] = "de"
+    assert "Arbeit vor Ort ist belegt" in reasons()
+
+
 def test_an_office_without_a_fitting_contact_never_overtakes_a_ready_one(employers, save):  # noqa: F811
     first, last = employers(2)
     rows = [*researched(first, role="Personalleiterin"), *researched(last, role="Recruiterin")]
