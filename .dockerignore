@@ -1,0 +1,12 @@
+# Only the program and the campaign settings. Never research, contacts, recordings or databases.
+*
+!backend
+!campaigns/campaign.json
+!campaigns/cities.json
+backend/.venv
+backend/tests
+backend/var
+**/__pycache__
+**/.env*
+**/*.csv
+**/*.sqlite3*

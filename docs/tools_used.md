@@ -8,7 +8,7 @@
 |---|---|---|
 | All | Python, Django, SQLite | CRM, staff pages, scoring, saved runs |
 | All | React, TypeScript, Vite | Dashboard, the first page after signing in |
-| All | Claude Code, Codex | Writing the code, and independent reviews. The skills used are in the [README](../README.md#ai-tools-and-skills-used-to-build-it) |
+| All | Claude Code, Codex | Writing the code, and independent reviews. |
 | Lead engine | OpenStreetMap extract from Geofabrik, osmium | Finding workplaces in a city |
 | Lead engine | Own website reader (`integrations/scraping/`) | Public company pages, robots.txt first |
 | Outreach | Fixed German templates, with an English version for reading | Three emails and three LinkedIn messages per employer |
@@ -36,7 +36,7 @@ The speech tools and the language model run on one computer. No statement leaves
 
 ## Prepared, not running
 
-- **Render** for hosting the calculator. Configuration and steps are in [backend/deploy](../backend/deploy/README.md). It is not published yet.
+- **Railway** (free plan) for hosting the calculator. Configuration and steps are in [backend/deploy](../backend/deploy/README.md). It is not published yet.
 
 ## Only proposed
 

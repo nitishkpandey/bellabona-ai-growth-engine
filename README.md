@@ -96,28 +96,11 @@ The call needs speech tools and a language model of several gigabytes. They are 
 | Voice | Piper (German), macOS voice (English) | Speaking |
 | Creatives | Pillow, FFmpeg | Drawing pictures, carousels and videos |
 | Inbound | Django, plain CSS | Calculator, request form and follow-up task |
-| Hosting | Render, gunicorn | Prepared for the calculator, not online yet |
+| Hosting | Railway, Docker, gunicorn | Prepared for the calculator, not online yet |
 | Tests | pytest, Playwright | Rules, and real clicks in Chrome |
 | Code quality | Ruff, Pyright, GitHub Actions | Style and type checks, and automatic tests after each push |
 
 The voice tools run on your own computer. No recording leaves it.
-
-## AI tools and skills used to build it
-
-The app does not need these to run.
-
-| Tool or skill | What for |
-|---|---|
-| Claude Code | Writing most of the code and running the tests |
-| Codex | Independent reviews |
-| Skill: system design | Choosing one simple app instead of many services |
-| Skill: writing plans | Splitting the work into small steps |
-| Skill: test-driven development | Writing a failing test before each fix |
-| Skill: systematic debugging | Finding the cause of a fault before changing code |
-| Skills: AI and data engineering | Checking the model's answers, and imports that can be repeated safely |
-| Skill: security engineering | Login, permissions and personal data |
-| Skill: frontend design | Clear and simple pages |
-| Skills: verification and production readiness | Running every check before calling something done, and preparing the hosting |
 
 ## What is simulated
 

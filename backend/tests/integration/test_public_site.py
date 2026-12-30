@@ -325,12 +325,18 @@ def test_privacy_text_says_where_entries_really_go(client, db, settings):
         (
             "de",
             ("Art. 6 Abs. 1 Buchst. f DSGVO", "freiwillig", "Auskunft", "Berichtigung", "Löschung")
-            + ("Einschränkung", "Datenübertragbarkeit", "widersprechen", "Datenschutzbehörde"),
+            + (
+                "Einschränkung",
+                "Datenübertragbarkeit",
+                "widersprechen",
+                "Datenschutzbehörde",
+                "Zugriffsprotokoll",
+            ),
         ),
         (
             "en",
             ("Art. 6(1)(f) GDPR", "voluntary", "access", "correction", "deletion", "restriction")
-            + ("portability", "object", "data protection authority"),
+            + ("portability", "object", "data protection authority", "access log"),
         ),
     ],
 )
