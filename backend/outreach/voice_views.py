@@ -7,13 +7,13 @@ from pathlib import Path
 from django.contrib import messages
 from django.contrib.auth.models import PermissionsMixin
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
 from core.llm.local_model import has_model
-from crm.models import Campaign
+from crm.models import Campaign, ScoreResult
 from engines.outreach_engine import voice
 from engines.outreach_engine.voice import CallProblem
 from integrations.voice.speech import MAX_BYTES, SpeechProblem, missing_tools
@@ -22,6 +22,7 @@ from planning.navigation import VOICE, section_url
 from . import voice_audio
 from .models import VoiceCall
 
+SEE_EMPLOYER = ("crm.view_campaignrun", "crm.view_scoreresult", "discovery.view_researchrank")
 PAGE = Path(__file__).parent / "copy" / "call_page.json"
 
 
@@ -32,6 +33,22 @@ def _words(call: VoiceCall) -> dict:
 
 def may_talk(user: object) -> bool:
     return isinstance(user, PermissionsMixin) and user.has_perm("outreach.change_voicecall")
+
+
+def may_see_employer(user: object) -> bool:
+    return isinstance(user, PermissionsMixin) and user.has_perms(SEE_EMPLOYER)
+
+
+def _practised(request: HttpRequest, campaign: Campaign) -> ScoreResult | None:
+    """The employer to prepare for, from a run of this campaign. None for a general call."""
+    asked = request.POST.get("practises")
+    if asked is None:
+        return None
+    if not may_see_employer(request.user):
+        raise PermissionDenied
+    if not (asked.isascii() and asked.isdigit()):
+        raise Http404
+    return get_object_or_404(ScoreResult, pk=asked, run__campaign=campaign)
 
 
 def _call(request: HttpRequest, pk: int) -> VoiceCall:
@@ -77,7 +94,8 @@ def simulate(request: HttpRequest, campaign: int) -> HttpResponse:
     voice.withdraw_unanswered()
     try:
         chosen = get_object_or_404(Campaign, pk=campaign)
-        call = voice.create_call(chosen, "Acme Office", request.POST.get("language", "de"))
+        language = request.POST.get("language", "de")
+        call = voice.create_call(chosen, "Acme Office", language, _practised(request, chosen))
     except ValidationError as error:
         messages.error(request, "; ".join(error.messages))
         return redirect(section_url(VOICE))
@@ -111,6 +129,7 @@ def page(request: HttpRequest, pk: int) -> HttpResponse:
         "words": words,
         "consent_stands": voice.consent_stands(call),
         "all_calls": section_url(VOICE),
+        "practises": call.practises if may_see_employer(request.user) else None,
         **_result(call),
     }
     return render(request, "outreach/voice_call.html", context)

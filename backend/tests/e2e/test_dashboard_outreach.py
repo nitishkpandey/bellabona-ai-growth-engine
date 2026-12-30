@@ -59,9 +59,20 @@ def test_the_list_says_what_it_leaves_out(outreach):
     assert "Invented example" in seen and "not a qualified lead" in seen
     assert outreach.page.locator(".sequence").count() == 3
     assert "No drafts here" in outreach.open("outreach/?city=Hamburg")
-    outreach.page.get_by_role("link", name="Show all drafts").click()
+    outreach.page.get_by_role("link", name="Open the newest run").click()
     outreach.page.wait_for_url(f"{HOME}outreach/")
     outreach.page.locator(".sequence").first.wait_for()
+
+
+def test_the_page_opens_with_one_line_for_each_employer_of_the_newest_run(outreach):
+    seen = outreach.open("outreach/")
+    rows = outreach.page.locator(".sequence")
+    names = rows.locator("h2").all_inner_texts()
+    assert [name.split(". ")[0] for name in names] == ["1", "2", "3"]
+    assert "3 employers" in seen and "of 18 messages approved" in seen
+    assert outreach.page.locator(".drafts a:visible").count() == 0
+    rows.first.locator("summary").click()
+    assert outreach.page.locator(".drafts a:visible").count() == 6
 
 
 def test_a_draft_is_approved_and_can_be_rejected_later(outreach):
@@ -142,7 +153,7 @@ def test_a_decision_that_was_not_saved_is_never_called_saved(outreach, fault):
         re.compile("No clear answer came back|Nothing was saved. No right.")
     ).wait_for()
     assert outreach.status() == "Needs review"
-    assert "Approved." not in outreach.page.locator(".letter ~ .review").inner_text()
+    assert "Approved." not in outreach.page.locator(".letters ~ .review").inner_text()
 
 
 def test_a_lost_answer_after_saving_shows_the_saved_state(outreach):

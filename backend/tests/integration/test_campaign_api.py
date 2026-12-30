@@ -73,7 +73,10 @@ def test_the_documented_answer(filled, admin_client):  # noqa: F811
         "drafts": 18,
         "qualified": 0,
     }
+    assert campaign["drafted"] == 3  # 18 messages, 6 for each.
     more = {"research", "saved_at", "synthetic", "notes", "employers", "forecast", "links"}
+    more |= {"drafted", "not_ready", "listed"}
+    assert (campaign["not_ready"], campaign["listed"]) == (2, 5)
     assert set(campaign) == set(core(campaign)) | more
 
 

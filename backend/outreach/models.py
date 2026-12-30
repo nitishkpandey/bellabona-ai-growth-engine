@@ -111,7 +111,10 @@ class Draft(ValidatedModel):
 
 
 class VoiceCall(ValidatedModel):
-    """One simulated call with an invented prospect. It never changes a score or a lead."""
+    """One simulated call with an invented prospect. It never changes a score or a lead.
+
+    `practises` names the ranked employer that somebody prepares for. It is not called.
+    """
 
     class Outcome(models.TextChoices):
         OPEN = "open", "In progress"
@@ -133,6 +136,15 @@ class VoiceCall(ValidatedModel):
 
     session_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="voice_calls")
+    practises = models.ForeignKey(
+        ScoreResult,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="practice_calls",
+        help_text="The ranked employer this call prepares for, if any. Nobody there is called.",
+    )
     settings = models.JSONField(help_text="Persona, offer and model from the campaign, frozen.")
     outcome = models.CharField(max_length=20, choices=Outcome, default=Outcome.OPEN)
     next_action = models.CharField(max_length=20, choices=NextAction, default=NextAction.NONE)

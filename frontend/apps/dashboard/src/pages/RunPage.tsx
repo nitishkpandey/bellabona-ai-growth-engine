@@ -68,9 +68,9 @@ export function RunPage({ run: id }: { run: string }) {
               <Nobody city={run.city} />
             )}
             {employers.length > 0 && run.links.export && (
-              <p className="more">
-                <a href={run.links.export}>{t("Download as CSV")}</a>
-              </p>
+              <a className="second" href={run.links.export}>
+                {t("Download as CSV")}
+              </a>
             )}
             <details>
               <summary>{t("Settings of this run")}</summary>

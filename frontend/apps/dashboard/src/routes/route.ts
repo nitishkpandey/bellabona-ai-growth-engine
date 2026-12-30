@@ -47,6 +47,7 @@ export const leadsUrl = LEADS;
 export const runUrl = (run: string) => `${LEADS}${run}/`;
 export const employerUrl = (run: string, employer: number) => `${LEADS}${run}/${employer}/`;
 export const outreachUrl = OUTREACH;
+export const runDraftsUrl = (run: string) => `${OUTREACH}?run=${run}`;
 export const draftUrl = (draft: number) => `${OUTREACH}${draft}/`;
 export const sequenceUrl = (employer: number, persona: string) =>
   `${OUTREACH}?${new URLSearchParams({ employer: String(employer), persona })}`;

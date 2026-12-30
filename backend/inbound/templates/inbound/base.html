@@ -15,10 +15,10 @@
 </head>
 <body class="{% block page %}{% endblock %}">
 <a class="skip" href="#inhalt">{% t "Skip to the content" %}</a>
+<p class="test"><strong>{% t "Test." %}</strong> {% t "Independent prototype for a case study, not a page of Bella&Bona. Please enter invented data only." %}{% if not hosting %} {% t "It stays on this computer." %}{% endif %}</p>
 <header class="top">
 <p class="product">Office Lunch Business Case</p>
 {% language_switch query other_query %}
-<p class="test"><strong>{% t "Test." %}</strong> {% t "Independent prototype for a case study, not a page of Bella&Bona. Please enter invented data only." %}{% if not hosting %} {% t "It stays on this computer." %}{% endif %}</p>
 </header>
 <main id="inhalt" tabindex="-1">
 {% block content %}{% endblock %}

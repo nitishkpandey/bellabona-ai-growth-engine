@@ -77,11 +77,13 @@ See [the operator guide](backend/README.md) for running the staff CRM on loopbac
 1. Campaign settings select the city, source, persona and scoring weights. Discovery uses a regional OpenStreetMap extract, resolves duplicate locations and samples employers. The optional audit reads public websites. Check source permissions before using it. Map data © OpenStreetMap contributors, ODbL 1.0, via Geofabrik.
 2. The CRM links evidence to locations and saves a ranked snapshot. Unknown facts earn no points. A researched company alone does not count as a qualified lead.
 3. One German email preview supports staff approval and rejection. An edit clears approval. The separate request form writes a test lead and one internal task per submission key.
-4. `draft_sequences` writes three emails and three LinkedIn messages per employer from fixed templates. A voice agent talks German or English with a person who plays an invented prospect, on this computer only.
+4. `draft_sequences` writes three emails and three LinkedIn messages per employer from fixed templates. A voice agent talks German or English with a person who plays an invented prospect, on this computer only. A call can practise for a ranked company. Its result then stands on that company's page, marked as a simulation, and changes no lead.
 5. `make_creatives` turns a brief into 30 ads. They need a person's review and release. The calculator compares employer costs and saves test requests.
 6. `build_launch_plan` prints a one-page plan. Its base forecast is 6 qualified companies, not the target of 20. No researched company is a qualified lead yet.
-7. `run_city` runs the research for the campaign's city. In trials with 60 offices each in Nuremberg and Bremen and 94 hand-picked employers, no website published enough for a draft. The 30 companies ready for Nuremberg needed facts from further sources, such as a business directory.
+7. `run_city` runs the research for the campaign's city. A repeated run goes on with companies it has not read yet. In trials with 60 offices each in Nuremberg and Bremen and 94 hand-picked employers, no website published enough for a draft. The 30 companies ready for Nuremberg needed facts from further sources, such as a business directory.
 
 ## Before each commit
 
 Inspect the staged file list and diff, check for private data and secrets, run the full suite, Django checks, migration drift and Ruff. Test a clean checkout before sharing. Only stage reviewed paths.
+
+GitHub repeats the offline tests, Ruff, the migration check and the dashboard build after every push (`.github/workflows/checks.yml`). The browser and spoken tests need a Mac and stay local.

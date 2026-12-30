@@ -14,7 +14,8 @@
 <main>
 <h1>{{ words.title }} {{ call.pk }}</h1>
 <p class="test"><strong>{{ words.simulation }}</strong> {{ words.invented }} {{ call.site.company.name }}. {{ words.private }}</p>
-<p>{{ words.spoken }}</p>
+{% if practises %}<p>{{ words.practises }} <a href="{% url 'dashboard-employer' practises.run_id practises.pk %}">{{ practises.company_name }}</a>. {{ words.not_called }}</p>
+{% endif %}<p>{{ words.spoken }}</p>
 {% if not call.ended_at %}
 <div class="talk">
 <p id="missing" class="test" hidden></p>

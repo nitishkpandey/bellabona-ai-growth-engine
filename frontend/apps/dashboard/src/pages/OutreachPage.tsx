@@ -2,16 +2,15 @@ import { Page } from "../components/layout/Page";
 import type { Sequence, SequencesAnswer } from "../features/outreach/api";
 import { DraftList } from "../features/outreach/DraftList";
 import { t } from "../language";
-import { outreachUrl } from "../routes/route";
+import { outreachUrl, runDraftsUrl } from "../routes/route";
 
-/** What the address asks for, in words. The server reads the same address. */
+/** What a filter in the address asks for, in words. The server reads the same address. */
 function asked(): string {
   const query = new URLSearchParams(window.location.search);
   const target = [query.get("city"), query.get("persona")].filter(Boolean).join(", ");
   return [
     target && t("for {target}", { target }),
     query.has("employer") && t("for one employer"),
-    query.has("run") && t("of one saved run, in its order"),
   ]
     .filter(Boolean)
     .join(", ");
@@ -21,11 +20,11 @@ export function OutreachPage() {
   return (
     <Page<SequencesAnswer>
       section="outreach"
-      url={`/api/v1/outreach/${window.location.search}`}
+      url={`/api/v1/outreach/${window.location.search || "?run=newest"}`}
       list="sequences"
       title={() => t("Outreach drafts")}
     >
-      {({ sequences, total, without_drafts }) => {
+      {({ sequences, total, without_drafts, choices }) => {
         const narrowed = asked();
         return (
           <>
@@ -33,13 +32,24 @@ export function OutreachPage() {
             <p className="intro">
               {t(
                 "Three emails and three LinkedIn messages per employer. You approve each one. Nothing is ever sent.",
-              )}
+              )}{" "}
+              {sequences.some(({ drafts }) => drafts.some(({ english }) => english)) &&
+                t("You read them in English here. The German text is the one you approve.")}
             </p>
             {narrowed && (
               <p className="path">
                 <b>{t("Only drafts {selection}.", { selection: narrowed })}</b>{" "}
-                <a href={outreachUrl}>{t("Show all drafts")}</a>
+                <a href={outreachUrl}>{t("Open the newest run")}</a>
               </p>
+            )}
+            {choices.length > 1 && (
+              <div className="tabs" role="group" aria-label={t("Persona of the drafts")}>
+                {choices.map(({ persona, run, open }) => (
+                  <a key={run} href={runDraftsUrl(run)} aria-current={open ? "page" : undefined}>
+                    {persona}
+                  </a>
+                ))}
+              </div>
             )}
             {total === 0 && (
               <p className="empty">
@@ -47,6 +57,7 @@ export function OutreachPage() {
                 <a href="/dashboard/">{t("Open the overview")}</a>
               </p>
             )}
+            {sequences.length > 0 && <InShort sequences={sequences} />}
             {without_drafts.length > 0 && (
               <div className="note">
                 <p>
@@ -62,7 +73,11 @@ export function OutreachPage() {
               </div>
             )}
             {sequences.map((sequence) => (
-              <OneSequence key={sequence.drafts[0]?.id} sequence={sequence} />
+              <OneSequence
+                key={sequence.drafts[0]?.id}
+                sequence={sequence}
+                open={sequences.length === 1}
+              />
             ))}
             {total > sequences.length && (
               <p>
@@ -77,38 +92,66 @@ export function OutreachPage() {
   );
 }
 
-/** The first message that still needs a decision. The other steps are one click away. */
-function OneSequence({ sequence }: { sequence: Sequence }) {
-  const { employer, rank, city, persona, preview, to_role, synthetic, drafts } = sequence;
-  const next = drafts.find(({ status }) => status === "pending") ?? drafts[0];
-  const others = drafts.filter((draft) => draft !== next);
-  const approved = drafts.filter(({ status }) => status === "approved").length;
-  const rejected = drafts.filter(({ status }) => status === "rejected").length;
+const count = (drafts: Sequence["drafts"], wanted: string) =>
+  drafts.filter(({ status }) => status === wanted).length;
+
+/** What is true for the whole list is said once, above it. */
+function InShort({ sequences }: { sequences: Sequence[] }) {
+  const messages = sequences.flatMap(({ drafts }) => drafts);
+  const targets = new Set(sequences.map(({ city, persona }) => `${city}, ${persona}`));
+  const [target, another] = [...targets];
+  const nobody = sequences.filter(({ to_role }) => to_role).length;
   return (
-    <section className="sequence">
-      <h2>
-        {rank !== null && `${rank}. `}
-        {employer}
-      </h2>
+    <div className="in-short">
+      {target && !another && <h2>{target}</h2>}
+      <p className="facts">
+        <span>
+          <b>{new Set(sequences.map(({ employer }) => employer)).size}</b> {t("employers")}
+        </span>
+        <span>
+          <b>{count(messages, "approved")}</b>{" "}
+          {t("of {messages} messages approved", { messages: messages.length })}
+        </span>
+        {!another && nobody > 0 && (
+          <span>
+            <b>{nobody}</b>{" "}
+            {t("without a known {persona}", { persona: sequences[0]?.persona ?? "" })}
+          </span>
+        )}
+      </p>
+      <small>
+        {sequences.every(({ synthetic }) => synthetic) && `${t("Invented example.")} `}
+        {sequences.every(({ preview }) => preview) && t("Internal preview: not a qualified lead.")}
+      </small>
+    </div>
+  );
+}
+
+/** One line for each employer. Its messages are one click away. */
+function OneSequence({ sequence, open }: { sequence: Sequence; open: boolean }) {
+  const { employer, rank, city, persona, preview, to_role, synthetic, drafts } = sequence;
+  const [approved, rejected] = [count(drafts, "approved"), count(drafts, "rejected")];
+  return (
+    <details className="sequence" open={open}>
+      <summary>
+        <h2>
+          {rank !== null && `${rank}. `}
+          {employer}
+        </h2>
+        <span>
+          {t("{approved} approved, {rejected} rejected, {open} to review", {
+            approved,
+            rejected,
+            open: drafts.length - approved - rejected,
+          })}
+        </span>
+      </summary>
       <p>
         {city}, {persona}.{synthetic && ` ${t("Invented example.")}`}
         {preview && ` ${t("Internal preview: not a qualified lead.")}`}
         {to_role && ` ${t("No {persona} known there yet.", { persona })}`}
       </p>
-      {next && <DraftList drafts={[next]} />}
-      <p>
-        {t("{approved} approved, {rejected} rejected, {open} to review", {
-          approved,
-          rejected,
-          open: drafts.length - approved - rejected,
-        })}
-      </p>
-      {others.length > 0 && (
-        <details>
-          <summary>{t("The other {number} steps", { number: others.length })}</summary>
-          <DraftList drafts={others} />
-        </details>
-      )}
-    </section>
+      <DraftList drafts={drafts} />
+    </details>
   );
 }

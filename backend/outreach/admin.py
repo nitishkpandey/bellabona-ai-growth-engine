@@ -255,6 +255,13 @@ class VoiceCallAdmin(admin.ModelAdmin):
     )
     readonly_fields = fields
 
+    def lookup_allowed(self, lookup: str, value: str, request=None) -> bool:
+        """Which employer a call prepares for is not for everybody who may see calls."""
+        user = getattr(request, "user", None)
+        if lookup.startswith("practises") and not voice_views.may_see_employer(user):
+            return False
+        return super().lookup_allowed(lookup, value, request)
+
     def has_add_permission(self, request):
         return False  # The button above the list also creates the invented company.
 

@@ -43,12 +43,22 @@ def refresh_campaign(request: HttpRequest, pk: int) -> HttpResponse:
         batch = done.batch
         messages.success(
             request,
-            f"{len(batch.drafts)} drafts, {batch.new_drafts} of them new. "
             f"Employers with drafts: {len(batch.sequences)}. "
-            f"Written to the role, because no {batch.persona} is known there yet: "
-            f"{batch.to_role}. Without a draft: {batch.incomplete} are not ready, "
-            f"{batch.excluded} are excluded. Nothing was sent.",
+            f"Messages: {len(batch.drafts)}, of which {batch.new_drafts} are new. "
+            "Nothing was sent.",
         )
+        if batch.to_role:
+            messages.info(
+                request,
+                f"No {batch.persona} is known yet at {batch.to_role} of these employers. "
+                "Find the person first.",
+            )
+        if batch.incomplete or batch.excluded:
+            messages.info(
+                request,
+                f"Without drafts because facts are missing: {batch.incomplete}. "
+                f"Excluded, for example because the office is closed: {batch.excluded}.",
+            )
         if batch.problems:
             messages.warning(
                 request,

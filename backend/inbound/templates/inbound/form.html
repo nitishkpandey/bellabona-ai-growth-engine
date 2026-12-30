@@ -4,9 +4,7 @@
 <section class="lime">
 <div class="hero">
 <h1>{% if city %}{% t "What does lunch cost for your office in {city}?" city=city %}{% else %}{% t "What does lunch cost for your office?" %}{% endif %}</h1>
-<div>
 <p class="lead">{% t "Compare a canteen, delivered lunch and a meal allowance with your own numbers. Without signing up." %}</p>
-</div>
 </div>
 
 <div class="panel" id="rechner">
@@ -17,14 +15,15 @@
 <fieldset><legend>{% t "Your team" %}</legend>
 <div class="fields team">{% for field in calculator.people_fields %}{% include "inbound/_field.html" %}{% endfor %}</div>
 </fieldset>
-<h3 class="step">{% t "What it costs the company" %}</h3>
-{% if not calculator.is_bound %}<p class="examples">{% t "These are example values, not market prices. Please enter your own." %}</p>{% endif %}
+<details class="assumed"{% if calculator.is_bound %} open{% endif %}>
+<summary><h3>{% t "What it costs the company" %}</h3>{% if not calculator.is_bound %}<span class="help">{% t "These are example values, not market prices. Please enter your own." %}</span>{% endif %}</summary>
 <div class="options">{% for name, fields in calculator.usual_fields %}
 <div class="option" role="group" aria-labelledby="option_{{ forloop.counter }}"><h4 id="option_{{ forloop.counter }}">{{ name }}</h4>{% for field in fields %}{% include "inbound/_field.html" %}{% endfor %}</div>{% endfor %}
 </div>
 <details class="rare"{% if calculator.rare_used %} open{% endif %}>
 <summary>{% t "Add fixed costs for delivery or the allowance" %}</summary>
 <div class="fields">{% for name, field in calculator.rare_fields %}<div role="group" aria-label="{{ name }}"><h4>{{ name }}</h4>{% include "inbound/_field.html" %}</div>{% endfor %}</div>
+</details>
 </details>
 <button type="submit">{% if cta and not english %}{{ cta }}{% else %}{% t "Compare costs" %}{% endif %}</button>
 </form>

@@ -11,7 +11,7 @@
 | All | AI coding assistants | Writing and reviewing the code |
 | Lead engine | OpenStreetMap extract from Geofabrik, osmium | Finding workplaces in a city |
 | Lead engine | Own website reader (`integrations/scraping/`) | Public company pages, robots.txt first |
-| Outreach | Fixed German templates | Three emails and three LinkedIn messages per employer |
+| Outreach | Fixed German templates, with an English version for reading | Three emails and three LinkedIn messages per employer |
 | Voice agent | Whisper | Understanding speech in German and English |
 | Voice agent | Qwen3 4B on Ollama | Sorting what a person meant. It writes no replies |
 | Voice agent | Piper (German), the voice built into macOS (English) | Speaking |
@@ -19,6 +19,7 @@
 | Creative engine | Written templates and rules | Texts, layout and the quality check |
 | Creative engine | Qwen3 4B on Ollama, optional | Suggesting new opening lines for the next batch. Rules check them, and a person releases each ad |
 | Inbound | Django page, plain CSS | Lunch cost calculator, request form and follow-up task |
+| Checks | GitHub Actions | Offline tests and code checks after each push |
 | Checks | pytest, Playwright with Chrome, Ruff, Pyright | Tests and code quality |
 
 The speech tools and the language model run on one computer. No statement leaves it.

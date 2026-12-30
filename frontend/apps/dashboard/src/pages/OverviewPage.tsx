@@ -72,7 +72,7 @@ export function OverviewPage() {
                 </p>
               </section>
             )}
-            <Engines engines={overview.engines} />
+            <Engines engines={overview.engines} forecast={campaign?.forecast ?? null} />
           </>
         );
       }}

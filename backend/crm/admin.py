@@ -14,7 +14,7 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 
-from engines.lead_engine.export import EXPORT_RIGHTS, run_to_csv
+from engines.lead_engine.export import EXPORT_RIGHTS, SEE_ORDER, file_name, run_to_csv
 from engines.lead_engine.verification import run_campaign
 from planning.navigation import overview_url
 
@@ -388,10 +388,9 @@ class CampaignRunAdmin(ReadOnlyAdmin):
             messages.error(request, "Select exactly one run to export.")
             return None
         run = queryset.get()
-        response = HttpResponse(run_to_csv(run), content_type="text/csv; charset=utf-8")
-        response["Content-Disposition"] = (
-            f'attachment; filename="{run.data_class}-run-{run.pk}.csv"'
-        )
+        text = run_to_csv(run, with_order=request.user.has_perm(SEE_ORDER))
+        response = HttpResponse(text, content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = f'attachment; filename="{file_name(run)}"'
         return response
 
 

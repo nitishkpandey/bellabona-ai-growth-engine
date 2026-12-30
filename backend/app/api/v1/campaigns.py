@@ -11,18 +11,23 @@
     "research": true,          whether any company is on file, in any city
     "companies": 5,            companies researched
     "ready": 3,                ready for outreach research
+    "not_ready": 2,            the other offices in that order
+    "listed": 5,               rows of the CSV under "export"
     "drafts": 12,              drafts of the run that gives the order, null for a person who may
                                not open drafts
+    "drafted": 2,              the employers these drafts are for, null like "drafts"
     "qualified": 0,            qualified leads
     "saved_at": "2026-12-28T21:14:05+00:00",  null without a saved run
     "synthetic": true,         invented employers, null without a saved run
     "notes": [],               what to know about this run, as sentences
     "employers": [{"id": 7, "name": "...", "rank": 1, "state": "ready", "points": 49, "tied": 1,
                    "facts": [...], "gap": "...", "also": [], as in "top" of a run (leads.py)
-                   "fit": "...", "evidence": "...", "missing": "", "url": "/admin/..."}],
+                   "fit": "...", "evidence": "...", "missing": "", "url": "/admin/...",
+                   "open": ["canteen"]}],   what to find out, in a few words
     "forecast": {"companies": 3, "target": 20, "spend": "..."},  null without a market plan
-    "links": {"run": "/dashboard/leads/.../", "runs": ..., "drafts": ..., "campaign": ...,
-              "launch_plan": ..., "refresh": ...}   null where this person or campaign has none
+    "links": {"run": "/dashboard/leads/.../", "runs": ..., "export": ..., "drafts": ...,
+              "campaign": ..., "launch_plan": ..., "refresh": ...}
+              null where this person or campaign has none
  }],
  "engines": [{"title": "Ads", "url": "/admin/...", "facts": [{"label": "...", "count": 2}],
               "links": [{"label": "...", "url": "..."}]}]}
@@ -44,6 +49,7 @@ from django.urls import reverse
 from crm.language import euros, t
 from crm.models import Campaign
 from discovery.models import ResearchRank
+from engines.lead_engine.export import EXPORT_RIGHTS
 from planning.navigation import SECTIONS, section_url
 from planning.overview import (
     REFRESH,
@@ -55,7 +61,7 @@ from planning.overview import (
     visible_campaigns,
 )
 
-from .leads import why
+from .leads import find_out, why
 from .staff import answers, frame, staff_reads
 
 
@@ -86,7 +92,10 @@ def _campaign(campaign: Campaign, user) -> dict:
         "research": shown["research"],
         "companies": shown["companies"] if run else None,
         "ready": shown["ready"] if run else None,
+        "not_ready": shown["not_ready"] if run else None,
+        "listed": shown["listed"] if run else None,
         "drafts": shown["drafts"] if run and may_see_drafts(user) else None,
+        "drafted": shown["drafted"] if run and may_see_drafts(user) else None,
         "qualified": shown["qualified"] if run else None,
         "saved_at": run.created_at.isoformat() if run else None,
         "synthetic": is_invented(run) if run else None,
@@ -128,6 +137,7 @@ def _employer(rank: ResearchRank, user) -> dict:
         "fit": t(rank.fit),
         "evidence": t(rank.evidence_quality),
         "missing": t(rank.missing),
+        "open": find_out(rank),
         "url": page,
     }
 
@@ -143,6 +153,9 @@ def _links(shown: dict, user) -> dict:
     return {
         "run": reverse("dashboard-run", args=[run.pk]) if run and may_see_runs else None,
         "runs": reverse("dashboard-leads") if may_see_runs else None,
+        "export": reverse("api-run-export", args=[(shown["ordered"] or run).pk])
+        if run and user.has_perms(EXPORT_RIGHTS)
+        else None,
         "drafts": drafts if run and may_see_drafts(user) else None,
         "campaign": reverse("dashboard-campaign", args=[pk]),
         "launch_plan": reverse("admin:campaign_launch_plan", args=[pk]),

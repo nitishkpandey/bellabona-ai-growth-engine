@@ -58,12 +58,12 @@ a { color: var(--color-brand-600); text-underline-offset: .2em; }
 .language { display: flex; align-items: center; gap: .25rem; order: 1; }
 .language a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 .75rem; border-radius: var(--radius-button); }
 .language a[aria-current] { font-weight: 600; text-decoration: none; background: var(--color-brand); color: var(--color-white); }
-.test { font-size: .875rem; line-height: 1.4; margin: 0; color: var(--color-ink); max-width: 38rem; }
+.test { font-size: .875rem; line-height: 1.4; margin: 0; padding: .5rem var(--edge); color: var(--color-ink); background: var(--color-pink-soft); max-width: none; }
 .lime { background: var(--color-lime); padding: clamp(1.75rem, 4vw, 3.5rem) var(--side) var(--space); }
-.pink { background: var(--color-pink-soft); padding: clamp(1.5rem, 4vw, 3rem) var(--side); }
+.pink { background: var(--color-pink-soft); padding: clamp(1rem, 2vw, 1.5rem) var(--side); }
 .results { padding: var(--space) var(--side); max-width: calc(var(--container-width) + 2 * var(--side)); }
-.hero { display: grid; gap: 1.25rem 3rem; margin-bottom: clamp(1.75rem, 4vw, 3rem); }
-.hero .lead { margin-bottom: 1.25rem; }
+.hero { display: grid; gap: 1rem; margin-bottom: clamp(1.5rem, 3vw, 2.25rem); }
+.hero .lead { margin: 0; }
 .panel { background: var(--color-white); border-radius: var(--radius-panel); padding: clamp(1.25rem, 4vw, 3rem); }
 .bottom { display: flex; flex-wrap: wrap; gap: .25rem 2rem; justify-content: space-between; padding: 1.75rem var(--edge); font-size: .875rem; background: var(--color-brand); color: var(--color-cream); }
 .bottom p { margin: 0; } .bottom a { color: inherit; } .bottom :focus-visible { outline-color: var(--color-accent); }
@@ -86,9 +86,11 @@ input[aria-invalid="true"] { border: 2px solid var(--color-error); }
 .option { background: var(--color-mist); border-radius: var(--radius-card); padding: 1.25rem; display: grid; gap: 1.25rem; align-content: start; }
 .examples { background: var(--color-pink-soft); border-radius: var(--radius-input); padding: .75rem 1rem; max-width: none; }
 button, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; font: inherit; font-weight: 600; text-align: center; text-decoration: none; padding: .75rem 1.75rem; border: 0; border-radius: var(--radius-button); background: var(--color-ink-warm); color: var(--color-white); cursor: pointer; }
-.fold { max-width: var(--container-width); margin-inline: auto; } .fold, .rare { background: none; padding: 0; } .fold > summary h2 { display: inline; font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem); } .fold[open] > summary { margin-bottom: 1rem; }
+.assumed { margin: 1.75rem 0 0; padding: 0; border-radius: 0; background: none; border-top: 1px solid #D5DCD7; }
+.assumed > summary { padding: 1rem 0; } .assumed > summary h3 { display: inline; margin: 0; } .assumed > summary .help { margin: .25rem 0 0 1.1rem; font-weight: 400; }
+.fold { max-width: var(--container-width); margin: 0 auto; } .fold, .rare { background: none; padding: 0; } .fold > summary h2 { display: inline; font-size: clamp(1.15rem, 1rem + .6vw, 1.4rem); } .fold[open] > summary { margin-bottom: 1rem; }
 .rare { margin: 1rem 0 0; } .rare .fields { margin: .75rem 0; } .rare h4 { margin-bottom: .5rem; }
-form > .rare + button { margin-top: 1.5rem; }
+form > .assumed + button { margin-top: 1.25rem; }
 button[hidden] { display: none; }
 button:hover, .button:hover { background: var(--color-brand-600); }
 button:focus-visible, .button:focus-visible { border-radius: var(--radius-button); }
@@ -133,7 +135,6 @@ summary { cursor: pointer; font-weight: 600; color: var(--color-brand); padding:
   .cost { border-radius: var(--radius-card); padding: clamp(16px, 2.4vw, 30px); }
 }
 @media (min-width: 60rem) {
-  .hero { grid-template-columns: 1.5fr 1fr; align-items: end; }
   .team { grid-template-columns: repeat(4, 1fr); }
   .request { grid-template-columns: 1fr 1fr; }
 }
@@ -156,7 +157,7 @@ summary { cursor: pointer; font-weight: 600; color: var(--color-brand); padding:
   body, main { display: block; min-height: 0; }
   body, .report { background: none; font-size: 9pt; line-height: 1.35; }
   .screen, .skip, .bottom, .product, .language { display: none !important; }
-  .top, .sheet { padding: 0; max-width: none; } .test { max-width: none; font-size: 8pt; }
+  .top, .sheet { padding: 0; max-width: none; } .test { padding: 0; background: none; font-size: 8pt; }
   p, li { max-width: none; } p, ul { margin: 0 0 .3rem; }
   .sheet h1 { font-size: 20pt; margin: .8rem 0 .2rem; }
   .sheet h2 { font-size: 12pt; margin: .9rem 0 .25rem; } .sheet h3 { font-size: 10pt; margin: .5rem 0 .2rem; }

@@ -245,21 +245,36 @@ def choose_sample(run: DiscoveryRun, *, size: int, seed: int) -> list[str]:
 
 
 def research_queue(run: DiscoveryRun, *, seed: int) -> list[str]:
-    """One place per employer in the radius, the most promising for research first.
+    """One place per employer in the radius, the most useful one to read first.
 
-    Only a website can be read, and without an industry a company cannot be ranked as ready.
-    Equals are drawn with the seed, so no name or map order decides.
+    Only a website can be read. Those never read for this persona come before the others, and
+    after them the ones read longest ago, so that repeated runs work through the whole city.
+    Without an industry a company cannot be ranked as ready. Equals are drawn with the seed, so
+    no name or map order decides.
     """
     status = [Status.EMPLOYER, Status.NEARBY_CITY]
     sites = run.candidates.filter(status__in=status, industry__in=[*run.campaign.industries, ""])
-    groups = _new_employers(list(sites), run.city)
+    groups = _new_employers(list(sites.select_related("run__campaign")), run.city)
     draw = random.Random(seed)  # noqa: S311
     draw.shuffle(groups)
 
     def usable(item: Candidate) -> tuple[bool, bool, bool]:
         return not item.website, not item.industry, item.status != Status.EMPLOYER
 
-    return [item.candidate_id for item in sorted((min(g, key=usable) for g in groups), key=usable)]
+    def turn(group: list[Candidate]) -> tuple:
+        best = min(group, key=usable)
+        without_website, *rest = usable(best)
+        return without_website, max(last_read(item) for item in group), *rest
+
+    groups.sort(key=turn)
+    return [min(group, key=usable).candidate_id for group in groups]
+
+
+def last_read(item: Candidate) -> str:
+    """When its website was last tried for the campaign's persona. Empty if never."""
+    if "read" in item.audit:
+        return item.audit["read"].get(item.run.campaign.persona, "")
+    return "0" if item.audit.get("website") else ""  # Read before dates were kept.
 
 
 def extend_sample(run: DiscoveryRun, ids: list[str], *, seed: int, population: int) -> None:

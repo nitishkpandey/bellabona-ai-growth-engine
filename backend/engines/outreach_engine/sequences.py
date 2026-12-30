@@ -5,6 +5,7 @@ The wording comes from a copy file. No AI model is used, and nothing here can se
 
 from collections import Counter
 from dataclasses import dataclass, field
+from functools import cache
 from pathlib import Path
 
 from django.core.exceptions import ValidationError
@@ -25,6 +26,7 @@ from .personalisation import address_fact, fact_status, load_copy, save_draft
 from .validation import check_result, check_run, current_signals
 
 COPY = Path(__file__).parent / "copy" / "sequence_de.json"
+ENGLISH = Path(__file__).parent / "copy" / "sequence_en.json"  # For reading only, never a draft.
 
 
 @dataclass
@@ -93,6 +95,39 @@ def choose_opening_fact(result: ScoreResult, openers: dict[str, str]) -> dict:
     return next((item for item in signals if item["value"] in openers), address_fact(result))
 
 
+def _fill(copy: dict, message: dict, result: ScoreResult, persona: str, fact: dict) -> dict:
+    values = {"company": result.company_name, "address": result.address, "city": result.city}
+    opener = copy["openers"].get(fact["value"]) or copy["openers"]["listed_address"]
+    values |= copy["personas"][persona] | {"opener": opener.format(**values)}
+    return {name: message[name].format(**values) for name in Draft.CONTENT}
+
+
+@cache
+def _both_copies() -> tuple[dict, dict]:
+    return load_copy(COPY), load_copy(ENGLISH)
+
+
+def in_english(draft: Draft) -> dict | None:
+    """The same message in English, from the same facts. None if the German text was changed."""
+    german, english = _both_copies()
+    if draft.template_version != german["version"]:
+        return None
+    try:
+        ours, reading = (
+            _fill(
+                copy,
+                copy["channels"][draft.channel][draft.step - 1],
+                draft.result,
+                draft.persona,
+                draft.provenance[0],
+            )
+            for copy in (german, english)
+        )
+    except (KeyError, IndexError):  # A persona or message that the copy no longer has.
+        return None
+    return reading if all(getattr(draft, name) == text for name, text in ours.items()) else None
+
+
 @transaction.atomic
 def create_sequence(
     result: ScoreResult, estimate: ResearchRank | None = None
@@ -104,16 +139,13 @@ def create_sequence(
         raise ValidationError(f"{result.site_ref}: the city is unknown, so no draft.")
     address = address_fact(result)
     fact = choose_opening_fact(result, copy["openers"])
-    values = {"company": result.company_name, "address": result.address, "city": result.city}
-    opener = copy["openers"].get(fact["value"]) or copy["openers"][address["field"]]
-    values |= copy["personas"][settings["persona"]] | {"opener": opener.format(**values)}
     return [
         save_draft(
             result,
             channel=channel,
             step=step,
             copy=copy,
-            content={name: message[name].format(**values) for name in Draft.CONTENT},
+            content=_fill(copy, message, result, settings["persona"], fact),
             # Every message names the company at this address; only the first uses the signal.
             facts=[fact] if step == 1 and fact != address else [address],
             timing=message["timing"],

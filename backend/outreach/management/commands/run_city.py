@@ -1,5 +1,7 @@
 import json
+import logging
 import re
+import time
 from collections import Counter
 from copy import copy as copy_of
 from pathlib import Path
@@ -23,6 +25,7 @@ from engines.lead_engine.discovery import (
     discover,
     existing_site,
     extend_sample,
+    last_read,
     promote_sample,
     research_queue,
 )
@@ -41,6 +44,7 @@ from engines.outreach_engine.sequences import (
 from integrations.scraping.web import Fetcher
 from integrations.search.openstreetmap import SourceProblem, fetch_extract
 
+logger = logging.getLogger(__name__)
 STEP = 15  # Companies read before checking whether enough are ready.
 
 
@@ -102,6 +106,29 @@ def _move(campaign, city: str) -> None:
     campaign.region = campaign.source_region = table[name]["region"]
 
 
+def _new_folder() -> str:
+    """So that a schedule can repeat the same command."""
+    name, number = f"city-{timezone.localtime():%Y-%m-%d-%H%M%S}", 1
+    while (settings.VAR_DIR / (free := name if number == 1 else f"{name}_{number}")).exists():
+        number += 1
+    return free
+
+
+def _log_step(run: DiscoveryRun, ids: list[str], step: str) -> None:
+    """The places by a number, because a company can bear a person's name."""
+    found = {i.candidate_id: i.audit.get("website") for i in sampled(run)}
+    outcomes = {
+        place if place.startswith("osm-") else f"hand-picked company {number}": found[place]
+        for number, place in enumerate(ids, 1)
+        if place in found
+    }
+    for place, outcome in outcomes.items():
+        if outcome != "read":
+            logger.warning("Not read: %s: %s", place, outcome)
+    read = sum(outcome == "read" for outcome in outcomes.values())
+    logger.info("%s: %s of %s websites read", step, read, len(outcomes))
+
+
 class Command(BaseCommand):
     help = (
         "One run for the campaign's city: find employers, read their websites, rank them, draft "
@@ -110,7 +137,9 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--campaign", help="Campaign version. Optional if there is only one.")
-        parser.add_argument("--folder", required=True, help="New folder below var/.")
+        parser.add_argument(
+            "--folder", help="New folder below var/. Without it, one named after the time."
+        )
         parser.add_argument(
             "--city", help="Another city of campaigns/cities.json. The campaign moves there."
         )
@@ -128,13 +157,30 @@ class Command(BaseCommand):
         parser.add_argument("--limit", type=int, default=10, help="Employers to draft for.")
         parser.add_argument("--extra-pages", type=int, default=7, choices=range(1, 16))
 
-    def handle(self, *args, campaign, folder, file, companies, sample, seed, **options):
+    def handle(self, *args, **options):
+        """Log how the run went, so that a run nobody watched can be explained later."""
+        self.doing, started = "checking the settings", time.monotonic()
+        try:
+            self._run(**options)
+        except CommandError as error:
+            logger.error("City run failed while %s: %s", self.doing, error)
+            raise
+        except Exception:
+            logger.exception("City run failed while %s", self.doing)
+            raise
+        except KeyboardInterrupt:
+            logger.warning("City run was stopped while %s. What was read is kept.", self.doing)
+            raise
+        logger.info("City run finished after %.0f seconds", time.monotonic() - started)
+
+    def _run(self, *, campaign, folder, file, companies, sample, seed, **options):
         limit, extra_pages = options["limit"], options["extra_pages"]
         campaign = find_campaign(campaign)
         as_read = copy_of(campaign)
         if options["city"]:
             _move(campaign, options["city"])  # Saved with the research.
         # Everything that can be wrong is checked first, because reading takes minutes.
+        folder = _new_folder() if folder is None else folder
         if not re.fullmatch(r"[a-z0-9_-]+", folder) or (settings.VAR_DIR / folder).exists():
             raise CommandError("Name a new folder: lower case letters, digits, - and _.")
         if sample < 1 or limit < 1:
@@ -147,11 +193,13 @@ class Command(BaseCommand):
         if campaign.locale != copy["locale"]:
             raise CommandError(f"No approved copy for locale {campaign.locale}.")
         criteria = json.loads(shortlist.CRITERIA.read_text(encoding="utf-8"))
+        logger.info("City run started: %s, %s, var/%s", campaign.city, campaign.persona, folder)
         folder = settings.VAR_DIR / folder
         try:
             choose_steps(copy, campaign.as_settings())
             signal_age_limits(campaign.as_settings())
             today = timezone.localdate()
+            self.doing = "loading the map"
             path = self._extract(campaign, file)
             found: list[str] = []
             if companies:
@@ -165,22 +213,28 @@ class Command(BaseCommand):
             else:
                 run = self._discover(campaign, path)
                 found = research_queue(run, seed=seed)
+                never = sum(not last_read(i) for i in run.candidates.filter(candidate_id__in=found))
+                logger.info("%s employers to research, %s of them never read", len(found), never)
                 queue = [found[n : n + STEP] for n in range(0, min(sample, len(found)), STEP)]
                 queue = [ids[: sample - n * STEP] for n, ids in enumerate(queue)]
             folder.mkdir(parents=True, mode=0o700)
             fetcher = Fetcher(limits, settings.VAR_DIR / "cache")
             raw, refused, rows = [], [], []
-            for ids in queue or [[]]:
+            steps = queue or [[]]
+            for number, ids in enumerate(steps, 1):
+                self.doing = f"reading websites, step {number} of {len(steps)}"
                 if not companies:
                     extend_sample(run, ids, seed=seed, population=len(found))
                     promote_sample(run)
                 self.stdout.write(f"Reading the websites of {len(ids)} companies ...")
                 audit_sample(run, fetcher, extra_pages=extra_pages, only=ids)
+                _log_step(run, ids, f"Step {number} of {len(steps)}")
                 raw = facts_on_file(campaign)
                 facts, refused = shortlist.parse_usable(raw, {row["site_id"] for row in raw})
                 rows = shortlist.build_shortlist(campaign, facts, criteria, today)
                 if _usable(campaign, rows) >= limit:
                     break
+            self.doing = "saving the order and the drafts"
             items = sampled(run)
             unread = items and not any(item.audit.get("website") == "read" for item in items)
             problem = (

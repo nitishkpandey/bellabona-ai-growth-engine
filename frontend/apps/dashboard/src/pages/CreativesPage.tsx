@@ -9,6 +9,17 @@ import { adUrl } from "../routes/route";
 
 const different = (ads: AdRow[], part: (ad: AdRow) => string) =>
   new Set(ads.map(part).filter(Boolean)).size;
+/** The ads with the same hook for the same persona, in the order in which they came. */
+function ideas(ads: AdRow[]): [AdRow, ...AdRow[]][] {
+  const found = new Map<string, [AdRow, ...AdRow[]]>();
+  for (const ad of ads) {
+    const key = JSON.stringify([ad.hook, ad.persona, ad.angle]);
+    const idea = found.get(key);
+    if (idea) idea.push(ad);
+    else found.set(key, [ad]);
+  }
+  return [...found.values()];
+}
 const SPOKEN: Record<Language, Text> = {
   en: "English ads ({number})",
   de: "German ads ({number})",
@@ -66,11 +77,9 @@ export function CreativesPage() {
                     formats: different(ads, ({ format }) => format),
                   })}
                 </h2>
-                <ul className="ads">
-                  {ads.map((ad) => (
-                    <OneAd key={ad.id} ad={ad} />
-                  ))}
-                </ul>
+                {ideas(ads).map((formats) => (
+                  <OneIdea key={formats[0].id} ads={formats} />
+                ))}
               </section>
             )}
           </>
@@ -80,19 +89,38 @@ export function CreativesPage() {
   );
 }
 
+function OneIdea({ ads }: { ads: [AdRow, ...AdRow[]] }) {
+  const { hook, persona, angle, language } = ads[0];
+  return (
+    <section className="idea">
+      <div>
+        <h3 lang={language}>{hook}</h3>
+        <p>
+          {persona}
+          {angle && <small lang={language}>{angle}</small>}
+        </p>
+      </div>
+      <ul className="ads">
+        {ads.map((ad) => (
+          <OneAd key={ad.id} ad={ad} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function OneAd({ ad }: { ad: AdRow }) {
-  const { id, creative_id, hook, angle, persona, format, platform, language, released, requests } = ad;
+  const { id, creative_id, hook, language, format, platform, released, requests } = ad;
   return (
     <li>
       <Thumbnail ad={ad} />
-      <h3>
-        <a href={adUrl(id)} lang={language}>
-          {hook}
-        </a>
-      </h3>
       <p>
-        {persona}, {t("{format} on {platform}", { format: shown(format), platform: shown(platform) })}
-        {angle && <small lang={language}>{angle}</small>}
+        <a href={adUrl(id)}>
+          {t("{format} on {platform}", { format: shown(format), platform: shown(platform) })}
+          <span className="hidden" lang={language}>
+            {`: ${hook}`}
+          </span>
+        </a>
         <small>{creative_id}</small>
         {!!requests && (
           <small data-requests={requests}>

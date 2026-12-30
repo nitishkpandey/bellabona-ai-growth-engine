@@ -9,7 +9,7 @@ export function Source({ address }: { address: string }) {
     // Then the address itself is shown.
   }
   return (
-    <a href={address} target="_blank" rel="noopener noreferrer" title={address}>
+    <a className="source" href={address} target="_blank" rel="noopener noreferrer" title={address}>
       {site}
       <span className="hidden"> {t("(opens in a new tab)")}</span>
     </a>

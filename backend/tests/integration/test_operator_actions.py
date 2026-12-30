@@ -149,8 +149,9 @@ def test_every_persona_gets_drafts_for_employers_worth_researching(filled, admin
     Campaign.objects.update(persona="CFO")
     page, run = refresh(admin_client, filled)
     assert run.settings["persona"] == "CFO"
-    assert "18 drafts, 18 of them new. Employers with drafts: 3." in page
-    assert "Written to the role, because no CFO is known there yet: 2" in page
+    assert "Employers with drafts: 3. Messages: 18, of which 18 are new." in page
+    assert "No CFO is known yet at 2 of these employers. Find the person first." in page
+    assert "Without drafts because facts are missing: " in page
     drafts = Draft.objects.filter(persona="CFO")
     assert drafts.count() == 18 and all(draft.is_internal_preview for draft in drafts)
     named = {draft.result.site_ref for draft in drafts if "Celesta" in draft.result.company_name}
@@ -423,7 +424,7 @@ def test_every_employer_that_is_ready_gets_drafts_and_not_only_ten(filled, admin
                 values["value"] = site.address
             Evidence.objects.create(**{**values, "site": site})
     page, run = refresh(admin_client, filled)
-    assert "Employers with drafts: 15." in page and "Also ready, but" not in page
+    assert "Employers with drafts: 15." in page and "has no matching source" not in page
     assert Draft.objects.filter(result__run=run).values("result").distinct().count() >= 12
 
 

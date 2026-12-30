@@ -10,7 +10,7 @@ import { savedAt, t } from "../../language";
 import type { Campaign, SavedCampaign } from "./api";
 
 export function CampaignPanel({ campaign }: { campaign: Campaign }) {
-  const { city, persona, links, forecast } = campaign;
+  const { city, persona, links } = campaign;
   const saved = campaign.state === "completed" ? campaign : null;
   return (
     <section data-campaign={campaign.id}>
@@ -20,10 +20,19 @@ export function CampaignPanel({ campaign }: { campaign: Campaign }) {
             {city}, {persona}
           </h1>
           {saved ? <SavedRun campaign={saved} /> : <NoSavedRun campaign={campaign} />}
-          <p className="more">
-            <a href={links.campaign}>{t("Change city or persona")}</a>
-            <a href={links.launch_plan}>{t("Launch plan")}</a>
-          </p>
+        </div>
+        <div className="next">
+          {saved?.links.run && (
+            <a className="main" href={saved.links.run}>
+              {t("Open this saved run")}
+            </a>
+          )}
+          <a className="second" href={links.campaign}>
+            {t("Change city or persona")}
+          </a>
+          <a className="second" href={links.launch_plan}>
+            {t("Launch plan")}
+          </a>
         </div>
         {saved && <Counts campaign={saved} />}
       </div>
@@ -33,30 +42,44 @@ export function CampaignPanel({ campaign }: { campaign: Campaign }) {
           {note}
         </p>
       ))}
-      {saved && saved.employers.length > 0 && <EmployerTable employers={saved.employers} />}
-      {saved && saved.employers.length > 0 && saved.companies > saved.employers.length && (
-        <p className="rest">
-          {t(
-            "These are at most the first ten that are research-ready and the next ten that are not. The saved run holds all {number} employers.",
-            { number: saved.companies },
-          )}
-        </p>
-      )}
+      {saved && saved.employers.length > 0 && <Employers campaign={saved} />}
       {saved && links.refresh && (
         <div className="again">
-          <Rank campaign={campaign} action={links.refresh} main={false} />
           <p>
-            {t("Ranks the research on file and writes drafts. Reads no website and sends nothing.")}
+            <b>{t("New research or changed settings?")}</b>{" "}
+            {t("Then rank again. It makes a new run and sends nothing.")}
           </p>
+          <Rank campaign={campaign} action={links.refresh} main={false} />
         </div>
       )}
-      {forecast && (
-        <p className="forecast">
-          {t(
-            "The launch plan for {city} expects {companies} of {target} qualified leads for {spend}. That is a forecast, not a result.",
-            { city, ...forecast },
-          )}
-        </p>
+    </section>
+  );
+}
+
+function Employers({ campaign }: { campaign: SavedCampaign }) {
+  const { employers, listed, links } = campaign;
+  const ready = employers.filter(({ state }) => state === "ready");
+  const others = employers.filter(({ state }) => state !== "ready");
+  const next = t("The next {number}, with facts missing", { number: others.length });
+  return (
+    <section className="first" aria-labelledby="first">
+      <div>
+        <h2 id="first">{t("Whom to look at first")}</h2>
+        <p>{t("Estimated from public sources. No person has checked it yet.")}</p>
+        {links.export && (
+          <a className="second" href={links.export}>
+            {t("Download all {number} as CSV", { number: listed })}
+          </a>
+        )}
+      </div>
+      {ready.length > 0 && (
+        <EmployerTable employers={ready} title={t("Research-ready")} states={false} />
+      )}
+      {others.length > 0 && (
+        <details open={ready.length === 0}>
+          <summary>{next}</summary>
+          <EmployerTable employers={others} title={next} states={others.some(({ state }) => state !== "incomplete")} />
+        </details>
       )}
     </section>
   );
@@ -71,11 +94,6 @@ function SavedRun({ campaign }: { campaign: SavedCampaign }) {
         </time>
       </p>
       {campaign.synthetic && <Synthetic />}
-      {campaign.links.run && (
-        <a className="main" href={campaign.links.run}>
-          {t("Open this saved run")}
-        </a>
-      )}
     </>
   );
 }
@@ -122,14 +140,18 @@ function Rank({ campaign, action, main }: { campaign: Campaign; action: string; 
 }
 
 function Counts({ campaign }: { campaign: SavedCampaign }) {
-  const { companies, ready, qualified, drafts, links, persona } = campaign;
+  const { companies, ready, not_ready, qualified, drafts, drafted, links, persona } = campaign;
   return (
     <dl className="counts">
       <Count name="companies" number={companies} label={t("employers researched")}>
         {t("In this saved run.")}
       </Count>
       <Count name="ready" number={ready} label={t("research-ready")}>
-        {t("Offices with enough facts on file to prepare outreach. Not a lead yet.")}
+        {not_ready > 0
+          ? t("Enough facts on file to prepare outreach. Not a lead yet. Not ready: {number}.", {
+              number: not_ready,
+            })
+          : t("Offices with enough facts on file to prepare outreach. Not a lead yet.")}
       </Count>
       <Count name="qualified" number={qualified} label={t("qualified leads")}>
         {t("Confirmed fit, a verified buyer and real interest. Research alone never reaches this.")}
@@ -146,7 +168,7 @@ function Counts({ campaign }: { campaign: SavedCampaign }) {
             )
           }
         >
-          {t("Messages for the employers of this run. Nothing is sent.")}
+          {t("Emails and LinkedIn messages. Employers: {number}. Nothing is sent.", { number: drafted ?? 0 })}
         </Count>
       )}
     </dl>

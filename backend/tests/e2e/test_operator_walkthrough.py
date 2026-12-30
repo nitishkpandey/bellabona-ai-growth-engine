@@ -271,7 +271,7 @@ class Operator:
         return [
             (
                 re.sub(r"^\d+\. ", "", row.locator("h2").inner_text()),  # Without the place.
-                *row.locator("p").first.inner_text().split(".")[0].split(", "),
+                *(row.locator("p").first.text_content() or "").split(".")[0].split(", "),
             )
             for row in self.page.locator(".sequence").all()
         ]
@@ -400,7 +400,7 @@ def test_an_ad_shows_its_own_recommendation(operator):
     operator.follow(page.get_by_role("main").get_by_role("link", name="Ads", exact=True))
     page.get_by_role("button", name="English ads (1)").wait_for()
     assert page.locator(".ads li").count() == 1  # The page is in English.
-    operator.follow(page.locator(".ads h3 a"))
+    operator.follow(page.locator(".ads a"))
     page.locator("[data-status]").wait_for()
     assert "Creative language: English" in operator.text()
     page.go_back()

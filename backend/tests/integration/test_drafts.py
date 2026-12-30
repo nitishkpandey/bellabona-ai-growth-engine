@@ -90,6 +90,37 @@ def test_address_backed_by_different_evidence_is_refused(campaign, make_site, pr
         create_email_draft(run_campaign(campaign, "research").results.get())
 
 
+@pytest.mark.parametrize(
+    ("sourced", "drafted"),
+    [
+        ("Straße 1, 90402 Nürnberg", True),
+        ("Straße 1, 90762 Fürth", False),  # The same street in another town.
+        ("Straße 11, 90402 Nürnberg", False),
+        ("90402 Nürnberg", False),
+        ("Straße 1, 10115", False),  # A postcode without a town could be anywhere.
+    ],
+)
+def test_a_source_may_add_postcode_and_town_to_the_address(
+    campaign, make_site, prove, sourced, drafted
+):
+    prove(make_site(address="Straße 1", city="Nürnberg"), "listed_address", sourced)
+    result = run_campaign(campaign, "research").results.get()
+    if drafted:
+        assert "Straße 1 in Nürnberg" in create_email_draft(result)[0].body
+    else:
+        with pytest.raises(ValidationError, match="address"):
+            create_email_draft(result)
+
+
+def test_a_second_source_for_the_address_makes_no_second_draft(campaign, make_site, prove):
+    site = make_site(address="Straße 1", city="Nürnberg")
+    prove(site, "listed_address", "Straße 1, 90402 Nürnberg", source_url="https://example.com/a")
+    first, _ = create_email_draft(run_campaign(campaign, "research").results.get())
+    prove(site, "listed_address", "Straße 1", source_url="https://example.com/b")
+    again, created = create_email_draft(run_campaign(campaign, "research").results.get())
+    assert (again.pk, created) == (first.pk, False)
+
+
 def test_excluded_site_and_synthetic_site_are_refused(campaign, make_site, prove, synthetic):
     prove(make_site(address="Straße 1", agency_listing=True), "listed_address", "Straße 1")
     with pytest.raises(ValidationError, match="excluded"):

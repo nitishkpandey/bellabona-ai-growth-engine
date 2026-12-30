@@ -36,7 +36,10 @@ class Summary:
     ordered: CampaignRun | None  # The latest run with a research order. It can be an earlier one.
     companies: int
     ready: int
+    not_ready: int  # Offices in the same order as the ready ones.
+    listed: int  # Rows of the CSV of that run.
     drafts: int  # Those of the run whose order is shown.
+    drafted: int  # The employers they are for.
     qualified: int
 
 
@@ -89,7 +92,12 @@ def summarise(campaign: Campaign) -> Summary:
         ordered=ordered,
         companies=_companies(run.results.all()) if run else 0,
         ready=ResearchRank.objects.filter(run=ordered, group="ready").count(),
+        not_ready=ResearchRank.objects.filter(run=ordered).exclude(group="ready").count(),
+        listed=(ordered or run).results.count() if run else 0,
         drafts=Draft.objects.filter(used_in__run=ordered or run).count() if run else 0,
+        drafted=(ordered or run).results.filter(used_drafts__isnull=False).distinct().count()
+        if run
+        else 0,
         qualified=_companies(run.results.filter(qualified=True)) if run else 0,
     )
 
@@ -111,7 +119,10 @@ def panel(campaign: Campaign) -> dict:
         "ready": summary.ready,
         "top": ranks.filter(group="ready").select_related("result__site")[:TOP],
         "open": ranks.exclude(group="ready").select_related("result__site")[:TOP],
+        "not_ready": summary.not_ready,
+        "listed": summary.listed,
         "drafts": summary.drafts,
+        "drafted": summary.drafted,
         # The run whose drafts are counted, or a word that no run has.
         "drafts_query": urlencode({"used_in_run": (ordered or run).pk if run else "none"}),
         "forecast": _forecast(campaign.city),

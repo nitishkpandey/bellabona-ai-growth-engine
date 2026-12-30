@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Page } from "../components/layout/Page";
 import { Source } from "../components/Source";
 import { Synthetic } from "../components/Synthetic";
-import type { DraftAnswer, Source as Fact } from "../features/outreach/api";
+import type { Draft, DraftAnswer, Source as Fact } from "../features/outreach/api";
 import { draftName, statusName, timingName } from "../features/outreach/api";
 import { DraftList } from "../features/outreach/DraftList";
 import { EditText } from "../features/outreach/EditText";
@@ -35,19 +35,23 @@ export function DraftPage({ draft: id }: { draft: string }) {
             {draft.city}, {draft.persona}. {timingName(draft.timing)}. {t("Draft language: German")}.
           </p>
           {draft.synthetic && <Synthetic />}
-          {(draft.preview || draft.to_role) && (
-            <p className="note">
-              {draft.preview && t("Internal preview only: this company is not a qualified lead.")}{" "}
-              {draft.to_role && t("Written to the role: no person who works as {persona} is known at this company yet. Somebody has to find the right person first.", {
-                persona: draft.persona,
-              })}
-            </p>
-          )}
-          <article className="letter" lang="de">
-            {draft.subject && <h2>{draft.subject}</h2>}
-            <p>{draft.body}</p>
-          </article>
-          <Unconfirmed sources={draft.sources} buyer={draft.verified_buyer} persona={draft.persona} />
+          <div className="letters">
+            {draft.translation && (
+              <article className="translation" lang="en">
+                <small>{t("In English, only for reading")}</small>
+                {draft.translation.subject && <h2>{draft.translation.subject}</h2>}
+                <p>{draft.translation.body}</p>
+              </article>
+            )}
+            <article>
+              {draft.translation && <small>{t("In German, the text you approve")}</small>}
+              <div className="letter" lang="de">
+                {draft.subject && <h2>{draft.subject}</h2>}
+                <p>{draft.body}</p>
+              </div>
+            </article>
+          </div>
+          <BeforeDeciding draft={draft} />
           <p>
             <b data-review>{statusName(draft.status)}</b>
             {draft.reviewed_by &&
@@ -92,37 +96,37 @@ function Decision({ draft, may_review, may_edit, user, reload }: DecisionProps) 
 }
 
 /** Beside the decision, so that nobody approves a personal detail without knowing its state. */
-function Unconfirmed(props: { sources: Fact[]; buyer: boolean; persona: string }) {
-  const open = props.sources.filter(({ verified }) => !verified);
+function BeforeDeciding({ draft }: { draft: Draft }) {
+  const { persona } = draft;
+  const open = draft.sources.filter(({ verified }) => !verified);
   return (
     <div className="unconfirmed" data-unconfirmed={open.length}>
       <h2>{t("Before you decide")}</h2>
+      <ul>
+        {draft.preview && <li>{t("Internal preview: not a qualified lead.")}</li>}
+        {draft.to_role ? (
+          <li>{t("No {persona} is known there yet. Find the person first.", { persona })}</li>
+        ) : (
+          !draft.verified_buyer && (
+            <li>{t("Nobody is confirmed as lunch buyer in the role {persona}.", { persona })}</li>
+          )
+        )}
+        {open.map(({ field, value, certainty, source }, place) => (
+          <li key={place}>
+            {t("Not confirmed by a person:")} {plain(field)} <b>{plain(value)}</b> ({plain(certainty)}
+            {source && (
+              <>
+                , <Source address={source} />
+              </>
+            )}
+            )
+          </li>
+        ))}
+        {draft.changed && (
+          <li>{t("This text differs from the template, so somebody may have changed it. Check every statement in it.")}</li>
+        )}
+      </ul>
       {open.length === 0 && <p>{t("Every recorded detail is confirmed.")}</p>}
-      {open.length > 0 && (
-        <>
-          <p>{t("No person has confirmed these details about the employer:")}</p>
-          <ul>
-            {open.map(({ field, value, certainty, source }, place) => (
-              <li key={place}>
-                {plain(field)}: <b>{plain(value)}</b> ({plain(certainty)}
-                {source && (
-                  <>
-                    , <Source address={source} />
-                  </>
-                )}
-                )
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      <p>{t("This covers the generated text. What somebody changed by hand needs your own check.")}</p>
-      <p>
-        {t("Verified buyer for {persona}: {answer}.", {
-          persona: props.persona,
-          answer: props.buyer ? t("yes") : t("no"),
-        })}
-      </p>
     </div>
   );
 }

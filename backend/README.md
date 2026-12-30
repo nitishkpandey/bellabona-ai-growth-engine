@@ -26,7 +26,7 @@ To start the CRM and the calculator together, use `./dev` in the repository's ma
 |---|---|
 | Load the synthetic test rows | `import_development` |
 | Score them, separately from real companies | `run_scoring --data-class synthetic` |
-| Export the latest research run | `export_run --output var/ranked.csv` |
+| Export the latest research run, in the order and with the points of the dashboard | `export_run --output var/ranked.csv` |
 | Look at a run in the terminal, without names of people | `export_run` |
 | Delete calculator requests that are too old | `remove_expired_leads` |
 | Export another run | `export_run --run RUN_ID --output var/run.csv` |
@@ -68,7 +68,7 @@ uv run --offline python manage.py draft_sequences --folder my-sequences
 - Review the drafts in the admin as described above. Running the command again keeps edits and decisions. Name a new folder each time; `sequences.csv` there shows the current status.
 - If a fact, its source, the date of a signal or the wording changes, new drafts are created next to the old ones.
 - Rank, score, eligibility, buyer and run ID in the export belong to the selected run. The admin shows the run a draft was first made from.
-- The wording and suggested days are in `engines/outreach_engine/copy/sequence_de.json`. These are fixed templates: no AI model writes them. The days are suggestions only and nothing is scheduled or sent.
+- The wording and suggested days are in `engines/outreach_engine/copy/sequence_de.json`. These are fixed templates: no AI model writes them. `sequence_en.json` holds the same messages in English. An English page shows them for reading, next to the German text that is approved. Change both files together: a test compares their blanks and lists. The days are suggestions only and nothing is scheduled or sent.
 
 ## Simulated voice call
 
@@ -218,7 +218,7 @@ unset BACKEND_DB
 export BACKEND_DB="$PWD/var/my-city.sqlite3"   # a separate database is required
 uv run python manage.py migrate
 uv run python manage.py import_campaign
-uv run python manage.py run_city --city München --folder my-city
+uv run python manage.py run_city --city München
 unset BACKEND_DB
 ```
 
@@ -227,10 +227,22 @@ unset BACKEND_DB
 - `--companies FILE` reads your own list instead of the map's companies. The columns are those of the hand-picked employers below. Places in nearby towns count if the map knows their distance and it is within the radius. Whatever is left out is named.
 - **Tested on 28 December 2026: no draft in any trial.** 60 small offices each in Nuremberg and Bremen, then a hand-picked list of 94 employers in and around Nuremberg. Of those 94, the ranking had a staff number for 4 and an HR or office contact for 8, and no employer had both. The command says so instead of guessing.
 - What has worked is adding facts from further sources, such as a business directory and job adverts, with `rank_research FACTS.csv --save` and then `draft_sequences`. That gave 43 ready companies for Nuremberg at first, and 30 after wrong figures were corrected. In a check of the eight employers with a confirmed HR contact, a site figure from another source led to draft previews for six. Five of those figures come from an undated directory. `run_city` does not look for such sources itself. The same steps in Bremen, with the employer lists of the local economic agency and 34 employers, led to previews for one. Site figures and HR contacts had to be looked up by hand. The files are described under hand-picked employers.
-- `--file EXTRACT` uses a map file you already have. `--limit` is the number of employers to draft for. Name a new folder each time.
+- `--file EXTRACT` uses a map file you already have. `--limit` is the number of employers to draft for. `--folder NAME` names the results folder. Without it, the folder is named after the time.
+- A repeated run goes on with companies that were never read for this persona. After those it reads the ones again that were read longest ago. Websites that failed also wait for their next turn.
+- Every step and every website that could not be read is logged on the terminal, with places named by a number.
 - `var/<folder>/` holds `facts.csv`, `research_ranking.csv`, `sequences.csv` and `summary.json`. They can contain names, so keep them private.
 - The order is estimated, not verified. If contacts are missing, the command reports the shortfall and does not fill it up.
 - It reads websites under the rules above. Nothing is sent.
+
+**Every week, if you want it.** This is off. To switch it on, run `crontab -e` and add one line with your own path:
+
+```
+0 6 * * 1 cd "/path/to/backend" && .venv/bin/python manage.py run_city >> var/weekly.log 2>&1
+```
+
+It reads the next companies of the campaign's city every Monday at 6:00 and writes the log to `var/weekly.log`. It uses the app's own database, and new drafts still need approval. The Mac must be awake. macOS also asks for "Full Disk Access" for `cron` if the project is on the Desktop. Remove the line to switch it off.
+
+Each run leaves a folder `var/city-...` with names of contacts. Delete old ones regularly, and always after you erased a person, because erasing changes only the database.
 
 ## Hand-picked employers
 

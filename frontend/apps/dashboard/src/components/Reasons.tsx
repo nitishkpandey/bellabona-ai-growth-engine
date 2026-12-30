@@ -8,14 +8,17 @@ export function Reasons({ facts, gap, also }: Pick<TopEmployer, "facts" | "gap" 
     <ul className="reasons">
       {facts.map((fact) => (
         <li key={fact.text}>
-          <b>{fact.factor}:</b> {fact.text}{" "}
-          ({t("{points} of {max} points", { points: number(fact.points), max: number(fact.max) })})
-          {fact.source && (
-            <>
-              {", "}
-              <Source address={fact.source} />
-            </>
-          )}
+          {fact.text}
+          <small>
+            {fact.factor}:{" "}
+            {number(fact.points)}/{number(fact.max)}
+            {fact.source && (
+              <>
+                {", "}
+                <Source address={fact.source} />
+              </>
+            )}
+          </small>
         </li>
       ))}
       {gap && (

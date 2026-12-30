@@ -12,7 +12,9 @@ export function DraftList({ drafts, current }: { drafts: DraftRow[]; current?: n
             {draftName(draft)}
           </a>
           <span>{timingName(draft.timing)}</span>
-          <span lang="de">{draft.subject}</span>
+          <span lang={draft.english ? "en" : "de"}>
+            {draft.english || draft.subject || draft.begins}
+          </span>
           <b>{statusName(draft.status)}</b>
         </li>
       ))}

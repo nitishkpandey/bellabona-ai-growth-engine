@@ -15,7 +15,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from core.llm.local_model import ModelProblem
-from crm.models import Campaign, Company, DataClass, Site
+from crm.models import Campaign, Company, DataClass, ScoreResult, Site
 from outreach.models import VoiceCall
 
 from .booking import cancel_booking, save_booking
@@ -26,6 +26,7 @@ from .understanding import Understanding, understand
 COPIES = {name: Path(__file__).parent / "copy" / f"voice_{name}.json" for name in RULES}
 COPY = COPIES["de"]
 CRM_LANGUAGE = "en"  # Staff read every result in the language of the CRM.
+FROM_THE_RUN = ("version", "persona", "locale", "min_employees_at_site", "city")
 FROZEN = ("version", "persona", "locale", "offer", "ai", "min_employees_at_site")
 NEXT_ACTION = {
     "booked": VoiceCall.NextAction.PREPARE_DEMO,
@@ -78,11 +79,20 @@ def recording_folder(call: VoiceCall) -> Path:
 
 
 @transaction.atomic
-def create_call(campaign: Campaign, company_name: str, language: str = "de") -> VoiceCall:
-    """A new invented company with one open call. Real companies are never used."""
+def create_call(
+    campaign: Campaign,
+    company_name: str,
+    language: str = "de",
+    practises: ScoreResult | None = None,
+) -> VoiceCall:
+    """A new invented company with one open call. It may prepare for a real one, by name only."""
     if language not in COPIES:
         raise ValidationError(f"No approved wording for language {language}.")
     values = campaign.as_settings()
+    if practises:
+        if not may_practise(practises):
+            raise ValidationError("Only an employer that is ready for outreach can be practised.")
+        values |= {name: practises.run.settings.get(name) for name in FROM_THE_RUN}
     frozen = {name: values.get(name) for name in FROZEN} | {"language": language}
     copy = load_copy(COPIES[language])
     if frozen["locale"] != load_copy(COPY)["locale"]:  # The market. English is for practice in it.
@@ -101,10 +111,16 @@ def create_call(campaign: Campaign, company_name: str, language: str = "de") -> 
         data_class=DataClass.SYNTHETIC,
         site_id=key,
         company=company,
-        city=campaign.city,
-        search_city=campaign.city,
+        city=values["city"],
+        search_city=values["city"],
     )
-    return VoiceCall.objects.create(site=site, settings=frozen)
+    return VoiceCall.objects.create(site=site, settings=frozen, practises=practises)
+
+
+def may_practise(result: ScoreResult) -> bool:
+    """Only for whom the run also prepares messages."""
+    rank = getattr(result, "research_rank", None)
+    return bool(rank and rank.group == "ready")
 
 
 def summarise(call: VoiceCall, state: State, language: str) -> str:

@@ -4,6 +4,8 @@ import type { Frame } from "../staffApi";
 export interface Call {
   id: number;
   company: string;
+  /** The ranked employer it prepares for. Null without one, or if this person may not see it. */
+  practises: { name: string; url: string } | null;
   language: "de" | "en";
   outcome: string;
   next_action: string;

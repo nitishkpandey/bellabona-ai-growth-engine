@@ -1,7 +1,8 @@
 import { Page } from "../components/layout/Page";
-import type { Call, CallsAnswer } from "../features/voice/api";
+import type { CallsAnswer } from "../features/voice/api";
+import { CallTable } from "../features/voice/CallTable";
 import { StartCall } from "../features/voice/StartCall";
-import { savedAt, t } from "../language";
+import { t } from "../language";
 
 export function VoicePage() {
   return (
@@ -28,7 +29,7 @@ export function VoicePage() {
             </p>
           )}
           {calls.length > 0 ? (
-            <Calls calls={calls} />
+            <CallTable calls={calls} caption={t("Results in the CRM")} />
           ) : (
             <p className="empty">{t("No call yet.")}</p>
           )}
@@ -40,57 +41,5 @@ export function VoicePage() {
         </>
       )}
     </Page>
-  );
-}
-
-function Calls({ calls }: { calls: Call[] }) {
-  return (
-    <table role="table">
-      <caption>{t("Results in the CRM")}</caption>
-      <thead role="rowgroup">
-        <tr role="row">
-          <th role="columnheader" scope="col">{t("Call")}</th>
-          <th role="columnheader" scope="col">{t("Result")}</th>
-          <th role="columnheader" scope="col">{t("Next step")}</th>
-          <th role="columnheader" scope="col">{t("Summary")}</th>
-        </tr>
-      </thead>
-      <tbody role="rowgroup">
-        {calls.map((call) => (
-          <tr role="row" key={call.id}>
-            <th role="rowheader" scope="row">
-              {t("Call {number}", { number: call.id })}
-              <small>{t("{company} (invented company)", { company: call.company })}</small>
-              <small>{call.language === "de" ? t("Spoken: German") : t("Spoken: English")}</small>
-              <small>{savedAt(call.created_at)}</small>
-            </th>
-            <td role="cell" data-label={t("Result")}>
-              {call.outcome}
-              {call.booked_for && (
-                <small>{t("Invented time: {time}", { time: savedAt(call.booked_for) })}</small>
-              )}
-            </td>
-            <td role="cell" data-label={t("Next step")}>
-              {call.next_action}
-              {call.links.talk && (
-                <small>
-                  <a href={call.links.talk}>{t("Open the call page")}</a>
-                </small>
-              )}
-            </td>
-            <td role="cell">
-              {call.summary ? (
-                <details>
-                  <summary>{t("Read the summary")}</summary>
-                  <p className="lines">{call.summary}</p>
-                </details>
-              ) : (
-                t("No summary yet")
-              )}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
   );
 }

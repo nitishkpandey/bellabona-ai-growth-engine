@@ -2,11 +2,15 @@
 
 import hashlib
 import json
+import re
+from collections.abc import Iterable
 from pathlib import Path
 
 from django.core.exceptions import ValidationError
+from django.db.models import QuerySet
 
 from crm.models import Evidence, ScoreResult
+from engines.lead_engine.shortlist import same_address
 from outreach.models import Draft
 
 from .validation import check_result
@@ -19,12 +23,34 @@ def load_copy(path: Path) -> dict:
 
 
 def address_fact(result: ScoreResult) -> dict:
-    """The one local detail the template states. It needs a source that says the same."""
-    for item in result.evidence:
-        supported = item["field"] == "listed_address" and item["value"] == result.address
-        if supported and result.address and item["source_url"]:
-            return item
+    """The one local detail the template states. It needs a source that says the same.
+
+    A source may add postcode and town. The one that earlier drafts used comes first, because
+    another source would make a second draft with the same text. Then one with exactly our words.
+    """
+    sources = [
+        e
+        for e in result.evidence
+        if e["field"] == "listed_address" and e["source_url"] and _says(result, e["value"])
+    ]
+    if len(sources) > 1:
+        earlier = Draft.objects.filter(result__site=result.site_id)
+        used = {f.get("source_url") for facts in _provenance(earlier) for f in facts}
+        sources.sort(key=lambda e: (e["source_url"] not in used, e["value"] != result.address))
+    if sources:
+        return sources[0]
     raise ValidationError(f"{result.site_ref}: the address has no matching source, so no draft.")
+
+
+def _provenance(drafts: QuerySet[Draft]) -> Iterable[list[dict]]:
+    return drafts.values_list("provenance", flat=True)
+
+
+def _says(result: ScoreResult, sourced: str) -> bool:
+    if not result.address or sourced == result.address:
+        return bool(result.address)
+    town_missing = re.search(r"\b\d{5}\W*$", sourced)  # The postcode could be anywhere.
+    return not town_missing and same_address(result.address, result.city, sourced)
 
 
 def fact_status(fact: dict) -> str:

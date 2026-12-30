@@ -32,7 +32,8 @@ voice agent (Voice): a practice call with an invented company. It changes no lea
 
 | Click | Expect | Why |
 |---|---|---|
-| Overview | City and persona in large letters and four numbers, as in the table above | They come from the newest saved run for this city and persona |
+| Overview | City and persona in large letters and four numbers, as in the table above | They come from the newest saved run for this city and persona. They are not a sum: drafts are messages, six for each employer that has them |
+| Download all 115 as CSV | The ranked list with points, facts, gaps, contact and sources | It names people, so keep it private |
 | Change city or persona | A page with two dropdowns. Three closed parts below hold company size, price and points | |
 | Persona: CFO, then Save | "Saved. The campaign is now for Nürnberg, CFO." and "No saved run for Nürnberg, CFO." | Saving only changes the settings. No run has used them yet |
 | Rank and draft for Nürnberg, CFO | A new run and its number of drafts. The message says how many are written to the role, because no CFO is known there | It ranks the research on file again. It reads no website |
@@ -49,14 +50,14 @@ voice agent (Voice): a practice call with an invented company. It changes no lea
 | An employer | Two answers: is it ready for outreach, and is it a qualified lead (No) | Ready: enough public facts. Qualified: confirmed by people |
 | Evidence, Details | Every fact with its web page and date | Nothing is used without a source |
 | Contacts on file, Erase this person, Cancel | Nothing changes. A second click on "Erase this person" would delete the name for good | For somebody who asks to be deleted |
-| Download as CSV | A file for a spreadsheet | It names people, so keep it private |
+| Download as CSV | The same file as on the overview, for this run | It names people, so keep it private |
 
 ## 3. Outreach
 
 | Click | Expect | Why |
 |---|---|---|
-| Outreach | Per employer three emails and three LinkedIn messages, days 1 to 12 | |
-| Email 1 | The German text, what is not confirmed yet, and two buttons | The text uses only facts on file, listed at the bottom |
+| Outreach | The newest run in its saved order, one line per employer. A click opens its three emails and three LinkedIn messages, days 1 to 12. The buttons switch the persona | |
+| Email 1 | The message in English and in German, what is not confirmed yet, and two buttons | The recipients are in Germany, so the German text is the one you approve. The English one is only for reading. Both use the same facts, listed at the bottom |
 | Change the text, change a word, Save the text | "Needs review" | A changed text is never approved by an earlier decision |
 | Approve this text | "Approved (not sent)" | There is no code that could send it |
 | Reject this text, on another draft | "Rejected" | |
@@ -70,6 +71,7 @@ voice agent (Voice): a practice call with an invented company. It changes no lea
 5. Go back to Voice. The call is at the top of the list with the same result.
 6. Open the call again and choose "Delete the recording and any booking". Expect "Consent withdrawn, recording deleted" in the list. Taking back the consent also cancels the simulated booking.
 7. Start again with Deutsch. The page, the voice and the summary are now German. Click "Nein, nicht aufzeichnen". Expect that the call ends and nothing is recorded.
+8. Leads, open the newest run and a company marked Research-ready. Choose a language and click "Practise the call for ...". The call page names that company as "Practice for". End the call. Expect the result, next step and summary on the company's page, while its place, score and "A qualified lead? No" stay the same.
 
 If the page says that something is missing, the [speech tools](../backend/README.md#simulated-voice-call) are not installed or the local language model is not running. `./dev` starts the model and prints "ready" once it is loaded. If that line is missing, stop the app and start it again.
 
@@ -77,7 +79,7 @@ If the page says that something is missing, the [speech tools](../backend/README
 
 | Click | Expect | Why |
 |---|---|---|
-| Creatives | "English ads (30)" and "German ads (30)": 10 ideas, each as picture, carousel and video | |
+| Creatives | "English ads (30)" and "German ads (30)": 10 ideas, each with its carousel, picture and video side by side | |
 | An ad | The ad large, every text a person must vouch for, and the simulated results | The numbers are invented and say so |
 | Show the German version | The same idea in German | |
 | Tick the box, Release this ad | "Released by" and your name. The box and button are gone | A release cannot be taken back. Nothing is published |
@@ -95,7 +97,7 @@ If the page says that something is missing, the [speech tools](../backend/README
 
 ## 7. Language
 
-Choose Deutsch at the top right on any page. Expect the same page in German, at the same address, with the same data. Company names, German drafts and each ad keep their own language. Choosing a language never saves, starts or approves anything.
+Choose Deutsch at the top right on any page. Expect the same page in German, at the same address, with the same data. Company names and each ad keep their own language. The German messages stay the same, and the English version for reading is gone. Choosing a language never saves, starts or approves anything.
 
 ## 8. Stop
 

@@ -56,6 +56,7 @@ BUTTONS = {
     ("Save the text", "Text speichern"): "test_dashboard_outreach.py",
     ("Erase this person", "Diese Person löschen"): "test_every_page.py",
     ("Start a simulated call", "Simuliertes Gespräch"): "test_operator_walkthrough.py",
+    ("Practise the call", "Gespräch"): "test_practice_call.py",
     ("English ads (1)", "Englische Anzeigen (1)"): "test_every_page.py",
     ("German ads (4)", "Deutsche Anzeigen (4)"): "test_dashboard_creatives.py",
     ("Release this ad", "Diese Anzeige freigeben"): "test_operator_walkthrough.py",

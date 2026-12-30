@@ -9,7 +9,11 @@ export function TopTen({ run, top }: { run: Run; top: TopEmployer[] }) {
   return (
     <section className="top" aria-labelledby="top">
       <h2 id="top">{t("The first {number} and why", { number: top.length })}</h2>
-      <p>{t("An estimate from public sources. It only decides whom to research first.")}</p>
+      <p>
+        {t("An estimate from public sources. It only decides whom to research first.")}
+        {top.some(({ tied }) => tied > 1) &&
+          ` ${t("Where employers share a place, their order means nothing.")}`}
+      </p>
       <ol>
         {top.map(({ id, rank, name, state, points, tied, facts, gap, also }) => (
           <li key={id} data-rank={rank} data-state={state}>
@@ -21,15 +25,8 @@ export function TopTen({ run, top }: { run: Run; top: TopEmployer[] }) {
               <p>
                 <span className="state">{stateName(state, run.ranked)}</span>
                 {", "}
-                {t("{points} of 100 points", { points: number(points) })}
-                {tied > 1 && (
-                  <>
-                    {". "}
-                    {t("Tied: {number} employers have as many points and open questions, so their order means nothing.", {
-                      number: tied,
-                    })}
-                  </>
-                )}
+                {number(points)}/100
+                {tied > 1 && `, ${t("shared by {number}", { number: tied })}`}
               </p>
               {facts.length === 0 && gap === null && (
                 <p>{t("This run was saved before reasons were kept. Rank again to see them.")}</p>

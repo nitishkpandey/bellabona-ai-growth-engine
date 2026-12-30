@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils import timezone
 
 from crm.contacts import add_contact
 from crm.models import CampaignRun, Company, DataClass, Evidence, Site
@@ -348,6 +349,7 @@ def _record(item: Candidate, visit: Visit, limits: dict[str, int], persona: str)
     others = Company.objects.filter(data_class=DataClass.RESEARCH).exclude(pk=site.company_id)
     item.audit = {
         "website": visit.outcome,
+        "read": {**item.audit.get("read", {}), persona: timezone.now().isoformat()},
         "pages": {
             kind: hide_page(page.url, people, site.company.name)
             for kind, page in visit.pages.items()

@@ -9,6 +9,10 @@ export interface DraftRow {
   step: number;
   timing: string;
   subject: string;
+  /** The first words of a message without a subject. */
+  begins: string;
+  /** The same in English, on an English page and while the text is that of the template. */
+  english: string | null;
   status: string;
 }
 
@@ -37,6 +41,10 @@ export interface Source {
 
 export interface Draft extends DraftRow {
   body: string;
+  /** For reading only. The German text is the one that is reviewed. */
+  translation: { subject: string; body: string } | null;
+  /** Somebody changed the generated text. */
+  changed: boolean;
   seen: string;
   employer: string;
   site: number;
@@ -57,6 +65,8 @@ export interface SequencesAnswer extends Frame {
   sequences: Sequence[];
   /** Employers among the first ten of the run that have no draft in it. */
   without_drafts: { rank: number; employer: string; reason: string }[];
+  /** For one run: the newest run with drafts for each persona in its city. */
+  choices: { persona: string; run: string; open: boolean }[];
 }
 
 export interface DraftAnswer extends Frame {

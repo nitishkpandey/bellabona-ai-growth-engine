@@ -64,7 +64,7 @@ def follow_the_order(operator, language, points):  # noqa: F811
     table = page.locator("table tbody th a").all_inner_texts()
     assert table[: len(names)] == names
     first = top.first
-    assert f"{points} " in first.locator("p").first.inner_text()
+    assert f"{points}/100" in first.locator("p").first.inner_text()
     assert words["gap"] in first.inner_text()
     assert first.get_by_role("link", name=words["source"]).count() >= 1
     for width in (390, 1360):

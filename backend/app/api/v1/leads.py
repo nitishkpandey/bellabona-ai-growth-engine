@@ -26,18 +26,22 @@ from crm.history import with_counts
 from crm.language import is_german, t, word
 from crm.models import CampaignRun, Contact, DataClass, ScoreResult
 from discovery.models import ResearchRank
-from engines.lead_engine.export import EXPORT_RIGHTS, run_to_csv
+from engines.lead_engine.export import EXPORT_RIGHTS, SEE_ORDER, file_name, run_to_csv
+from engines.outreach_engine.voice import may_practise
+from outreach.models import VoiceCall
+from outreach.voice_views import may_see_employer, may_talk
 
 from .staff import answers, frame, may, staff_reads, staff_writes, web_link
+from .voice import call_facts
 
 NEWEST = 100
 TOP = 10
 SEE_RUNS = "crm.view_campaignrun"
 SEE_EMPLOYERS = "crm.view_scoreresult"
-SEE_ORDER = "discovery.view_researchrank"
 SEE_DRAFTS = "outreach.view_draft"
 SEE_CONTACTS = "crm.view_contact"
 ERASE = "crm.delete_contact"
+SEE_CALLS = "outreach.view_voicecall"
 FACTORS = {
     "local_size": "Size of the office",
     "lunch_gap": "Lunch gap",
@@ -121,6 +125,7 @@ def employer(request: HttpRequest, run: UUID, result: int) -> JsonResponse:
                 "contacts": [_contact(row) for row in found.site.company.contacts.all()]
                 if may(user, SEE_CONTACTS)
                 else None,
+                "practice": _practice(found, saved, user),
                 "links": _employer_links(found, saved, user),
             },
         }
@@ -133,8 +138,9 @@ def export(request: HttpRequest, run: UUID) -> HttpResponse:
     found = CampaignRun.objects.filter(pk=run).first()
     if not found:
         return _missing("This saved run does not exist.")
-    answer = HttpResponse(run_to_csv(found), content_type="text/csv; charset=utf-8")
-    answer["Content-Disposition"] = f'attachment; filename="{found.data_class}-run-{run}.csv"'
+    text = run_to_csv(found, with_order=may(request.user, SEE_ORDER))
+    answer = HttpResponse(text, content_type="text/csv; charset=utf-8")
+    answer["Content-Disposition"] = f'attachment; filename="{file_name(found)}"'
     return answer
 
 
@@ -243,6 +249,36 @@ def best_ranks(run: CampaignRun) -> list[ResearchRank]:
     return list(ranks.order_by("rank")[:TOP])
 
 
+# Saved runs keep their words. The page can still say it more simply.
+SIMPLER = {"the address stands on a source page": "the address has a source"}
+# What a person still has to find out, in a few words. A gap that is not here says that a number
+# on file is an estimate, which the page says once for all.
+FIND_OUT = {
+    "canteen and lunch situation unknown": "canteen",
+    "the company has a canteen, but not known whether here": "canteen here (the company has one)",
+    "a canteen is documented here": "has a canteen here",
+    "sources disagree on a canteen here": "canteen (sources disagree)",
+    "no current buying signal": "buying signal",
+    "nobody known who is responsible as {persona}": "contact: {persona}",
+    "office days unknown": "office days",
+    "few office days are documented": "few office days",
+    "sources disagree on office days": "office days (sources disagree)",
+    "number of staff at this office unknown": "number of staff",
+    "the number of staff here is not proven": "number of staff",
+    "the address stands on no source page": "address",
+    "this office will close: {day}": "closes: {day}",
+}
+
+
+def find_out(rank: ResearchRank) -> list[str]:
+    gaps = rank.why.get("gaps", [])
+    found = [
+        _sentence({**gap, "text": FIND_OUT[gap["text"]]}) for gap in gaps if gap["text"] in FIND_OUT
+    ]
+    # It keeps an employer from being ready, but costs no points, so no gap names it.
+    return [t("industry"), *found] if gaps and "industry" in rank.missing.split("; ") else found
+
+
 def why(rank: ResearchRank) -> dict:
     """Only what was saved with the run. Runs from before that have no facts and no gap."""
     facts, gaps = rank.why.get("facts", []), rank.why.get("gaps", [])
@@ -285,7 +321,8 @@ def _sentence(saved: dict) -> str:
     values = dict(saved["values"])
     for name in {"date", "day", "kind"} & set(values):
         values[name] = _day(values[name]) or t(values[name].replace("_", " "))
-    return t(saved["text"], **values)
+    text: str = saved["text"]
+    return t(SIMPLER.get(text, text), **values)
 
 
 def _day(value: str) -> str | None:
@@ -326,6 +363,21 @@ def _evidence(item: dict) -> dict:
         "source": web_link(item["source_url"]),
         "checked_on": item.get("checked_on"),
         "event_date": item.get("event_date"),
+    }
+
+
+def _practice(result: ScoreResult, run: CampaignRun, user) -> dict | None:
+    """Simulated calls that prepare for this office, from any run, and where to start one."""
+    if not (may(user, SEE_CALLS) and may_see_employer(user)):
+        return None
+    calls = VoiceCall.objects.filter(practises__site=result.site_id)
+    address = reverse("admin:outreach_voicecall_simulate", args=[run.campaign_id])
+    return {
+        "start": address if may_talk(user) and may_practise(result) else None,
+        "calls": [
+            call_facts(call, user)
+            for call in calls.select_related("site__company", "booking", "practises")[:TOP]
+        ],
     }
 
 

@@ -2,6 +2,7 @@
 // where this person may not see it, or where the run has none.
 import type { Check } from "../../components/Checks";
 import type { Frame } from "../staffApi";
+import type { Call } from "../voice/api";
 
 export interface Run {
   id: string;
@@ -88,6 +89,8 @@ export interface EmployerFacts extends EmployerRow {
   } | null;
   drafts: number | null;
   contacts: Contact[] | null;
+  /** Simulated calls that prepare for this office. `start` is null if none can be started. */
+  practice: { start: string | null; calls: Call[] } | null;
   links: { drafts: string | null };
 }
 

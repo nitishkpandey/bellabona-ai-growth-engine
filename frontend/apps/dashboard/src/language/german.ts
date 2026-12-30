@@ -42,8 +42,6 @@ export const german = {
   // Words used on several pages
   Yes: "Ja",
   No: "Nein",
-  yes: "ja",
-  no: "nein",
   Unknown: "Unbekannt",
   unknown: "unbekannt",
   Contradictory: "Widersprüchlich",
@@ -85,14 +83,16 @@ export const german = {
   "Your account may not start one. Ask an administrator.":
     "Dein Konto darf keinen starten. Bitte die Administration fragen.",
   "Rank and draft for {city}, {persona}": "Sortieren und entwerfen für {city}, {persona}",
-  "Ranks the research on file and writes drafts. Reads no website and sends nothing.":
-    "Sortiert die gespeicherte Recherche und schreibt Entwürfe. Liest keine Website und sendet nichts.",
-  "Employers in estimated research order, not verified":
-    "Arbeitgeber in geschätzter Reihenfolge, nicht bestätigt",
-  "These are at most the first ten that are research-ready and the next ten that are not. The saved run holds all {number} employers.":
-    "Hier stehen höchstens die ersten zehn fertig recherchierten und die nächsten zehn übrigen. Der gespeicherte Lauf enthält alle {number} Arbeitgeber.",
-  "The launch plan for {city} expects {companies} of {target} qualified leads for {spend}. That is a forecast, not a result.":
-    "Der Startplan für {city} erwartet {companies} von {target} qualifizierten Leads für {spend}. Das ist eine Prognose, kein Ergebnis.",
+  "Whom to look at first": "Wen wir zuerst ansehen",
+  "Estimated from public sources. No person has checked it yet.":
+    "Geschätzt aus öffentlichen Quellen. Noch von keiner Person geprüft.",
+  "Download all {number} as CSV": "Alle {number} als CSV herunterladen",
+  "The next {number}, with facts missing": "Die nächsten {number}, mit fehlenden Angaben",
+  "New research or changed settings?": "Neue Recherche oder andere Einstellungen?",
+  "Then rank again. It makes a new run and sends nothing.":
+    "Dann neu sortieren. Das ergibt einen neuen Lauf und sendet nichts.",
+  "Forecast, not a result": "Prognose, kein Ergebnis",
+  "of {target} qualified leads for {spend}": "von {target} qualifizierten Leads für {spend}",
   "employers researched": "Arbeitgeber recherchiert",
   "In this saved run.": "In diesem gespeicherten Lauf.",
   "research-ready": "fertig recherchiert",
@@ -103,14 +103,17 @@ export const german = {
     "Bestätigte Passung, bestätigte zuständige Person und echtes Interesse. Recherche allein reicht nie.",
   "drafts on file for {persona}": "Entwürfe für {persona}",
   "drafts on file": "Entwürfe",
-  "Messages for the employers of this run. Nothing is sent.":
-    "Nachrichten für die Arbeitgeber dieses Laufs. Es wird nichts gesendet.",
+  "Enough facts on file to prepare outreach. Not a lead yet. Not ready: {number}.":
+    "Genug Angaben, um eine Ansprache vorzubereiten. Noch kein Lead. Nicht fertig: {number}.",
+  "Emails and LinkedIn messages. Employers: {number}. Nothing is sent.":
+    "E-Mails und LinkedIn-Nachrichten. Arbeitgeber: {number}. Es wird nichts gesendet.",
   Rank: "Rang",
-  "Why here": "Warum an dieser Stelle",
-  "Tied with {number} others": "Gleichstand mit {number} anderen",
+  Points: "Punkte",
+  "What we know": "Was wir wissen",
+  "Open points": "Offene Punkte",
+  "shared by {number}": "geteilt von {number}",
   "What the columns mean": "Was die Spalten bedeuten",
-  "Also open": "Außerdem offen",
-  "Nothing yet.": "Noch nichts.",
+  "All engines in numbers": "Alle Bereiche in Zahlen",
 
   // Leads
   "Saved runs": "Gespeicherte Läufe",
@@ -154,17 +157,15 @@ export const german = {
   "Why it is in place {rank}": "Warum Platz {rank}",
   "No reason recorded": "Kein Grund gespeichert",
   "How the place was estimated": "So wurde der Platz geschätzt",
-  "{points} research points": "{points} Recherchepunkte",
   "the same as {number} others": "gleich viele wie {number} weitere",
   "A qualified lead?": "Ein qualifizierter Lead?",
-  "Counts only facts that a person has confirmed, a verified buyer and real interest. Score: {score} of 100.":
-    "Es zählen nur Angaben, die eine Person bestätigt hat, eine bestätigte zuständige Person und echtes Interesse. Punkte: {score} von 100.",
+  "Counts only facts that a person has confirmed, a verified buyer and real interest. Score: {score}/100.":
+    "Es zählen nur Angaben, die eine Person bestätigt hat, eine bestätigte zuständige Person und echtes Interesse. Punkte: {score}/100.",
   "The place fits": "Der Standort passt",
   "Open questions": "Offene Fragen",
   "Why it is excluded": "Warum er ausgeschlossen ist",
   Reasons: "Gründe",
   "Points and reasons": "Punkte und Gründe",
-  "{points} of {max}": "{points} von {max}",
   "Evidence used in this run": "Belege in diesem Lauf",
   Found: "Gefunden",
   "Applies to": "Gilt für",
@@ -176,16 +177,17 @@ export const german = {
   "Three emails and three LinkedIn messages per employer. You approve each one. Nothing is ever sent.": "Drei E-Mails und drei LinkedIn-Nachrichten pro Arbeitgeber. Du gibst jede einzeln frei. Es wird nie etwas gesendet.",
   "for {target}": "für {target}",
   "for one employer": "für einen Arbeitgeber",
-  "of one saved run, in its order": "eines gespeicherten Laufs, in dessen Reihenfolge",
   "Only drafts {selection}.": "Nur Entwürfe {selection}.",
-  "Show all drafts": "Alle Entwürfe zeigen",
+  "Open the newest run": "Den neuesten Lauf öffnen",
+  "Persona of the drafts": "Zielperson der Entwürfe",
+  "of {messages} messages approved": "von {messages} Nachrichten freigegeben",
+  "without a known {persona}": "ohne bekannte Person: {persona}",
   "No drafts here. Open the overview and choose “Rank and draft” for your city and persona.":
     "Hier gibt es keine Entwürfe. In der Übersicht „Sortieren und entwerfen“ für Stadt und Zielperson wählen.",
   "These are {shown} of {total} sequences.": "Das sind {shown} von {total} Folgen.",
   "Internal preview: not a qualified lead.": "Interne Vorschau: kein qualifizierter Lead.",
   "{approved} approved, {rejected} rejected, {open} to review":
     "{approved} freigegeben, {rejected} abgelehnt, {open} zu prüfen",
-  "The other {number} steps": "Die anderen {number} Schritte",
   Email: "E-Mail",
   "LinkedIn message": "LinkedIn-Nachricht",
   "Approved (not sent)": "Freigegeben (nicht gesendet)",
@@ -195,17 +197,20 @@ export const german = {
   "All drafts for this employer": "Alle Entwürfe für diesen Arbeitgeber",
   "Research on this employer": "Recherche zu diesem Arbeitgeber",
   "{draft} to {employer}": "{draft} an {employer}",
-  "Internal preview only: this company is not a qualified lead.":
-    "Nur interne Vorschau: Dieses Unternehmen ist kein qualifizierter Lead.",
+  "In English, only for reading": "Auf Englisch, nur zum Lesen",
+  "In German, the text you approve": "Auf Deutsch, der Text zur Freigabe",
+  "No {persona} is known there yet. Find the person first.":
+    "Dort ist noch keine Person als {persona} bekannt. Zuerst die Person finden.",
+  "Nobody is confirmed as lunch buyer in the role {persona}.":
+    "Niemand ist als {persona} mit Entscheidung über das Mittagessen bestätigt.",
+  "Not confirmed by a person:": "Nicht von einer Person bestätigt:",
+  "This text differs from the template, so somebody may have changed it. Check every statement in it.":
+    "Dieser Text weicht von der Vorlage ab, jemand kann ihn also geändert haben. Prüfe jede Aussage darin.",
+  "You read them in English here. The German text is the one you approve.":
+    "Hier liest du sie auf Englisch. Freigegeben wird der deutsche Text.",
   "Draft language: German": "Sprache des Entwurfs: Deutsch",
   "Before you decide": "Vor der Entscheidung",
   "Every recorded detail is confirmed.": "Alle gespeicherten Angaben sind bestätigt.",
-  "This covers the generated text. What somebody changed by hand needs your own check.":
-    "Das gilt für den erzeugten Text. Was jemand von Hand geändert hat, musst du selbst prüfen.",
-  "No person has confirmed these details about the employer:":
-    "Diese Angaben zum Arbeitgeber hat noch keine Person bestätigt:",
-  "Verified buyer for {persona}: {answer}.":
-    "Bestätigte zuständige Person für {persona}: {answer}.",
   "by {name}, {time}": "von {name}, {time}",
   "Your account may read drafts but not review them.":
     "Dein Konto darf Entwürfe lesen, aber nicht freigeben oder ablehnen.",
@@ -231,6 +236,13 @@ export const german = {
   "The call page, the spoken replies and the summary on it are in the language you choose here. Nobody is called.":
     "Die Gesprächsseite, die gesprochenen Antworten und die Zusammenfassung dort sind in der hier gewählten Sprache. Es wird niemand angerufen.",
   "Spoken language": "Gesprochene Sprache",
+  "Practise the qualification call": "Das Qualifizierungsgespräch üben",
+  "You play the prospect, and nobody at this company is called. The result is kept here, marked as a simulation. It changes neither the score nor the lead.":
+    "Du spielst die Kundschaft, und bei diesem Unternehmen wird niemand angerufen. Das Ergebnis bleibt hier, als Simulation markiert. Es ändert weder die Punkte noch den Lead.",
+  "Practise the call for {company}": "Gespräch für {company} üben",
+  "Simulated practice calls. Nobody at this company said this.":
+    "Simulierte Übungsgespräche. Niemand bei diesem Unternehmen hat das gesagt.",
+  "Practice for:": "Übung für:",
   "Start a simulated call for {city}, {persona}":
     "Simuliertes Gespräch für {city}, {persona} starten",
   "No call can be started: there is no campaign, or your account may not.":
@@ -406,8 +418,6 @@ export const german = {
     "Sprache der Anzeigen",
   "{ads} ads, {angles} angles, {formats} formats":
     "{ads} Anzeigen, {angles} Blickwinkel, {formats} Formate",
-  "Written to the role: no person who works as {persona} is known at this company yet. Somebody has to find the right person first.":
-    "An die Rolle geschrieben: In dieser Firma ist noch niemand als {persona} bekannt. Jemand muss zuerst die richtige Person finden.",
   "The calculator page is not running. Start the app with ./dev.":
     "Die Seite mit dem Rechner läuft nicht. Starte die App mit ./dev.",
   "Delete this request":
@@ -431,10 +441,8 @@ export const german = {
   "The name is deleted for good, and later research does not bring it back.":
     "Der Name wird endgültig gelöscht, und spätere Recherchen bringen ihn nicht zurück.",
   "The first {number} and why": "Die ersten {number} und warum",
-  "{points} of 100 points": "{points} von 100 Punkten",
-  "{points} of {max} points": "{points} von {max} Punkten",
-  "Tied: {number} employers have as many points and open questions, so their order means nothing.":
-    "Gleichstand: {number} Arbeitgeber haben gleich viele Punkte und offene Fragen, ihre Reihenfolge sagt nichts aus.",
+  "Where employers share a place, their order means nothing.":
+    "Teilen sich Arbeitgeber einen Platz, sagt ihre Reihenfolge nichts aus.",
   "This run was saved before reasons were kept. Rank again to see them.":
     "Dieser Lauf wurde gespeichert, bevor Gründe festgehalten wurden. Erstelle eine neue Rangliste, um sie zu sehen.",
   "Biggest gap:": "Größte Lücke:",

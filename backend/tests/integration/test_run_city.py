@@ -12,7 +12,7 @@ from django.core.management import CommandError
 
 from crm.forms import follow_city
 from crm.models import CampaignRun, Evidence, Site
-from discovery.models import DiscoveryRun
+from discovery.models import Candidate, DiscoveryRun
 from integrations.search.openstreetmap import region_slug
 from outreach.management.commands import run_city
 from outreach.models import Draft
@@ -41,7 +41,7 @@ def city(settings, tmp_path, campaign, extract, run_command, monkeypatch):  # no
 
     def run(folder="city", **options):
         text = run_command("run_city", file=str(path), folder=folder, **options)
-        return text, tmp_path / folder
+        return text, tmp_path / (folder or "")
 
     run.web = web
     return run
@@ -371,3 +371,124 @@ def test_the_map_follows_when_the_city_is_changed_on_the_dashboard(city, campaig
     campaign.city = "Nürnberg"
     form: Any = SimpleNamespace(instance=campaign, changed_data=["city"])
     assert follow_city(form) and campaign.regional_extract == home
+
+
+@pytest.fixture
+def web():
+    names = [f"firma{n}" for n in range(10)]
+    return FakeWeb({f"https://{name}.example/": f"<p>{name.title()} GmbH</p>" for name in names})
+
+
+@pytest.fixture
+def ten(run_command, extract, tmp_path, monkeypatch, settings, campaign, web):  # noqa: F811
+    """Ten companies with a website each, read three at a time."""
+    settings.VAR_DIR = tmp_path
+    rows = [
+        (50 + n, n / 1000, office(f"Firma{n} GmbH", number=str(n + 1), kind="it", website=address))
+        for n, address in enumerate(web.pages)
+    ]
+    monkeypatch.setattr(run_city, "Fetcher", lambda limits, folder: web)
+    path = extract(*rows)
+
+    def run(folder, **options) -> set[str]:
+        """The homepages this run asked for."""
+        before = len(web.calls)
+        run_command("run_city", file=str(path), folder=folder, sample=3, **options)
+        return {url for url in web.calls[before:] if url.count("/") == 3}
+
+    return run
+
+
+def test_a_repeated_run_goes_on_with_companies_it_has_not_read(ten):
+    runs = [ten(f"week-{n}") for n in range(4)]
+    assert [len(r) for r in runs] == [3, 3, 3, 3]
+    assert len(set().union(*runs[:3])) == 9
+    # One was left. After that the ones read longest ago come round again.
+    assert len(runs[3] - set().union(*runs[:3])) == 1
+    assert len(runs[3] & runs[0]) == 2
+    assert Site.objects.filter(data_class="research").count() == 10
+
+
+def test_a_website_that_failed_waits_until_the_others_were_read(ten, web):
+    pages, web.pages = web.pages, {}
+    with pytest.raises(CommandError, match="could be read"):
+        ten("failed")
+    failed = {url for url in web.calls if url.count("/") == 3}
+    web.pages = pages
+    assert not failed & (ten("one") | ten("two"))
+    assert failed & (ten("three") | ten("four"))
+
+
+def test_another_persona_starts_with_the_most_promising_companies_again(ten, campaign):
+    """What was read for HR was not searched for a finance contact."""
+    before, first = campaign.persona, ten("hr")
+    campaign.persona = "CFO"
+    campaign.save()
+    assert ten("cfo") == first
+    campaign.persona = before
+    campaign.save()
+    assert not ten("hr-again") & first  # It goes on where it was.
+
+
+def test_a_place_read_before_dates_were_kept_waits_behind_the_unread(ten):
+    """Its persona is unknown, so it still comes before one that was read for this persona."""
+    first = ten("old")
+    for item in Candidate.objects.exclude(audit={}):
+        del item.audit["read"]
+        item.save()
+    assert not first & (ten("one") | ten("two"))
+    assert first & ten("three")
+
+
+def test_each_step_and_failure_is_logged_without_names_of_people(city, campaign, caplog):
+    caplog.set_level("INFO")
+    city()
+    log = "\n".join(record.getMessage() for record in caplog.records)
+    assert f"City run started: Nürnberg, {campaign.persona}, var/city" in log
+    assert "3 employers to research, 3 of them never read" in log
+    assert "Not read: osm-n12: HTTP 404" in log
+    assert "Step 1 of 1: 1 of 3 websites read" in log
+    assert "City run finished" in log and "Beispiel" not in log
+
+
+def test_a_failed_run_says_in_the_log_where_it_stopped(many, caplog):
+    many.web.pages = {}
+    with pytest.raises(CommandError):
+        many(sample=2)
+    (failure,) = [r for r in caplog.records if r.levelname == "ERROR"]
+    assert "City run failed" in failure.getMessage()
+    assert "None of the 2 websites could be read" in failure.getMessage()
+
+
+def test_an_unexpected_error_is_logged_with_its_cause(city, caplog, monkeypatch):
+    def broken(*_, **__):
+        raise RuntimeError("disk on fire")
+
+    monkeypatch.setattr(run_city, "audit_sample", broken)
+    with pytest.raises(RuntimeError):
+        city()
+    (failure,) = [r for r in caplog.records if r.levelname == "ERROR"]
+    assert "while reading websites" in failure.getMessage() and failure.exc_info
+
+
+def test_without_a_folder_each_run_gets_its_own(city, tmp_path):
+    """So that a schedule can repeat the same command."""
+    city(None)
+    city(None)
+    assert len(list(tmp_path.glob("city-20*/summary.json"))) == 2
+
+
+def test_a_hand_picked_company_is_not_named_in_the_log(many, tmp_path, caplog):
+    """Its identifier is made of its name, which can be that of a person."""
+    listed = tmp_path / "targets.csv"
+    listed.write_text(
+        "company,industry,website,address,city,address_source\n"
+        f"Alpha GmbH,technology,{HOME},Teststraße 1,Nürnberg,{HOME}standort\n"
+    )
+    caplog.set_level("INFO")
+    many.web.pages = {}
+    with pytest.raises(CommandError):
+        many(companies=str(listed))
+    log = "\n".join(record.getMessage() for record in caplog.records)
+    assert "Not read: hand-picked company 1: HTTP 404" in log
+    assert "alpha" not in log.lower()

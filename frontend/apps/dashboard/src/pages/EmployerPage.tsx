@@ -6,6 +6,8 @@ import { Contacts } from "../features/leads/Contacts";
 import { EvidenceTable } from "../features/leads/EvidenceTable";
 import { stateName } from "../features/leads/states";
 import { plain } from "../features/leads/plain";
+import { CallTable } from "../features/voice/CallTable";
+import { StartCall } from "../features/voice/StartCall";
 import { number, savedAt, t } from "../language";
 import type { Text } from "../language";
 import { runUrl } from "../routes/route";
@@ -48,6 +50,7 @@ export function EmployerPage({ run: runId, employer: id }: { run: string; employ
             <Research employer={employer} run={run} />
             <Qualification employer={employer} />
           </div>
+          <Practice employer={employer} run={run} />
           {employer.contacts && (
             <Contacts
               contacts={employer.contacts}
@@ -80,13 +83,34 @@ function Research({ employer, run }: { employer: EmployerFacts; run: Run }) {
             <summary>{t("How the place was estimated")}</summary>
             <Checks checks={research.checks} />
             <p>
-              {t("{points} research points", { points: number(research.points) })}
+              {t("Points")}: {number(research.points)}/100
               {research.tied > 1 &&
                 `, ${t("the same as {number} others", { number: research.tied - 1 })}`}
               . {research.evidence}
             </p>
           </details>
         </>
+      )}
+    </section>
+  );
+}
+
+function Practice({ employer, run }: { employer: EmployerFacts; run: Run }) {
+  const { practice } = employer;
+  if (!practice || (!practice.start && practice.calls.length === 0)) return null;
+  return (
+    <section id="practice">
+      {practice.start && (
+        <StartCall
+          start={{ id: run.campaign, city: run.city, persona: run.persona, url: practice.start }}
+          practises={employer}
+        />
+      )}
+      {practice.calls.length > 0 && (
+        <CallTable
+          calls={practice.calls}
+          caption={t("Simulated practice calls. Nobody at this company said this.")}
+        />
       )}
     </section>
   );
@@ -106,7 +130,7 @@ function Qualification({ employer }: { employer: EmployerFacts }) {
       <p className="verdict">{employer.qualified ? t("Yes") : t("No")}</p>
       <p>
         {t(
-          "Counts only facts that a person has confirmed, a verified buyer and real interest. Score: {score} of 100.",
+          "Counts only facts that a person has confirmed, a verified buyer and real interest. Score: {score}/100.",
           { score: number(employer.score) },
         )}
       </p>
@@ -127,7 +151,7 @@ function Qualification({ employer }: { employer: EmployerFacts }) {
             <li key={factor}>
               <b>
                 {plain(factor)}:{" "}
-                {t("{points} of {max}", { points: number(points), max: number(max) })}
+                {number(points)}/{number(max)}
               </b>{" "}
               {plain(reason)}
             </li>

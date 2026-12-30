@@ -135,3 +135,14 @@ DASHBOARD_DIST = Path(
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Mail is discarded. Nothing in this project sends messages.
 EMAIL_BACKEND = "django.core.mail.backends.dummy.EmailBackend"
+
+# What the engines did, on the terminal. A scheduled run sends it to a file.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"line": {"format": "{asctime} {levelname} {message}", "style": "{"}},
+    "handlers": {"terminal": {"class": "logging.StreamHandler", "formatter": "line"}},
+    "loggers": {
+        name: {"handlers": ["terminal"], "level": "INFO"} for name in ("engines", "outreach")
+    },
+}

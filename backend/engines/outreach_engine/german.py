@@ -3,13 +3,13 @@
 import datetime as dt
 import re
 
-from .headcount import without_years
+from .headcount import Places, people_on_site, without_years
 from .named_time import NamedTime, Parts, next_date, next_days, settle
 
 _REFUSAL = re.compile(
     r"\bkein(?:e|en|erlei)?\s(?:\w+\s)?(?:interesse|bedarf)\b|\bnicht\s(?!nur\b)(?:\w+\s)?interessiert\b"
     r"|\b(?:nicht mehr|nie wieder|nie mehr)\s(?:\w+\s){0,3}"
-    r"(?:an(?:rufen)?|anzurufen|kontaktier\w*|zu kontaktieren|melden|belästig\w*)\b"
+    r"(?:an|(?:an|ange)rufen|anzurufen|kontaktier\w*|zu kontaktieren|melden|belästig\w*)\b"
     r"|\b(?:ruf\w*|meld\w*|kontaktier\w*)\s(?:\w+\s){0,4}"
     r"(?:nicht (?:mehr|wieder|noch einmal)|nie wieder|nie mehr)\b"
     r"|\bruf\w*\s(?:\w+\s){0,4}nicht\s(?:\w+\s){0,2}an\W*$"
@@ -51,6 +51,30 @@ _ONE_THING = re.compile(
     r"\bkein(?:e|en|erlei)?\s(?:\w+\s)?(?:interesse|bedarf) an\b[^.!?]*?"
     r"(?:[.!?]\s*)?\b(?:aber|sondern|jedoch|dafür)\b(?P<wish>.*)",
     re.I | re.S,
+)
+# "We do not offer a canteen any more" ends in the same words as "do not call us any more".
+_OWN_OFFER = re.compile(
+    r"\b(?:biet\w*|kommt|kommen|nehmen|nimmt)\b(?:(?!\bsie\b)[^.,;!?])*?"
+    r"\b(?:nicht mehr|nie mehr|nie wieder)\s(?:\w+\s){0,3}an\b",
+    re.I,
+)
+# "No need for breakfast, only for lunch" even names what is wanted. What stands between is only
+# the thing: "no interest in this, I am only in a meeting" is a refusal.
+_ONLY_THIS = re.compile(
+    r"\bkein(?:e|en|erlei)?\s(?:\w+\s)?(?:interesse|bedarf) (?:an|für)"
+    r"(?: (?!(?:ihr\w*|dies\w*|so|das|dem|es|ich|wir|sie|ist|sind|bin)\b)\w+){1,3}"
+    r",? (?:sondern )?nur (?:noch )?(?=(?:an|am|für|zum) \w)",
+    re.I,
+)
+# "Our canteen is not good enough" is still a canteen, and so is one that closes on Fridays.
+_NO_CANTEEN = re.compile(
+    r"\bkeine (?:eigene |richtige |echte )?\w*kantine\b"
+    r"|(?<!er )\bkantine (?:haben|hatten|bieten|betreiben|gibt) (?:wir|es)(?: \w+){0,4}? nicht"
+    r"(?: mehr)?(?: an)?\W*(?:$|[.,;!?])"
+    r"|\bkantine (?:ist|wurde|hat|haben wir)\b[^.,;!?]*\b(?:abgeschafft|aufgegeben)\b"
+    r"|\bkantine (?:(?:ist|hat) seit|wurde|haben wir)\b"
+    r"(?![^.,;!?]*\b(?:heute|gestern|uhr)\b)[^.,;!?]*\bgeschlossen\b",
+    re.I,
 )
 _WISH = re.compile(r"\b(?:gut|interessant|spannend|gerne?|passt|passen|super|prima)\b", re.I)
 _FAREWELL = re.compile(
@@ -333,12 +357,17 @@ def after_wish_to_stay(text: str) -> str | None:
 
 
 def is_refusal(text: str) -> bool:
-    text = _LATER.sub(" ", _STAY.sub(" ", text))
+    text = _ONLY_THIS.sub(" ", _OWN_OFFER.sub(" ", _LATER.sub(" ", _STAY.sub(" ", text))))
     one = _ONE_THING.search(text)
     if one and _WISH.search(_FAREWELL.sub(" ", one["wish"])) and not _NO.search(one["wish"]):
         text = text[: one.start()] + one["wish"]
     reversed_meaning = _DOUBLE_NEGATIVE.search(text) and not _UNWANTED.search(text)
     return bool(_REFUSAL.search(text)) and not reversed_meaning
+
+
+def has_no_canteen(text: str) -> bool:
+    """ "We have no canteen any more". The model hears a canteen in it."""
+    return bool(_NO_CANTEEN.search(text))
 
 
 def _mentions_recording(text: str) -> bool:
@@ -512,11 +541,46 @@ _ONLY_COUNTS = {
 # fmt: on
 
 
+_NOT_IN_BETWEEN = r"(?:(?!\b(?:und|aber|oder|nicht|niemand|kein\w*)\b)[^.,;:!?\d]){0,40}?"
+_AT_HOME = (
+    r"(?:\b(?:home-?\s?office|(?:zu ?hause|daheim)|remote|mobil|unterwegs|im außendienst"
+    r"|auf reisen)\b|\bnicht (?:vor ort|da|hier|am standort|im (?:büro|haus|betrieb))\b)"
+)
+_SOME_OF_THEM = r"\b(?:davon|darunter|von (?:denen|ihnen))\b"
+_PLACES = Places(
+    things=re.compile(
+        r" (?:(?!(?:in|im|an|am|auf|und|oder|von|vom|pro|für)\b)\w+ )?"
+        r"(?:standorte?n?|büros|gebäuden?|häusern?|etagen?|stockwerken?|filialen?|niederlassungen?"
+        r"|räumen?|kantinen?|küchen?|abteilungen?|teams?|firmen|unternehmen|gerichten?|menüs?"
+        r"|mahlzeiten|schichten?|(?:quadrat|kilo)?metern?)\b"
+    ),
+    away=re.compile(_NOT_IN_BETWEEN + _AT_HOME),
+    here=re.compile(
+        _NOT_IN_BETWEEN + r"\b(?:vor ort|im (?:büro|haus|betrieb)|am standort|anwesend)\b"
+    ),
+    of_them=re.compile(_SOME_OF_THEM),
+    just_named=re.compile(_SOME_OF_THEM + r"(?: \w+){0,3} $"),
+    share_away=re.compile(
+        r"(?:%|\b(?:prozent|hälfte|drittel|viertel|fünftel|(?:die )?meisten|viele|einige)\b)"
+        + _NOT_IN_BETWEEN
+        + _AT_HOME
+    ),
+    each=re.compile(r"\b(?:je|jeweils|pro)\b"),
+)
+
+
+def _digits(word: re.Match) -> str:
+    number = None if word[0] in ("ein", "eine") else _word_number(word[0])
+    return word[0] if number is None or 1900 <= number < 2000 else str(number)
+
+
 def people_mentioned(text: str) -> set[int]:
-    """Whole numbers in the statement, without percentages, times of day, years and periods."""
+    """The people on site, without percentages, times of day, years, periods and other things."""
     text = without_years(text.lower(), _PEOPLE, _ONLY_COUNTS)
     text = re.sub(r"(?<=\d)\.(?=\d{3}\b)", "", text)
-    text = re.sub(r"\S+\s?(?:%|€|(?:prozent|uhr|euro)\b)", " ", text)
+    text = re.sub(r"[a-zäöüß]+", _digits, text)
+    text = re.sub(r"\S+\s?(%|(?:prozent)\b)", r" \1", text)
+    text = re.sub(r"\S+\s?(?:€|(?:uhr|euro)\b)", " ", text)
     text = re.sub(r"\b(?:seit|jahr|anno) (?:19|20)\d\d\b", " ", text)
     text = re.sub(
         r"(?:\S+ (?:bis|oder|und|von) )?\S+ "
@@ -524,10 +588,7 @@ def people_mentioned(text: str) -> set[int]:
         " ",
         text,
     )
-    numbers = {int(n) for n in re.findall(r"(?<![\d,.])\d{1,6}(?![\d,])", text)}
-    # "ein" and "eine" are articles far more often than a number of people.
-    words = (_word_number(w) for w in re.findall(r"[a-zäöüß]+", text) if w not in ("ein", "eine"))
-    return numbers | {n for n in words if n is not None and not 1900 <= n < 2000}
+    return people_on_site(text, _PLACES)
 
 
 _MONTH = "|".join(MONTHS)

@@ -168,6 +168,12 @@ def _only_an_answer(meant: Understanding, text: str, rules: ModuleType) -> Under
     return replace(meant, intents=meant.intents - {"asks_other", "asks_price"} | {"answer"})
 
 
+def _without_canteen(meant: Understanding) -> Understanding:
+    """The model takes "we have no canteen any more" for a canteen."""
+    lunch = "nothing" if meant.lunch in (None, "canteen") else meant.lunch
+    return replace(meant, intents=meant.intents - {"has_canteen"} | {"answer"}, lunch=lunch)
+
+
 def _acknowledge(state: State, script: Script, meant: Understanding) -> list[str]:
     """Answer objections and questions. A repeated objection gets a shorter answer."""
     parts = []
@@ -295,6 +301,8 @@ def respond(
         return script.ask(state)
     if not text.strip():
         return _missed(state, script, "unclear")
+    if meant and script.rules.has_no_canteen(text):
+        meant = _without_canteen(meant)
     if state.stage == "refusal":
         # Ending is always safe, so only a clear wish to go on continues the call.
         lost = meant is None and not script.rules.is_no(text)

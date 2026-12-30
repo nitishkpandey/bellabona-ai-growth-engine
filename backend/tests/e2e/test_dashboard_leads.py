@@ -98,7 +98,7 @@ def test_an_employer_answers_two_separate_questions(leads):
     ready, lead = leads.page.locator(".questions section").all()
     assert "Ready to prepare outreach?" in ready.inner_text()
     assert "Research-ready" in ready.inner_text() and "buyer authority" in ready.inner_text()
-    assert "A qualified lead?" in lead.inner_text() and "0 of 100" in lead.inner_text()
+    assert "A qualified lead?" in lead.inner_text() and "0/100" in lead.inner_text()
     source = leads.page.locator("a[href='https://example.com/example-ahorn/canteen']")
     assert source.inner_text().startswith("example.com")
     assert source.get_attribute("rel") == "noopener noreferrer"

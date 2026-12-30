@@ -78,6 +78,7 @@ def test_a_known_answer_is_what_the_page_shows(dashboard):
             city="Musterstadt",
             persona="Prüferin",
             companies=4711,
+            listed=4715,
             ready=4712,
             qualified=4713,
             drafts=4714,
@@ -85,7 +86,7 @@ def test_a_known_answer_is_what_the_page_shows(dashboard):
         )
     )
     dashboard.open()
-    assert "The saved run holds all 4711 employers." in dashboard.page.content()
+    assert "Download all 4715 as CSV" in dashboard.page.content()
     assert dashboard.heading() == "Musterstadt, Prüferin"
     assert dashboard.numbers() == (4711, 4712, 4713, 4714)
     assert "Saved run of 2 July 2026 at 00:30" in dashboard.page.locator("main").inner_text()
@@ -208,6 +209,8 @@ def test_choosing_another_campaign_replaces_everything(dashboard):
     dashboard.answer_with({**dashboard.real, "campaigns": [first, second]})
     dashboard.open()
     assert dashboard.numbers() == (5, 3, 0, 18)
+    boxes = dashboard.page.locator(".counts").inner_text()
+    assert "Not ready: 2." in boxes and "Employers: 3." in boxes
     dashboard.page.get_by_label("Campaign").select_option("999")
     assert (dashboard.heading(), dashboard.numbers()) == ("Bremen, CFO", (91, 92, 93, 94))
     assert dashboard.page.locator("tbody th a").all_inner_texts() == ["Example Zweite GmbH"]
@@ -216,7 +219,7 @@ def test_choosing_another_campaign_replaces_everything(dashboard):
     assert dashboard.heading() == "Bremen, CFO"
 
 
-def reasons(rank, tied=1, facts=(), gap=None, also=()):
+def reasons(rank, tied=1, facts=(), find_out=()):
     """An employer as the endpoint describes it."""
     return {
         "rank": rank,
@@ -227,8 +230,9 @@ def reasons(rank, tied=1, facts=(), gap=None, also=()):
             | {"date": None}
             for text, source in facts
         ],
-        "gap": gap,
-        "also": list(also),
+        "gap": None,
+        "also": [],
+        "open": list(find_out),
     }
 
 
@@ -240,21 +244,21 @@ def test_the_overview_says_why_the_first_employers_are_there(dashboard, width):
         ("on-site work is documented", None),
         ("current signal: office move, 1 December 2026", "https://example.com/news"),
     ]
-    gap = {"gap": "canteen unknown", "also": ["nobody known who is responsible as HR"]}
-    rows = [first | reasons(1, 3, facts, **gap), second | reasons(2) | {"missing": "headcount"}]
+    find_out = ["Canteen", "Contact: HR"]
+    rows = [first | reasons(1, 3, facts, find_out), second | reasons(2) | {"missing": "headcount"}]
     dashboard.answer_with(dashboard.changed(employers=rows))
     dashboard.page.set_viewport_size({"width": width, "height": 800})
     dashboard.open()
     one, two = dashboard.page.locator("table.employers tbody tr").all()
     seen = one.inner_text()
-    for part in ("49.5 of 100 points", "Tied with 2 others", *(text for text, _ in facts)):
-        assert part in seen, part
-    assert "Biggest gap: canteen unknown; nobody known who is responsible as HR" in seen
+    for part in ("49.5/100", "shared by 3", *(text for text, _ in facts)):
+        assert part.lower() in seen.lower(), part  # The page starts each fact with a capital.
+    assert "Canteen, Contact: HR" in seen
     assert one.get_attribute("data-rank") == "1"
     links = [link.get_attribute("href") for link in one.locator("ul a").all()]
     assert links == [facts[0][1], facts[2][1]]
     # A run from before reasons were saved still names what is missing.
-    assert "Missing facts: headcount" in two.inner_text() and "Tied" not in two.inner_text()
+    assert "headcount" in two.inner_text() and "shared" not in two.inner_text()
     too_wide = "document.documentElement.scrollWidth - document.documentElement.clientWidth"
     assert dashboard.page.evaluate(too_wide) == 0
 
@@ -293,8 +297,10 @@ def test_nothing_is_cut_off_at_any_width(dashboard, width):
     dashboard.open()
     too_wide = "document.documentElement.scrollWidth - document.documentElement.clientWidth"
     assert dashboard.page.evaluate(too_wide) == 0
+    dashboard.page.get_by_text(re.compile("^The next 2, with facts missing")).click()
+    assert dashboard.page.evaluate(too_wide) == 0
     row = dashboard.page.get_by_role("row", name=re.compile("Example Distel Finanz AG"))
-    assert "site headcount" in row.get_by_role("cell").last.inner_text()
+    assert "number of staff" in row.get_by_role("cell").last.inner_text()
     for link in dashboard.page.get_by_role("navigation").get_by_role("link").all():
         assert link.bounding_box()["height"] >= 44 and link.is_visible()
 

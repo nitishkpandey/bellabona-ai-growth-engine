@@ -54,6 +54,10 @@ def test_the_list_shows_one_sequence_per_employer(filled, admin_client):  # noqa
     days = [int(re.findall(r"\d+", draft["timing"])[0]) for draft in first["drafts"]]
     assert days == [1, 2, 5, 7, 10, 12]
     assert {draft["status"] for draft in first["drafts"]} == {"pending"}
+    for draft in first["drafts"]:  # Only an email has a subject. The others show how they begin.
+        body, begins = Draft.objects.get(pk=draft["id"]).body, draft["begins"]
+        assert bool(draft["subject"]) != bool(begins) and len(begins) <= 120
+        assert " ".join(body.split()).startswith(begins.removesuffix("…"))
     assert first["preview"] is True
     # Celesta has only a CFO on file, so its HR drafts are written to the role.
     assert [item["to_role"] for item in answer["sequences"]] == [
@@ -85,6 +89,29 @@ def test_the_list_follows_its_address(filled, admin_client, settings):  # noqa: 
     assert employers(city="Hamburg") == employers(campaign=999) == set()
     for wrong in ({"campaign": "x"}, {"campaign": "9" * 30}, {"run": "x"}):
         assert admin_client.get(LIST, wrong).status_code == 404
+
+
+def test_the_page_opens_with_the_newest_run_and_offers_the_other_personas(filled, admin_client):  # noqa: F811
+    refresh(admin_client, filled)
+    Campaign.objects.update(persona="CFO")
+    _, cfo = refresh(admin_client, filled)
+    newest = admin_client.get(LIST, {"run": "newest"}).json()
+    assert newest["sequences"] == admin_client.get(LIST, {"run": cfo.pk}).json()["sequences"]
+    assert [row["rank"] for row in newest["sequences"]] == [1, 2, 3]
+    assert {row["persona"] for row in newest["sequences"]} == {"CFO"}
+    hr = CampaignRun.objects.filter(settings__persona="HR", settings__city="Nürnberg")
+    assert newest["choices"] == [
+        {"persona": "CFO", "run": str(cfo.pk), "open": True},
+        {"persona": "HR", "run": str(hr.latest("created_at").pk), "open": False},
+    ]
+    of_hr = admin_client.get(LIST, {"run": newest["choices"][1]["run"]}).json()
+    assert [row["open"] for row in of_hr["choices"]] == [False, True]
+    assert admin_client.get(LIST).json()["choices"] == []
+
+
+def test_the_newest_run_without_any_draft_is_an_empty_page(db, admin_client):
+    answer = admin_client.get(LIST, {"run": "newest"}).json()
+    assert (answer["total"], answer["sequences"], answer["choices"]) == (0, [], [])
 
 
 def test_every_link_leads_to_as_many_drafts_as_it_says(filled, admin_client):  # noqa: F811

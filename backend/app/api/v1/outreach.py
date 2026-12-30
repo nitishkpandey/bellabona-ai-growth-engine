@@ -8,16 +8,21 @@ POST /api/v1/outreach/<draft>/review/   decision=approve or reject, seen=<the dr
 
 The list can be narrowed with ?campaign= ?city= ?persona= ?run= and ?employer= (the number of
 its office). With ?run= it holds all drafts that this run used, in its saved order with "rank",
-and "without_drafts" says why one of its first ten has none.
+and "without_drafts" says why one of its first ten has none. "choices" then names the newest run
+with drafts for each persona in the same city. ?run=newest is the newest run with drafts.
 
 A review needs a CSRF token and the rights to change and to review drafts. It is refused with 409
 if the text changed since "seen", because a decision only counts for the text that was on screen,
-or if another account is signed in than the page shows. Other answers: 401 without a login, 403
-without the right, 404 if there is no such draft or the address makes no sense.
+or if another account is signed in than the page shows. On an English page, "translation" and
+"english" help to read the German text. Only the German text is reviewed.
+
+Other answers: 401 without a login, 403 without the right, 404 if there is no such draft or the
+address makes no sense.
 """
 
 import re
 from itertools import groupby
+from textwrap import shorten
 from uuid import UUID
 
 from django.contrib.admin.models import CHANGE, LogEntry
@@ -28,14 +33,14 @@ from django.urls import reverse
 
 from crm.coverage import same_place
 from crm.examples import without_examples
-from crm.language import t, word
+from crm.language import is_german, t, word
 from crm.models import CampaignRun, Evidence, ScoreResult
 from crm.safety import EXAMPLE
 from discovery.models import ResearchRank
 from engines.lead_engine.scoring import EXCLUDE
 from engines.outreach_engine.approval import review_shown_text
 from engines.outreach_engine.personalisation import fact_status
-from engines.outreach_engine.sequences import is_same_employer
+from engines.outreach_engine.sequences import in_english, is_same_employer
 from outreach.admin import DraftForm
 from outreach.models import Draft
 
@@ -43,6 +48,7 @@ from .leads import best_ranks
 from .staff import frame, may, shown_name, staff_reads, staff_writes, web_link
 
 MOST = 100  # Employers on one page.
+NEWEST = "newest"
 BIGGEST_ID = 2**63 - 1
 SEE_DRAFTS = "outreach.view_draft"
 # The same rights as for the buttons in the admin.
@@ -83,6 +89,7 @@ def drafts(request: HttpRequest) -> JsonResponse:
             "total": len(sequences),
             "sequences": [_sequence(group, ranked) for group in sequences[:MOST]],
             "without_drafts": _without_drafts(run) if run and ranked and whole else [],
+            "choices": _choices(run) if run and whole else [],
         }
     )
 
@@ -97,9 +104,11 @@ def draft_detail(request: HttpRequest, draft: int) -> JsonResponse:
     if not found:
         return _missing()
     others = Draft.objects.filter(result=found.result, persona=found.persona)
+    others = others.select_related("result")
     may_open_run = may(request.user, "crm.view_campaignrun")
     may_open_result = may_open_run and may(request.user, "crm.view_scoreresult")
     run = found.result.run
+    english = in_english(found)
     return JsonResponse(
         {
             **frame(request.user),
@@ -109,6 +118,8 @@ def draft_detail(request: HttpRequest, draft: int) -> JsonResponse:
             "draft": {
                 **_short(found),
                 "body": found.body,
+                "translation": None if is_german() else english,
+                "changed": english is None,  # Not, or no longer, the text of the template.
                 "seen": found.updated_at.isoformat(),
                 "employer": found.result.company_name,
                 "site": found.result.site_id,
@@ -197,14 +208,36 @@ def _narrowed(request: HttpRequest) -> QuerySet[Draft]:
         runs = CampaignRun.objects.filter(results__drafts__isnull=False).distinct()
         here = [item.pk for item in runs if same_place(item.settings["city"], city)]
         found = found.filter(result__run__in=here)
-    if not (asked.get("run") or asked.get("employer")):  # Old examples stay where they were made.
+    one_run = asked.get("run", "") not in ("", NEWEST)
+    if not (one_run or asked.get("employer")):  # Old examples stay where they were made.
         found = without_examples(found, "result__site_ref")
     return found
 
 
 def _run(request: HttpRequest) -> CampaignRun | None:
     asked = request.GET.get("run")
+    if asked == NEWEST:
+        return _runs_with_drafts().first()
     return CampaignRun.objects.filter(pk=UUID(asked)).first() if asked else None
+
+
+def _runs_with_drafts() -> QuerySet[CampaignRun]:
+    """The newest first. Runs with invented employers count only while there is nothing else."""
+    drafts = without_examples(Draft.objects.all(), "result__site_ref")
+    found = CampaignRun.objects.filter(results__used_drafts__in=drafts).distinct()
+    return found.order_by("-created_at")
+
+
+def _choices(shown: CampaignRun) -> list[dict]:
+    """The newest run for each persona in the city of this one."""
+    newest: dict[str, CampaignRun] = {}
+    for run in _runs_with_drafts():
+        if same_place(run.settings["city"], shown.settings["city"]):
+            newest.setdefault(run.settings["persona"], run)
+    return [
+        {"persona": persona, "run": str(run.pk), "open": run == shown}
+        for persona, run in sorted(newest.items())
+    ]
 
 
 def _without_drafts(run: CampaignRun) -> list[dict]:
@@ -255,13 +288,20 @@ def _day(draft: Draft) -> tuple[int, int, str]:
     return (int(day.group()) if day else 0, draft.step, draft.channel)
 
 
+def _start(body: str) -> str:
+    return shorten(body, 120, placeholder="…")
+
+
 def _short(draft: Draft) -> dict:
+    english = None if is_german() else in_english(draft)
     return {
         "id": draft.pk,
         "channel": draft.channel,
         "step": draft.step,
         "timing": draft.timing,
         "subject": draft.subject,
+        "begins": "" if draft.subject else _start(draft.body),
+        "english": english and (english["subject"] or _start(english["body"])),
         "status": draft.status,
     }
 

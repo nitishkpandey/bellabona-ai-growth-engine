@@ -590,18 +590,18 @@ def _place(item: Candidate, facts: list[dict], campaign: Campaign) -> tuple[str,
     return "", "yes" if same_place(item.city, campaign.city) else "unresolved"
 
 
-def _same_address(item: Candidate, sourced: str) -> bool:
+def same_address(address: str, city: str, sourced: str) -> bool:
     """Match street and house number, rejecting an explicitly different town."""
 
     def street(text: str) -> str:
         text = re.sub(r"[\s,|]*(?:\bDE?[- ]?)?\b\d{5}\b.*$", "", text.strip(), flags=re.I)
-        return address_form(re.sub(rf"[\s,|]+{re.escape(item.city)}$", "", text, flags=re.I))
+        return address_form(re.sub(rf"[\s,|]+{re.escape(city)}$", "", text, flags=re.I))
 
     town = re.search(r"\b\d{5}\b[\s,|]*(.+)$", sourced.strip())
-    if town and not same_place(town[1], item.city):
+    if town and not same_place(town[1], city):
         return False
     source_street = street(sourced)
-    return bool(source_street) and source_street == street(item.address)
+    return bool(source_street) and source_street == street(address)
 
 
 def assess(item: Candidate, facts: list[dict], campaign: Campaign, criteria: dict, today) -> dict:
@@ -637,7 +637,9 @@ def assess(item: Candidate, facts: list[dict], campaign: Campaign, criteria: dic
         (
             f
             for f in facts
-            if f["field"] == "address" and f["scope"] == "site" and _same_address(item, f["value"])
+            if f["field"] == "address"
+            and f["scope"] == "site"
+            and same_address(item.address, item.city, f["value"])
         ),
         None,
     )

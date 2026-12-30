@@ -3,7 +3,7 @@
 import datetime as dt
 import re
 
-from .headcount import without_years
+from .headcount import Places, people_on_site, without_years
 from .named_time import NamedTime, Parts, next_date, next_days, settle
 
 _NEVER = r"(?:do not|don't|never|please not)"
@@ -51,6 +51,23 @@ _ONE_THING = re.compile(
     r"\b(?:interested|interest|need) (?:in|for)\b[^.!?]*?(?:[.!?]\s*)?"
     r"\b(?:but|however|though)\b(?P<wish>.*)",
     re.I | re.S,
+)
+# "No need for breakfast, only for lunch" even names what is wanted. What stands between is only
+# the thing: "no interest in this, I'm just in a meeting" is a refusal.
+_ONLY_THIS = re.compile(
+    r"\b(?:no (?:\w+ )?(?:interest|need)|(?:not|n't) (?:\w+ )?interested) (?:in|for)"
+    r"(?: (?!(?:your|this|that|these|it|you|we|i|i'm|we're|is|are|am)\b)\w+){1,3}"
+    r",? (?:but )?(?:only|just) (?=(?:in|for) \w)",
+    re.I,
+)
+# "Our canteen is not good enough" is still a canteen, and so is one that closes on Fridays.
+_NO_CANTEEN = re.compile(
+    r"(?:\bno|\bnot|n't|\bnever|\bwithout)"
+    r"(?: (?:longer|have|had|got|offer|any|a|an|our|own|more|staff|company))* canteen\b"
+    r"|\bcanteen (?:is|has) (?:now )?(?:gone|been abolished|permanently closed|closed for good)\b"
+    r"|\bcanteen (?:was|has been) (?:closed|shut|abolished)\b"
+    r"(?! (?:on|at|after|before|every|during|for lunch|today|yesterday)\b)",
+    re.I,
 )
 _WISH = re.compile(r"\b(?:good|interesting|great|like|love|useful|helpful|works?|suits?)\b", re.I)
 _FAREWELL = re.compile(
@@ -323,11 +340,16 @@ def after_wish_to_stay(text: str) -> str | None:
 
 
 def is_refusal(text: str) -> bool:
-    text = _LATER.sub(" ", _STAY.sub(" ", _plain(text)))
+    text = _ONLY_THIS.sub(" ", _LATER.sub(" ", _STAY.sub(" ", _plain(text))))
     one = _ONE_THING.search(text)
     if one and _WISH.search(_FAREWELL.sub(" ", one["wish"])) and not _NO.search(one["wish"]):
         text = one["wish"]
     return bool(_REFUSAL.search(text)) and not _DOUBLE_NEGATIVE.search(text)
+
+
+def has_no_canteen(text: str) -> bool:
+    """ "We have no canteen any more". The model hears a canteen in it."""
+    return bool(_NO_CANTEEN.search(_plain(text)))
 
 
 def _mentions_recording(text: str) -> bool:
@@ -511,14 +533,39 @@ _ONLY_COUNTS = {
 # fmt: on
 
 
+_NOT_IN_BETWEEN = r"(?:(?!\b(?:and|but|or|not|nobody|none|no)\b|n't\b)[^.,;:!?\d]){0,40}?"
+_AT_HOME = (
+    r"(?:\b(?:(?:at|from) home|home office|remote(?:ly)?|on the road|in the field)\b"
+    r"|(?:n't|\bnot) (?:here|on site|onsite|in the (?:office|building|house))\b)"
+)
+_SOME_OF_THEM = r"\b(?:of (?:them|those|these|whom|which)|including)\b"
+_PLACES = Places(
+    things=re.compile(
+        r" (?:(?!(?:in|at|on|and|or|of|from|to|per|for|across|over)\b)\w+ )?"
+        r"(?:offices|sites|locations|branches|buildings|floors|stor(?:e?y|ies|eys)|rooms|canteens"
+        r"|kitchens|departments|teams|companies|meals|lunches|dishes|menus|orders|shifts"
+        r"|(?:square |kilo)?met(?:er|re)s)\b"
+    ),
+    away=re.compile(_NOT_IN_BETWEEN + _AT_HOME),
+    here=re.compile(_NOT_IN_BETWEEN + r"\b(?:on site|onsite|in the (?:office|building|house))\b"),
+    of_them=re.compile(_SOME_OF_THEM),
+    just_named=re.compile(_SOME_OF_THEM + r"(?: \w+){0,3} $"),
+    share_away=re.compile(
+        r"(?:%|\b(?:per ?cent|half|thirds?|quarters?|fifths?|most|many|some)\b)"
+        + _NOT_IN_BETWEEN
+        + _AT_HOME
+    ),
+    each=re.compile(r"\b(?:each|per|apiece)\b"),
+)
+
+
 def people_mentioned(text: str) -> set[int]:
-    """Whole numbers in the statement, without shares, prices, times of day, years and periods."""
+    """The people on site, without shares, prices, times of day, years, periods and other things."""
     text = without_years(_words_to_digits(_plain(text).lower()), _PEOPLE, _ONLY_COUNTS)
     text = re.sub(r"(?<=\d),(?=\d{3}\b)", "", text)
     text = re.sub(r"\b1\b(?!,\d)", " ", text)  # "We have one canteen."
-    text = re.sub(
-        r"[€$£]\s?\d[\d.,]*|\S+\s?(?:%|€|(?:percent|per cent|euros?|cents?)\b)", " ", text
-    )
+    text = re.sub(r"\S+\s?(%|per ?cent\b)", r" \1", text)
+    text = re.sub(r"[€$£]\s?\d[\d.,]*|\S+\s?(?:€|(?:euros?|(?<!per)(?<!per )cents?)\b)", " ", text)
     text = re.sub(r"\b\d{1,2}(?::\d\d)?\s?(?:[ap]\.?\s?m\b\.?|o'?clock\b)", " ", text)
     text = re.sub(r"\b(?:since|in) (?:19|20)\d\d\b", " ", text)
     text = re.sub(
@@ -527,13 +574,13 @@ def people_mentioned(text: str) -> set[int]:
         " ",
         text,
     )
-    return {int(n) for n in re.findall(r"(?<![\d,.:/])\d{1,6}(?![\d:/]|[.,]\d)", text)}
+    return people_on_site(text, _PLACES)
 
 
 _MONTH = "|".join(MONTHS)
 _AFTER = r"(?:\s?([ap])\.?\s?m\b\.?)?"
 _TIMES = [
-    re.compile(rf"\b(half|quarter) (past|to) (\d{{1,2}})(?: o'?clock\b)?{_AFTER}"),
+    re.compile(rf"\b(?:(half)|(quarter|half) (past|to)) (\d{{1,2}})(?: o'?clock\b)?{_AFTER}"),
     re.compile(r"\b(\d{1,2})(?:[:.](\d\d)| (\d\d))?\s?([ap])\.?\s?m\b\.?"),
     re.compile(r"\b(\d{1,2}) o'?clock\b()()()"),
     re.compile(r"\b(\d{1,2}):(\d\d)\b()()"),
@@ -547,7 +594,8 @@ _DATES = [
 # "Until ten o'clock" is a limit, no appointment.
 _LIMIT = re.compile(
     r"\b(?:until|till|by|before|after|from|up to|no later than) (?:about |around )?"
-    rf"(?:\d{{1,2}}(?:[:. ]\d\d)?\s?(?:[ap]\.?\s?m\b|o'?clock\b)|\d{{1,2}}:\d\d|noon\b|midday\b"
+    r"(?:(?:half|quarter)(?: past| to)? \d"
+    rf"|\d{{1,2}}(?:[:. ]\d\d)?\s?(?:[ap]\.?\s?m\b|o'?clock\b)|\d{{1,2}}:\d\d|noon\b|midday\b"
     rf"|(?:{'|'.join(DAYS)})\b)|\bat the (?:latest|earliest)\b"
 )
 _CONTRAST = re.compile(r"\b(?:not|instead|rather|better|prefer)\b|n't\b")
@@ -568,9 +616,9 @@ def _take_times(text: str) -> tuple[set[dt.time], str]:
         return " "
 
     def fraction(match: re.Match) -> str:
-        part, side, hour, half_day = match.groups()
-        minutes = {"half": 30, "quarter": 15}[part]
-        if side == "past":
+        alone, part, side, hour, half_day = match.groups()  # "Half two" is half past two.
+        minutes = {"half": 30, "quarter": 15}[alone or part]
+        if alone or side == "past":
             return add(match, int(hour), minutes, half_day)
         before = int(hour) - 1 or 12
         if half_day and before == 11:  # "Quarter to twelve p.m." is still in the morning.
