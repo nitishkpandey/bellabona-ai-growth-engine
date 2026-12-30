@@ -187,6 +187,14 @@ def _asks_offer(meant: Understanding, beside: str) -> Understanding:
     return replace(meant, intents=meant.intents - misread | {"asks_offer"})
 
 
+def _just_a_question(meant: Understanding) -> Understanding:
+    """The model took "How long is the contract?" for a wrong contact, which ends the call."""
+    intents = meant.intents - {"wrong_contact"}
+    if not any(intent.startswith("asks_") for intent in intents):
+        intents |= {"asks_other"}
+    return replace(meant, intents=intents, decides=None)
+
+
 def _acknowledge(state: State, script: Script, meant: Understanding) -> list[str]:
     """Answer objections and questions. A repeated objection gets a shorter answer."""
     parts = []
@@ -328,6 +336,8 @@ def respond(
     beside = script.rules.beside_offer_question(text)
     if meant and beside is not None:
         meant = _asks_offer(meant, beside)
+    if meant and ("wrong_contact" in meant.intents or meant.decides == "no"):
+        meant = _just_a_question(meant) if script.rules.only_asks(text) else meant
     if state.stage == "refusal":
         # Ending is always safe, so only a clear wish to go on continues the call.
         lost = meant is None and not script.rules.is_no(text)

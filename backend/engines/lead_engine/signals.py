@@ -144,6 +144,19 @@ _PLAN = r"\b(?:wird|werden|soll|sollen|will|wollen|plan\w*|geplant\w*|voraussich
 _PLAN += r"|demnächst|bald|zukünftig|vorgesehen|verschoben|postponed)\b"
 
 
+# "The new office was closed again", but not "during the move the office stays closed".
+_SHUT = rf"\b{_PLACE}.*\b(?:geschlossen|aufgegeben|aufgelöst)\b"
+_SHUT += rf"|\b(?:schließung|auflösung|aufgabe) (?:\w+ ){{0,3}}{_PLACE}"
+_OPEN_AGAIN = r"\b(?:blieb\w*|bleib\w*|vorübergehend|umzugs?|umgezogen)\b"
+# News about a customer's office. "Für unsere Kunden" in the plural is the employer's own voice.
+_OTHER = r"(?:geschäfts)?(?:kunde|mandant|klient|partner|auftraggeber)"
+_OTHERS = rf"\b(?:unser|ein) (?:\w+ )?{_OTHER}\b|\bunsere (?:\w+ )?(?:kund|mandant|klient)in\b"
+_OTHERS += rf"|\beine[rs]? unserer (?:\w+ )?{_OTHER}(?:n|en|innen)?\b"
+_OTHERS += rf"|\b(?:unseres|eines) (?:\w+ )?{_OTHER}(?:n|en|s)\b"
+_OTHERS += rf"|\b(?:für|bei|von) (?:unser|ein)e[nm] (?:\w+ )?{_OTHER}(?:n|en)?\b"
+_OWN = rf"\bunser\w* (?:(?!{_OTHER})\w+ ){{0,2}}(?:{_PLACE}|umzug)"
+
+
 def _expired(advert: str, today: dt.date) -> bool:
     """Only a published deadline before the day of reading. A start date is not a deadline."""
     dates = []
@@ -162,8 +175,15 @@ def _expired(advert: str, today: dt.date) -> bool:
 
 
 def _not_done(sentence: str, today: dt.date) -> str:
-    """Whether an opening or move is cancelled or only planned. Empty if it may be current."""
+    """Whether an opening or move is somebody else's, cancelled, closed again or only planned.
+
+    Empty if it may be current.
+    """
+    if has(_OTHERS, sentence) and not has(_OWN, sentence):
+        return "another company"
     done = has(_DONE, sentence)
+    if has(_SHUT, sentence) and not done and not has(_OPEN_AGAIN, sentence):
+        return "cancelled"
     if has(_CANCELLED, sentence) or (has(_DENIED, sentence) and not done):
         return "cancelled"
     date = _event_date(sentence)

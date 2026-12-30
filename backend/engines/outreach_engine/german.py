@@ -899,7 +899,10 @@ _ASKS_OFFER = re.compile(
     rf" (?:erzählen|sagen|nennen|geben){_OFFER_ENDS}"
     r"|\b(?:erzählen|sagen|nennen|geben) sie (?:mir|uns) (?:bitte )?(?:noch )?"
     r"(?:etwas |ein bisschen |ein paar )?(?:mehr|details?|einzelheiten|informationen)"
-    rf"(?: (?:details?|informationen|darüber|dazu))?{_OFFER_ENDS}",
+    rf"(?: (?:details?|informationen|darüber|dazu))?{_OFFER_ENDS}"
+    r"|\b(?:(?:können|könnten|würden) sie|erzählen sie|sagen sie) (?:mir|uns) (?:bitte )?"
+    r"(?:etwas |mehr )+(?:über|zu) (?:ihr\w*|das|die|den) (?:angebot|produkte?|service|firma"
+    rf"|unternehmen)(?: (?:erzählen|sagen))?{_OFFER_ENDS}",
     re.I,
 )
 _ASKS = re.compile(
@@ -922,6 +925,30 @@ def beside_offer_question(text: str) -> str | None:
         r"\b(?:ja|okay|ok|und|also|aber|entschuldigung|bitte|hallo|ach|oh)\b", " ", rest, flags=re.I
     )
     return re.sub(r"\W+", " ", words).strip()
+
+
+_QUESTION = re.compile(
+    r"^(?:(?:und|aber|okay|ok|ja|gut|also|danke|entschuldigung|bitte)\W+)*"
+    r"(?:wer|wie\w*|was|wann|wo|woher|womit|wofür|warum|weshalb|welch\w*|ist|sind|hat|haben|gibt"
+    r"|geht|kann|können|könnte\w*|muss|müssen|darf|dürfen|wird|werden|würden|läuft|kostet"
+    r"|bieten|liefern|zeigen|geben|sagen|nennen|erzählen|verraten|schicken)\b",
+    re.I,
+)
+_SOMEBODY_ELSE = re.compile(
+    r"\b(?:zuständig\w*|verantwortlich\w*|falsch\w*|lieber|stattdessen|kolleg\w*|personal\w*"
+    r"|verwaltung|\w*abteilung|chef\w*|\w*leitung|empfang|sekretariat|zentrale|jemand\w*"
+    r"|geschäftsführ\w*|ansprechpartner\w*|person)\b",
+    re.I,
+)
+_COURTESY = re.compile(r"(?:danke|vielen dank|entschuldigung|bitte|hallo|guten tag)", re.I)
+
+
+def only_asks(text: str) -> bool:
+    """Whether every part is a question or request, and none of them points to somebody else."""
+    parts = [part.strip(" ,") for part in re.split(r"[.?!;]", text)]
+    parts = [p for p in parts if p and not _STOPGAP.fullmatch(p) and not _COURTESY.fullmatch(p)]
+    asks = bool(parts) and all(_QUESTION.match(part) for part in parts)
+    return asks and not _SOMEBODY_ELSE.search(text)
 
 
 def may_ask(text: str) -> bool:

@@ -900,7 +900,10 @@ _ASKS_OFFER = re.compile(
     rf"|\bwhat(?:'s| is) (?:bell\w*(?:\W+\w+){{0,2}}|your (?:company|service|offer)){_OFFER_ENDS}"
     r"|\b(?:(?:can|could|would|will) you )?(?:please )?(?:tell|give) (?:me|us) (?:please )?"
     r"(?:(?:some|a few|a bit|a little|the) )?(?:more )?(?:more|details?|information|info)"
-    rf"(?: about (?:it|this|that|you|bell\w*(?:\W+\w+){{0,2}}))?{_OFFER_ASIDE}{_OFFER_ENDS}",
+    rf"(?: about (?:it|this|that|you|bell\w*(?:\W+\w+){{0,2}}))?{_OFFER_ASIDE}{_OFFER_ENDS}"
+    r"|\b(?:(?:can|could|would|will) you )?(?:please )?(?:tell|show) (?:me|us) (?:please )?"
+    r"(?:(?:something|a bit|a little|more) )?about"
+    rf" (?:your|the) (?:product|service|company|offer)s?{_OFFER_ASIDE}{_OFFER_ENDS}",
     re.I,
 )
 _ASKS = re.compile(
@@ -925,6 +928,28 @@ def beside_offer_question(text: str) -> str | None:
         r"\b(?:yes|yeah|okay|ok|so|and|sorry|well|please|but|oh|hello|hi)\b", " ", rest, flags=re.I
     )
     return re.sub(r"\W+", " ", words).strip()
+
+
+_QUESTION = re.compile(
+    r"^(?:(?:and|but|so|okay|ok|yes|well|sorry|thanks|thank you|also|please)\W+)*"
+    r"(?:who|what|how|when|where|why|which|whose|do|does|did|is|are|can|could|will|would|have|has"
+    r"|should|may|give|show|tell|send)\b",
+    re.I,
+)
+_SOMEBODY_ELSE = re.compile(
+    r"\b(?:responsible|in charge|wrong|instead|colleague\w*|hr|human resources|manager\w*|boss"
+    r"|department|reception|head office|somebody|someone|anyone|person)\b",
+    re.I,
+)
+_COURTESY = re.compile(r"(?:thanks|thank you|sorry|please|hello|hi)", re.I)
+
+
+def only_asks(text: str) -> bool:
+    """Whether every part is a question or request, and none of them points to somebody else."""
+    parts = [part.strip(" ,") for part in re.split(r"[.?!;]", text)]
+    parts = [p for p in parts if p and not _STOPGAP.fullmatch(p) and not _COURTESY.fullmatch(p)]
+    asks = bool(parts) and all(_QUESTION.match(part) for part in parts)
+    return asks and not _SOMEBODY_ELSE.search(text)
 
 
 def may_ask(text: str) -> bool:
