@@ -8,7 +8,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from crm.models import CampaignRun, Contact, ErasedContact
-from discovery.models import ResearchRank
+from discovery.models import Candidate, ResearchRank
 from engines.lead_engine.decision_makers import bare_role
 from engines.lead_engine.verification import is_verified_buyer
 
@@ -160,7 +160,17 @@ def _points(rank) -> dict:
     return {name: round(value, 2) for name, value in points.items()}
 
 
-def _ranked_row(rank, erased_since: bool) -> dict:
+def _websites() -> dict[str, str]:
+    """By the reference of the office. A place known before discovery has another name there."""
+    places = Candidate.objects.exclude(website="").order_by("pk")
+    return {
+        name: website
+        for own, known, website in places.values_list("candidate_id", "match_of", "website")
+        for name in filter(None, (known, own))
+    }
+
+
+def _ranked_row(rank, erased_since: bool, website: str = "") -> dict:
     """One employer as the dashboard shows it. All but the contact was saved with the run."""
     result, run = rank.result, rank.run
     facts, gaps = rank.why.get("facts", []), rank.why.get("gaps", [])
@@ -172,6 +182,7 @@ def _ranked_row(rank, erased_since: bool) -> dict:
         "status": rank.group,
         "points": float(rank.points),
         "tied_with": rank.tied - 1,
+        "website": website or "unknown",
         "industry": result.industry or "unknown",
         "address": result.address or "unknown",
         "city": result.city or "unknown",
@@ -194,11 +205,12 @@ def _ranked_row(rank, erased_since: bool) -> dict:
     }
 
 
-def _unranked_row(result, columns) -> dict:
+def _unranked_row(result, columns, website: str = "") -> dict:
     """An office that was scored but has no place in the saved order, for example a new one."""
     known = {
         "company": result.company_name,
         "status": "not ranked",
+        "website": website or "unknown",
         "industry": result.industry or "unknown",
         "address": result.address or "unknown",
         "city": result.city or "unknown",
@@ -243,8 +255,12 @@ def run_to_csv(run: CampaignRun, with_names: bool = True, with_order: bool = Tru
     if with_order and ranks:
         erased_since = ErasedContact.objects.filter(erased_at__gt=run.created_at).exists()
         ranks = ranks.prefetch_related("result__site__company__contacts")
-        rows = [_ranked_row(rank, erased_since) for rank in ranks]
-        rows += [_unranked_row(r, rows[0]) for r in results.filter(research_rank__isnull=True)]
+        site = _websites()
+        rows = [_ranked_row(x, erased_since, site.get(x.result.site_ref, "")) for x in ranks]
+        rows += [
+            _unranked_row(r, rows[0], site.get(r.site_ref, ""))
+            for r in results.filter(research_rank__isnull=True)
+        ]
     else:
         rows = [_row(r) for r in results]
     for row in rows if not with_names else ():

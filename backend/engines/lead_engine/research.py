@@ -199,6 +199,7 @@ def save_research(
             sites[name] = site.pk
     run = run_campaign(campaign, DataClass.RESEARCH, also=sites.values(), run_id=run_id)
     results = {result.site_id: result for result in run.results.all()}
+    rows = [row for row in rows if row["site_id"] in sites]  # The others take no place in the run.
     changed = [
         result.site_ref
         for pk, result in results.items()
@@ -209,7 +210,7 @@ def save_research(
         ResearchRank(
             run=run,
             result=results[sites[row["site_id"]]],
-            rank=row["research_rank"],
+            rank=place,
             group=row["group"],
             points=Decimal(str(row["research_points"])),
             points_by_part=row["points_by_part"],
@@ -223,8 +224,7 @@ def save_research(
             why=row["why"],
             as_of=today,
         )
-        for row in rows
-        if row["site_id"] in sites
+        for place, row in enumerate(rows, 1)
     )
     return SavedResearch(run, new, +left_out, sorted(changed))
 

@@ -67,8 +67,10 @@ def overview(user) -> dict:
     }
 
 
-def engine_cards(user) -> list[dict]:
-    return [card for card in (_outreach(user), _creative(user), _inbound(user)) if card]
+def engine_cards(user, drafts_of: CampaignRun | None = None) -> list[dict]:
+    """With a run, only its drafts are counted, because the dashboard opens that run."""
+    cards = _outreach(user, drafts_of), _creative(user), _inbound(user)
+    return [card for card in cards if card]
 
 
 def is_invented(run: CampaignRun) -> bool:
@@ -158,10 +160,12 @@ def _card(title: str, page: str, facts: list[tuple[str, int]], links: tuple = ()
     return {"title": title, "url": url, "facts": facts, "links": links}
 
 
-def _outreach(user) -> dict | None:
+def _outreach(user, run: CampaignRun | None) -> dict | None:
     if not user.has_perm("outreach.view_draft"):
         return None
     drafts = without_examples(Draft.objects.order_by(), "result__site_ref")
+    if run:
+        drafts = Draft.objects.order_by().filter(pk__in=Draft.objects.filter(used_in__run=run))
     counts = dict(drafts.values_list("status").annotate(Count("pk")))
     facts = [(str(status.label), counts.get(status.value, 0)) for status in Draft.Status]
     links = []

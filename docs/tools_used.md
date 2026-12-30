@@ -1,4 +1,4 @@
-# Tools: used, prepared and only proposed
+# Tools: used and only proposed
 
 "Used" means that it runs in this project today. Nothing here sends, calls or publishes. No paid service is connected.
 
@@ -19,6 +19,7 @@
 | Creative engine | Written templates and rules | Texts, layout and the quality check |
 | Creative engine | Qwen3 4B on Ollama, optional | Suggesting new opening lines for the next batch. Rules check them, and a person releases each ad |
 | Inbound | Django page, plain CSS | Lunch cost calculator, request form and follow-up task |
+| Inbound | Railway (free trial), Docker | Hosting the [public calculator](https://office-lunch-production.up.railway.app) |
 | Checks | GitHub Actions | Offline tests and code checks after each push |
 | Checks | pytest, Playwright with Chrome, Ruff, Pyright | Tests and code quality |
 
@@ -33,10 +34,6 @@ The speech tools and the language model run on one computer. No statement leaves
 | Sending email and LinkedIn messages | A person approves a draft. Then nothing happens | An email service and manual LinkedIn messages |
 | Ad results | Invented numbers, marked as simulated | Exports from the ad accounts |
 | Company data | Public pages and hand-checked sources | A licensed company database |
-
-## Prepared, not running
-
-- **Railway** (free plan) for hosting the calculator. Configuration and steps are in [backend/deploy](../backend/deploy/README.md). It is not published yet.
 
 ## Only proposed
 

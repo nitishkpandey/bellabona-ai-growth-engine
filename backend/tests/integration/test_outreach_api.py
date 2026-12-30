@@ -257,3 +257,38 @@ def test_an_unknown_draft_is_not_found(filled, admin_client):  # noqa: F811
 @pytest.mark.parametrize("address", [LIST, CALLS])
 def test_the_public_calculator_does_not_have_it(admin_client, address):
     assert admin_client.get(address).status_code == 404
+
+
+def test_an_unknown_run_is_an_error_and_not_every_draft(filled, admin_client):  # noqa: F811
+    answer = admin_client.get(LIST, {"run": "00000000-0000-4000-8000-000000000000"})
+    assert answer.status_code == 404
+    assert "sequences" not in answer.json()
+
+
+def test_the_page_follows_the_campaign_to_another_city(filled, admin_client):  # noqa: F811
+    """Without drafts there, it says whose drafts it shows instead."""
+    here = admin_client.get(LIST, {"run": "newest"}).json()
+    assert here["instead_of"] is None
+    save_campaign(admin_client, filled, persona="CFO", city="Bremen")
+    refresh(admin_client, filled)
+    there = admin_client.get(LIST, {"run": "newest"}).json()
+    assert {row["city"] for row in there["sequences"]} == {"Bremen"}
+    Campaign.objects.update(city="Nürnberg", persona="HR")  # The newest run is still Bremen's.
+    back = admin_client.get(LIST, {"run": "newest"}).json()
+    assert {(row["city"], row["persona"]) for row in back["sequences"]} == {("Nürnberg", "HR")}
+    Campaign.objects.update(city="Hamburg")
+    none = admin_client.get(LIST, {"run": "newest"}).json()
+    assert none["instead_of"] == "Hamburg" and none["sequences"]
+    clerk_with(admin_client, "view_draft")  # May not see campaigns, so not their next city.
+    assert admin_client.get(LIST, {"run": "newest"}).json()["instead_of"] is None
+
+
+def test_the_overview_counts_the_drafts_that_its_link_opens(filled, admin_client):  # noqa: F811
+    Campaign.objects.update(persona="CFO")
+    refresh(admin_client, filled)
+    assert Draft.objects.count() > 18
+    engines = admin_client.get("/api/v1/overview/").json()["engines"]
+    card = next(item for item in engines if item["title"] == "Outreach drafts")
+    opened = admin_client.get(LIST, {"run": "newest"}).json()["sequences"]
+    drafts = [draft for row in opened for draft in row["drafts"]]
+    assert card["facts"][0]["count"] == len(drafts) == 18

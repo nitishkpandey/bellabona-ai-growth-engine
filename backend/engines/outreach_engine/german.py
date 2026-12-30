@@ -28,11 +28,16 @@ _REFUSAL = re.compile(
 _STAY = re.compile(
     r"\bleg\w*\s(?:\w+\s){0,2}nicht\s(?:\w+\s){0,2}auf\b|\bnicht\s(?:\w+\s)?auflegen\b"
     r"|\bbeend\w*\s(?:\w+\s){0,3}(?:gespräch|telefonat|anruf)\s(?:\w+\s){0,2}nicht\b"
-    r"|\b(?:gespräch|telefonat|anruf)\s(?:\w+\s){0,2}nicht\s(?:\w+\s)?beenden\b"
+    r"|\b(?:gespräch|telefonat|anruf)\s(?:\w+\s){0,2}nicht\s(?:\w+\s)?(?:beenden|abbrechen)\b"
+    r"|\bbrech\w*\s(?:\w+\s){0,3}(?:gespräch|telefonat|anruf)\s(?:\w+\s){0,2}nicht\sab\b"
     r"|\bbleib\w*\s(?:\w+\s){0,2}(?:dran|in der leitung|am apparat)\b",
     re.I,
 )
-_FILLER = re.compile(r"\b(?:bitte|nein|halt|stopp|moment|warten sie|noch|doch|jetzt)\b", re.I)
+_FILLER = re.compile(
+    r"\b(?:bitte|nein|halt|stopp|moment|warten sie|noch|doch|jetzt|(?:ich|wir)(?: werden?)?"
+    r"|(?:reden|sprechen|machen|erzählen) sie (?:ruhig |bitte |nur )?weiter)\b",
+    re.I,
+)
 # "Sie dürfen aufnehmen, bis wir das Gespräch beenden" ends nothing now.
 _LATER = re.compile(
     r"\b(?:bis|bevor|wenn|sobald|nachdem) (?:ich|wir|sie)\b[^,.!?]*"
@@ -76,6 +81,17 @@ _NO_CANTEEN = re.compile(
     r"(?![^.,;!?]*\b(?:heute|gestern|uhr)\b)[^.,;!?]*\bgeschlossen\b",
     re.I,
 )
+# Not beside a canteen: then the model has to weigh the two.
+_OWN_MEAL = (
+    r"\b(?:eigene\w*|selbst|sein|ihre?|unsere?)\b[^.,;!?]{0,40}"
+    r"\b(?:essen|mittagessen|brot\w*|mahlzeit\w*)\b[^.,;!?]{0,40}"
+)
+_OWN_FOOD = re.compile(
+    r"^(?!.*(?:kantine|casino|restaurant|\b(?:niemand|keiner|kaum|nicht)\b)).*"
+    rf"(?:\b(?:bring|nehm|nimm)\w*\b[^.,;!?]{{0,40}}{_OWN_MEAL}\bmit\b"
+    rf"|{_OWN_MEAL}\bmit(?:zu)?(?:bring|nehm)\w*)",
+    re.I | re.S,
+)
 _WISH = re.compile(r"\b(?:gut|interessant|spannend|gerne?|passt|passen|super|prima)\b", re.I)
 _FAREWELL = re.compile(
     r"\bmach\w* (?:sie )?(?:es |'?s )gut\b|\balles gute?\b"
@@ -87,6 +103,12 @@ _FAREWELL = re.compile(
 _RECORDING = re.compile(
     r"\b(?:auf(?:zu|ge)?zeichn|aufnahme|mit(?:zu|ge)?schn|tonband|mit(?:zu|ge)?lauf)\w*"
     r"|\b(?:ge)?speicher(?:n|t|e|st|ung)\b",
+    re.I,
+)
+# "Wir speichern nichts" is about their kitchen, "wir speichern das nicht" may be about this call.
+_THEIR_STORAGE = re.compile(
+    r"(?:^|[.,;:!?])\W*(?:(?:nein|ja|also|hier|bei uns)\W+)*(?:wir|ich) speicher(?:n|e)\b"
+    r"(?![^.,;!?]*\b(?:das|dies\w*|es|davon|gespräch\w*|anruf\w*|telefonat\w*|stimme)\b)",
     re.I,
 )
 _MICROPHONE_OFF = re.compile(
@@ -102,7 +124,11 @@ _OTHERS_CONSENT = re.compile(
     r"\bohne (?:meine |unsere )?(?:einwilligung|zustimmung|einverständnis|erlaubnis)\b"
     r"|\b(?:einwilligung|zustimmung|einverständnis\w*|erlaubnis)\s"
     r"(?:de[rs]|vo[nm]|meine\w*|unsere\w*)\s(?:\w+\s)?"
-    r"(?:geschäft\w*|chef\w*|vorstand\w*|betriebsr[aä]t\w*|leitung|personal\w*)",
+    r"(?:geschäft\w*|chef\w*|vorstand\w*|betriebsr[aä]t\w*|leitung|personal\w*)"
+    r"|(?<!\bmeine )(?<!\bunsere )(?<!\bmein )(?<!\bunser )"
+    r"\b(?:einwilligung|zustimmung|einverständnis\w*|erlaubnis)\s(?:vo[nm]|meine[rs]|unsere[rs])\s"
+    r"(?!(?:mir|uns|eben|gerade|vorhin|vorher|davor|damals|früher|heute|gestern|anfang|beginn"
+    r"|(?:mein|unser)er seite)\b)\w+",
     re.I,
 )
 _CONSENT = re.compile(
@@ -155,13 +181,40 @@ _LEAVE_THE_RECORDING = re.compile(
 )
 _LET_IT_RUN = re.compile(r"laufen\b|\b(?:an|zu|eingeschaltet)\s*(?:[.!?,]|$)", re.I)
 _REVOKE = re.compile(
-    r"\bnicht (?:mehr|länger) einverstanden\b"
+    r"\bnicht (?:mehr|länger) einverstanden\b|\b(?:ich stimme|stimme ich|wir stimmen|stimmen wir)\b"
+    r"[^.,;!?]*\bnicht (?:mehr|länger) zu\W*(?:$|[.,;!?])"
     r"|^(?!.*\b(?:vertr[aä]g\w*|bestell\w*|termin\w*|angebot\w*)\b).*\bwiderruf(?:e|en)\b",
     re.I | re.S,
 )
+_ALL_THAT = r"das(?! mit de[nmr] (?!gespräch|telefonat|anruf|aufnahme|aufzeichnung|mitschnitt)\w)"
 _DELETE_ALL = re.compile(
-    r"\b(?:lösch|vernicht)\w*\b[^.!?]*\b(?:alles|das|daten|was ich|was wir)\b"
-    r"|\b(?:alles|das|daten)\b[^.!?]*\b(?:lösch|vernicht)\w*",
+    # "Löschen Sie das mit den sechzig" names something else.
+    r"\b(?:lösch|vernicht)\w*\b[^.!?]*"
+    rf"\b(?:alles|{_ALL_THAT}|daten|was ich|was wir)\b"
+    rf"|\b(?:alles|{_ALL_THAT}|daten)\b[^.!?]*\b(?:lösch|vernicht)\w*",
+    re.I,
+)
+# These may be about the recording or about what was said last, so it is asked.
+_MAY_REVOKE = re.compile(
+    r"\b(?:ich|wir)\b[^.,;!?]*\b(?:nie|niemals|nicht) zugestimmt\b"
+    r"|\bstimm\w* (?:ich|wir|dem|da)\b[^.,;!?]*\bnicht zu\W*(?:$|[.,;!?])"
+    r"|\b(?:ich stimme|wir stimmen)\b[^.,;!?]*\bnicht zu\W*(?:$|[.,;!?])",
+    re.I,
+)
+# Beside "rufen Sie nicht mehr an" this is only a reason for it.
+_UNEASY = re.compile(
+    r"\b(?:das|es) (?:ist|wäre) (?:mir|uns)\b[^.,;!?]*\bnicht (?:so |mehr |ganz )?recht\b", re.I
+)
+# Whose approval is meant is not clear then: "Ohne die Zustimmung der Kollegen geht das nicht."
+_OTHER_PEOPLE = re.compile(
+    r"\b(?:chef|vorgesetzt|betriebsr[aä]t|vorstand|geschäfts|kolleg|vermieter|eigentümer|personalrat"
+    r"|mitarbeite)\w*|\b(?:team|teams|leitung|zentrale)\b",
+    re.I,
+)
+_CHANGED_MIND = re.compile(
+    r"\b(?:ich|wir) hab(?:e|en)? (?:es |das )?(?:mir|uns) (?:es |das )?"
+    r"(?:doch |jetzt )?anders überlegt\b"
+    r"|\b(?:ich|wir) hab(?:e|en)? (?:jetzt |doch )?(?:meine|unsere) meinung geändert\b",
     re.I,
 )
 _ENDS = (
@@ -174,7 +227,7 @@ _NEGATED = re.compile(r"\b(?:nicht|nichts|kein\w*|ohne|nie|niemals)\b", re.I)
 # A "not" ends the recording only as a wish, a ban or an order. "Die Aufnahme ist kein Thema" and
 # "Darüber haben wir keine Aufzeichnungen" are none.
 _FORBIDS = re.compile(
-    r"\b(?:möchte|möchten|will|wollen|wünsche|wünschen|erlaube|erlauben|gestatte|gestatten|darf"
+    r"\b(?:gebe|geben|erteile|erteilen|möchte|möchten|will|wollen|wünsche|wünschen|erlaube|erlauben|gestatte|gestatten|darf"
     r"|dürfen|soll|sollen|sollten|bitte|lieber|stimme|bin|sind)\b[^.!?]*\b(?:nicht|kein\w*|ohne)\b"
     r"|\b(?:nehmen|zeichnen|schneiden|speichern) sie\b[^.!?]*\bnicht\b|\bnicht einverstanden\b"
     r"|^\W*(?:ohne|keine?|nicht)\b",
@@ -365,13 +418,22 @@ def is_refusal(text: str) -> bool:
     return bool(_REFUSAL.search(text)) and not reversed_meaning
 
 
+def brings_own_food(text: str) -> bool:
+    """ "Jeder bringt sein eigenes Essen mit". The model hears a canteen in it."""
+    return bool(_OWN_FOOD.search(text))
+
+
 def has_no_canteen(text: str) -> bool:
     """ "We have no canteen any more". The model hears a canteen in it."""
     return bool(_NO_CANTEEN.search(text))
 
 
 def _mentions_recording(text: str) -> bool:
-    if _RECORDING.search(text) or _RECORDED.search(text) or _SPLIT_VERB.search(text):
+    if (
+        _RECORDING.search(_THEIR_STORAGE.sub(" ", text))
+        or _RECORDED.search(text)
+        or _SPLIT_VERB.search(text)
+    ):
         return True
     # A supplier or an appointment only explains the words of its own clause.
     return any(_means_this_call(part) for part in (text, *re.split(r"[.,:;!?]", text)))
@@ -406,6 +468,12 @@ def _bare(part: str) -> bool:
     return bool(_REFUSES.fullmatch(words) or _OBJECTS.fullmatch(words))
 
 
+def _maybe_others(text: str) -> bool:
+    """Speaks of an approval, not of the recording itself, and also of other people."""
+    itself = _RECORDING.search(text) or _TAKE_UP.search(text) or _DELETE_ALL.search(text)
+    return bool(_OTHER_PEOPLE.search(text)) and not itself
+
+
 def withdraws_recording(text: str) -> bool:
     """A clear wish to end the recording or to take the consent back."""
     text = _NO_OBJECTION.sub(" ", _THEIR_DATA.sub(" ", text))
@@ -413,7 +481,7 @@ def withdraws_recording(text: str) -> bool:
     revoked = _REVOKE.search(text) and not _BUSINESS.search(text)
     if (revoked or _MICROPHONE_OFF.search(text)) and not _ABOUT_THE_PAST.search(text):
         return True
-    if not _mentions_recording(text):
+    if not _mentions_recording(text) or _maybe_others(text):
         return False
     for part, here, about in _parts(text):
         left = _LEAVE_THE_RECORDING.search(part) and not _LET_IT_RUN.search(part)
@@ -436,10 +504,29 @@ def _objects_to_something(text: str) -> bool:
     )
 
 
+def _may_revoke(text: str) -> bool:
+    """ "Ich habe es mir anders überlegt" alone. With another day it is about that."""
+    if _MAY_REVOKE.search(text) and not _BUSINESS.search(text):
+        return True
+    if _UNEASY.search(text) and not is_refusal(text):
+        return True
+    if not _CHANGED_MIND.search(text):
+        return False
+    return all(
+        _bare(part)
+        or len(re.findall(r"\w+", _FILLER.sub(" ", part))) <= 1
+        or (_FORBIDS.search(part) and _POINTS.search(part))
+        or _STOPS_IT.search(part)
+        for part in _PART.split(_CHANGED_MIND.sub(" ", text))
+    )
+
+
 def doubts_recording(text: str) -> bool:
     """Speaks about the recording without agreeing to it and without clearly ending it."""
     if withdraws_recording(text):
         return False
+    if _may_revoke(text):
+        return True
     text = _OTHERS_CONSENT.sub(" ", text)
     said = _NOT_A_NO.sub(" ", _CALLS_BACK.sub(" ", text))
     if _mentions_recording(text) and _objects_to_something(said):
@@ -552,6 +639,7 @@ _PLACES = Places(
         r" (?:(?!(?:in|im|an|am|auf|und|oder|von|vom|pro|für)\b)\w+ )?"
         r"(?:standorte?n?|büros|gebäuden?|häusern?|etagen?|stockwerken?|filialen?|niederlassungen?"
         r"|räumen?|kantinen?|küchen?|abteilungen?|teams?|firmen|unternehmen|gerichten?|menüs?"
+        r"|caterer|catering\w*|lieferdiensten?|lieferanten|anbietern?|restaurants?|imbissen?|bäckereien"
         r"|mahlzeiten|schichten?|(?:quadrat|kilo)?metern?)\b"
     ),
     away=re.compile(_NOT_IN_BETWEEN + _AT_HOME),

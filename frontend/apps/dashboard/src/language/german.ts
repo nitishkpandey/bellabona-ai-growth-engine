@@ -178,6 +178,8 @@ export const german = {
   "for {target}": "für {target}",
   "for one employer": "für einen Arbeitgeber",
   "Only drafts {selection}.": "Nur Entwürfe {selection}.",
+  "There are no drafts for {city} yet. These are the newest from another city.":
+    "Für {city} gibt es noch keine Entwürfe. Das sind die neuesten aus einer anderen Stadt.",
   "Open the newest run": "Den neuesten Lauf öffnen",
   "Persona of the drafts": "Zielperson der Entwürfe",
   "of {messages} messages approved": "von {messages} Nachrichten freigegeben",

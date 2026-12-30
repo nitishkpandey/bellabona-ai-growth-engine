@@ -24,7 +24,7 @@ export function OutreachPage() {
       list="sequences"
       title={() => t("Outreach drafts")}
     >
-      {({ sequences, total, without_drafts, choices }) => {
+      {({ sequences, total, without_drafts, choices, instead_of }) => {
         const narrowed = asked();
         return (
           <>
@@ -40,6 +40,14 @@ export function OutreachPage() {
               <p className="path">
                 <b>{t("Only drafts {selection}.", { selection: narrowed })}</b>{" "}
                 <a href={outreachUrl}>{t("Open the newest run")}</a>
+              </p>
+            )}
+            {instead_of && (
+              <p className="note">
+                {t("There are no drafts for {city} yet. These are the newest from another city.", {
+                  city: instead_of,
+                })}{" "}
+                <a href="/dashboard/">{t("Open the overview")}</a>
               </p>
             )}
             {choices.length > 1 && (

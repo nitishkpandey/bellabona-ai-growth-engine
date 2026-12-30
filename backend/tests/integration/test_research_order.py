@@ -868,3 +868,12 @@ def test_the_reader_leaves_names_out_of_evidence_and_addresses(employers):
     kept = " ".join(f"{r.value} {r.excerpt} {r.source_url}" for r in rows)
     kept += json.dumps(Candidate.objects.get().audit, ensure_ascii=False)
     assert "beispiel" not in kept.casefold().replace("ahorn.example", "")
+
+
+def test_the_saved_places_have_no_holes(employers, save, places):  # noqa: F811
+    """Places of the map without any research are not in the run, so they take no number."""
+    first, second = employers(2)
+    places("osm-n0", address="Testweg 9")
+    _, run = save([*researched(first), fact(second, "site_staff", "60")])
+    ranks = list(run.research_ranks.order_by("rank").values_list("rank", flat=True))
+    assert ranks == list(range(1, len(ranks) + 1))

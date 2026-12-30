@@ -67,6 +67,8 @@ export interface SequencesAnswer extends Frame {
   without_drafts: { rank: number; employer: string; reason: string }[];
   /** For one run: the newest run with drafts for each persona in its city. */
   choices: { persona: string; run: string; open: boolean }[];
+  /** The campaign's city, if it has no drafts and the page shows another city's. */
+  instead_of: string | null;
 }
 
 export interface DraftAnswer extends Frame {

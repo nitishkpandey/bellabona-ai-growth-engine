@@ -15,7 +15,8 @@ from django.template.loader import render_to_string
 from crm.coverage import same_place
 from crm.examples import without_examples
 from crm.language import decimal_mark, euros, is_german
-from crm.models import CampaignRun, DataClass
+from crm.models import CampaignRun, DataClass, Site
+from discovery.models import ResearchRank
 
 from .economics import (
     SCENARIOS,
@@ -77,17 +78,47 @@ def _shown_market(market: dict) -> dict:
     """In the language of the page. The audit keeps the English wording."""
     texts = NOT_RESEARCHED if market["discovered"] is None else market
     shown = {key: say(texts[key], city=market["name"]) for key in NOT_RESEARCHED}
+    runs = _runs(market["city"]) if market["discovered"] is None else []
+    # A run that was only scored knows nobody as ready, so an ordered one is better.
+    ordered = (run for run in runs if ResearchRank.objects.filter(run=run).exists())
+    run = next(ordered, next(iter(runs), None))
+    if run and run.results.exists():
+        shown["ready_note"] = say(
+            "{companies} researched in {city}, {ready} research-ready. "
+            "This plan does not use them yet.",
+            companies=run.results.values("site__company").distinct().count(),
+            city=market["name"],
+            ready=ResearchRank.objects.filter(run=run, group="ready")
+            .values("result__site__company")
+            .distinct()
+            .count(),
+        )
+    elif market["discovered"] is None and (companies := _on_file(market["city"])):
+        shown["ready_note"] = say(
+            "{companies} on file in {city}, not ranked yet. This plan does not use them yet.",
+            companies=companies,
+            city=market["name"],
+        )
     return {**market, "name": say(market["name"]), **shown}
 
 
-def qualified_so_far(city: str) -> int | None:
-    """Different companies the CRM's own rule calls qualified, or None without a real run.
+def _on_file(city: str) -> int:
+    """Real companies kept for a city that nobody has ranked yet."""
+    sites = without_examples(Site.objects.filter(data_class=DataClass.RESEARCH), "site_id")
+    offices = sites.values_list("search_city", "company")
+    return len({company for place, company in offices if same_place(place, city)})
 
-    Research records only: demonstration and simulated ones never count.
-    """
+
+def _runs(city: str) -> list[CampaignRun]:
+    """The newest first. Research records only: demonstration and simulated ones never count."""
     runs = CampaignRun.objects.filter(data_class=DataClass.RESEARCH)
     runs = without_examples(runs, "results__site_ref")
-    run = next((run for run in runs if same_place(run.settings["city"], city)), None)
+    return [run for run in runs if same_place(run.settings["city"], city)]
+
+
+def qualified_so_far(city: str) -> int | None:
+    """Different companies the CRM's own rule calls qualified, or None without a real run."""
+    run = next(iter(_runs(city)), None)
     if run is None:
         return None
     return run.results.filter(qualified=True).values("site__company").distinct().count()
@@ -267,6 +298,7 @@ def _introductions(model: Model) -> dict | None:
         "companies": forecast.companies,
         "spend": forecast.costs.total(),
         "each": forecast.cost_per_lead,
+        "split": whole_euros([forecast.costs.total(x) for x in ("tools", "ads", "other")]),
         "rates": [percent(rate) for rate in referral.rates[::-1]],  # First stage first.
     }
 

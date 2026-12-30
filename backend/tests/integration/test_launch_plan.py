@@ -12,6 +12,7 @@ from django.core.management import CommandError
 from django.urls import reverse
 
 from crm.models import Campaign, CampaignRun, Company, DataClass, ScoreResult, Site
+from discovery.models import ResearchRank
 from engines.lead_engine.scoring import SiteFacts, score_site
 from planning import report, wording
 
@@ -509,3 +510,62 @@ def test_the_german_pdf_is_one_page_too(build, folder):
         pytest.skip("No Chrome here.")
     build(language="de", no_pdf=False)
     assert (folder / "launch_plan.pdf").is_file()
+
+
+def test_a_city_with_research_that_the_plan_does_not_use_says_so(campaign):
+    """82 companies were on file for Bremen, and the plan said that no research exists."""
+    values = {**campaign.as_settings(), "city": "Bremen"}
+
+    def note():
+        page, _ = report.build(report.read_json(report.ASSUMPTIONS), values, None)
+        return page["market"]["ready_note"]
+
+    assert note().startswith("No research done in Bremen")
+    company = Company.objects.create(data_class="research", company_id="weser", name="Weser GmbH")
+    site = Site.objects.create(
+        data_class="research", site_id="weser", company=company, city="Bremen", search_city="Bremen"
+    )
+    assert note() == "1 on file in Bremen, not ranked yet. This plan does not use them yet."
+    run = CampaignRun.objects.create(
+        campaign=campaign, data_class="research", settings=values, settings_hash="x"
+    )
+    store_result(run, site, 1, SiteFacts("weser"), campaign.as_settings())
+    assert note() == "1 researched in Bremen, 0 research-ready. This plan does not use them yet."
+    result = run.results.get()
+    ResearchRank.objects.create(
+        run=run,
+        result=result,
+        rank=1,
+        group="ready",
+        points=1,
+        points_by_part={},
+        tied=1,
+        persona_contact=False,
+        as_of="2026-12-30",
+    )
+    later = CampaignRun.objects.create(  # Scored again, but not put in research order.
+        campaign=campaign, data_class="research", settings=values, settings_hash="x"
+    )
+    store_result(later, site, 1, SiteFacts("weser"), campaign.as_settings())
+    assert note() == "1 researched in Bremen, 1 research-ready. This plan does not use them yet."
+
+
+def test_the_recommendation_starts_with_the_first_choice(build):
+    """The page called introductions the first choice and then recommended the base plan only."""
+    text = text_of(build()[1])
+    assert "First choice for 20." in text
+    assert "commit the base plan, then more introductions, not more ads." in text
+    assert "base plan only" not in text
+
+
+def test_the_budget_for_the_target_is_split_as_the_brief_asks(build):
+    """Tools, ads and other costs for 20 qualified leads, and not only for the planned budget."""
+    text = text_of(build()[1])
+    match = re.search(
+        r"First choice for 20\..* reach 20 for €([\d,]+).*"
+        r"That is €([\d,]+) for tools, €([\d,]+) for ads and €([\d,]+) for other costs\.",
+        text,
+    )
+    assert match
+    total, *parts = (int(number.replace(",", "")) for number in match.groups())
+    assert total == sum(parts) and all(parts)

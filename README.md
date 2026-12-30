@@ -52,7 +52,7 @@ The first start asks you to choose a user name and password. They stay on your c
 **3. Open:**
 
 - Dashboard: http://127.0.0.1:8000/dashboard/
-- Lunch calculator: http://127.0.0.1:8001/
+- Lunch calculator: http://127.0.0.1:8001/, or the public one: https://office-lunch-production.up.railway.app
 
 **4. Stop** with `Ctrl+C`. Your data is kept.
 
@@ -70,6 +70,8 @@ uv run --offline python manage.py import_research var/YOUR_RESEARCH.sqlite3
 # About 13 minutes for 60 companies
 uv run python manage.py run_city --city München
 ```
+
+The last command also switches the app to that city. To go back, click **Change city or persona** on the overview and choose Nürnberg.
 
 Small companies publish little, so `run_city` alone may find none that is ready for outreach. 19 cities are prepared in `campaigns/cities.json`.
 
@@ -96,7 +98,7 @@ The call needs speech tools and a language model of several gigabytes. They are 
 | Voice | Piper (German), macOS voice (English) | Speaking |
 | Creatives | Pillow, FFmpeg | Drawing pictures, carousels and videos |
 | Inbound | Django, plain CSS | Calculator, request form and follow-up task |
-| Hosting | Railway, Docker, gunicorn | Prepared for the calculator, not online yet |
+| Hosting | Railway, Docker, gunicorn | The public calculator, on a server in Amsterdam |
 | Tests | pytest, Playwright | Rules, and real clicks in Chrome |
 | Code quality | Ruff, Pyright, GitHub Actions | Style and type checks, and automatic tests after each push |
 

@@ -11,10 +11,17 @@ _CALL = r"(?:call|conversation|phone call|line)"
 _STAY = re.compile(
     rf"\b{_NEVER}\s(?:\w+\s){{0,2}}(?:hang up|disconnect"
     rf"|(?:end|finish|stop|cut off|leave) (?:the|this|our) {_CALL})(?: (?:yet|now|on me))*\b"
-    r"|\b(?:stay|hold|hang) on the line\b",
+    r"|\b(?:stay|hold|hang) on the line\b"
+    # "I'm not hanging up"
+    r"|\b(?:i|we)(?:'m| am|'re| are)?(?: will| wo| did)?(?:n't| not| never)(?: going to| gonna)?"
+    rf" (?:hang(?:ing)? up|(?:end|finish|leav|stopp?)(?:e|ing)? (?:the|this|our) {_CALL})\b",
     re.I,
 )
-_FILLER = re.compile(r"\b(?:please|no|wait|just|a|moment|hold on|yet|now|oh)\b", re.I)
+_FILLER = re.compile(
+    r"\b(?:please|no|wait|just|a|moment|(?:hold|hang) on|yet|now|oh"
+    r"|(?:go|carry|keep) (?:on|going|talking)|go ahead|continue)\b",
+    re.I,
+)
 _REFUSAL = re.compile(
     r"(?:\bnot|\bnever|n't)\s(?!(?:only|just|merely)\b)(?:\w+\s){0,2}interested\b"
     r"|\bno (?:\w+ )?interest\b"
@@ -69,6 +76,13 @@ _NO_CANTEEN = re.compile(
     r"(?! (?:on|at|after|before|every|during|for lunch|today|yesterday)\b)",
     re.I,
 )
+# Not beside a canteen: then the model has to weigh the two.
+_OWN_FOOD = re.compile(
+    r"^(?!.*(?:\b(?:canteen|cafeteria|restaurant|nobody|no one|never|not)\b|n't\b))"
+    r".*\b(?:bring|take|pack|eat)(?:s|ing)?"
+    r" (?:in )?(?:their|our|your|his|her) own (?:\w+ )?(?:lunch|lunches|food|meals?|sandwiches)\b",
+    re.I | re.S,
+)
 _WISH = re.compile(r"\b(?:good|interesting|great|like|love|useful|helpful|works?|suits?)\b", re.I)
 _FAREWELL = re.compile(
     r"\b(?:have a )?(?:good|great|nice) (?:day|evening|week|weekend|one)\b", re.I
@@ -82,13 +96,21 @@ _RECORDING = re.compile(
     r"|\b(?:recordings?|recorded|recorder|re-record)\b|\b(?:tape|taping|taped)\b|\btranscri\w+"
     r"|(?<!we )(?<!they )\b(?:do not|don't|never|not)\s(?:\w+\s){0,2}record\b"
     r"|\b(?:save|store|keep) (?:(?:this|the|my|our) (?:call|conversation|audio|voice|data)"
-    r"|any(?:thing| of (?:this|that|it)))\b"
+    r"|any of (?:this|that|it))\b"
+    # "Don't keep anything warm" is about lunch.
+    r"|\b(?:save|store|keep) anything\b"
+    r"(?! (?:warm|hot|cold|fresh|in (?:the|our|your) (?:fridge|freezer|kitchen))\b)"
     r"|\brecord (?:me|us|this|that|it|the|our|my|what|anything|any)\b|\brecord\W*$",
     re.I,
 )
 _OTHER_RECORD = re.compile(
     r"\b(?:track|a|on|for the|off the|world) records?\b"
-    r"|\b(?:we|they) (?:do not |don't |never )?record\b",
+    r"|\b(?:we|they) (?:do not |don't |never )?record\b"
+    # What they keep or store themselves: "We don't keep anything in the fridge".
+    r"|\b(?:i|we|they) (?:(?:do|can|could|will) not |\w+n't |cannot |never |always |only |just )?"
+    r"(?:save|store|keep)\b"
+    r"(?! (?:(?:this|the|my) (?:\w+ )?(?:call|conversation|audio|voice)|my data)\b)"
+    r"(?:(?!\b(?:you|yours?|record\w*|but|and|so|because|please)\b)[^,.;!?])*",
     re.I,
 )
 # "I need my manager's approval" is about a purchase.
@@ -97,8 +119,62 @@ _CONSENT = re.compile(
 )
 _OTHERS_CONSENT = re.compile(
     r"\bwithout my (?:consent|permission|approval)\b|\bneeds? my approval\b"
-    r"|\b(?:consent|permission|approval)\s(?:from|of|by) (?!me\b|mine\b)\w+(?: \w+)?",
+    r"|(?<!\bmy )(?<!\bour )\b(?:consent|permission|approval)"
+    r"\s(?:from|of|by) (?!me\b|mine\b)\w+(?: \w+)?"
+    r"|\b(?:(?!(?:there|that|it|here|what|let)'s)\w+'s?|his|her|their)"
+    r" (?:(?!(?:no|my|our|your)\b)\w+ )?(?:consent|permission|approval)\b",
     re.I,
+)
+_TO_THIS = r"(?: (?:to|with) (?:this|that|it|being recorded))"
+_NO_MORE = r"(?: any ?more| any longer)"
+_THE_END = r"(?=\W*(?:$|[.,;!?]|(?:now|actually|sorry|please|immediately|at once)\b))"
+_MY_YES = r"(?:agreement|consent|permission|approval|yes)"
+# Consent taken back without a word about the recording. It is the only thing agreed to so far.
+_REVOKES = re.compile(
+    # Said by the person and for now: "The landlord revoked our permission" is something else.
+    r"(?<!\bif )\b(?:i|we)(?:'d like to| would like to| want to| have to|'m| am| are|'ll| will"
+    r"| now| hereby)* (?:revoke|withdraw|retract|take back|revoking|withdrawing|retracting"
+    rf"|taking back) (?:my|our) {_MY_YES}"
+    rf"(?: to (?:this|that|it|the recording|this call|the call))?{_THE_END}"
+    rf"|\b(?:i|we)(?: (?:really|actually))? no longer (?:agree|consent){_TO_THIS}?{_THE_END}"
+    rf"|\b(?:i|we) (?:do not|don't) (?:agree|consent){_TO_THIS}?{_NO_MORE}{_TO_THIS}?{_THE_END}",
+    re.I,
+)
+# These may be about the recording or about what was said last, so it is asked.
+_MAY_REVOKE = re.compile(
+    rf"\b(?:revok|withdraw|retract|cancel|tak)\w* (?:back )?my {_MY_YES}\b"
+    r"|\b(?:i|we) (?:do not|don't|did not|didn't|never|cannot|can't)(?: \w+)?"
+    r" (?:agreed?|consent(?:ed)?)"
+    rf"{_TO_THIS}?{_THE_END}",
+    re.I,
+)
+# Beside "don't call again" this is only a reason for it.
+_UNEASY = re.compile(
+    r"\b(?:i'm|i am|we're|we are) (?:not|no longer)(?: \w+)? (?:okay|ok|fine|happy|comfortable)"
+    rf"{_TO_THIS}{_NO_MORE}?{_THE_END}",
+    re.I,
+)
+# Whose approval is meant is not clear then: "I don't give approval, my boss does."
+_OTHER_PEOPLE = re.compile(
+    r"\b(?:boss|managers?|management|council|board|landlord|team|colleagues?|directors?|owners?"
+    r"|head office)\b",
+    re.I,
+)
+# An order to delete or not to keep something, unless it plainly names a number or food.
+_MAY_DELETE = re.compile(
+    r"\b(?:delete|erase|destroy)\b[^.,;!?]*\bit\b(?!'| from (?:my|our)\b)"
+    r"|\bnothing\b[^.,;!?]* (?:should|must|may|can|shall) be (?:stored|saved|kept)\b"
+    r"|\b(?:delete|erase|destroy) (?:that|this)\b"
+    r"(?!(?: \w+){0,2} (?:number|figure|date|time|slot|appointment|order)s?\b)"
+    r"|(?<!\bi )(?<!\bwe )(?<!\bthey )\b(?:do not|don't|never) (?:save|store|keep) anything\b"
+    r"(?! (?:warm|hot|cold|fresh|in (?:the|our|your) (?:fridge|freezer|kitchen))\b)",
+    re.I,
+)
+_YOU_MAY_NOT = re.compile(
+    r"\b(?:don't|do not|you (?:can't|cannot|may not|must not|mustn't))\b", re.I
+)
+_CHANGED_MIND = re.compile(
+    r"\b(?:i|we)(?: have|'ve)? changed (?:my|our) minds?(?: about (?:this|that|it))?\b", re.I
 )
 _MICROPHONE = r"\b(?:microphones?|mics?|mikes?)\b"
 _MICROPHONE_OFF = re.compile(
@@ -164,7 +240,11 @@ _OBJECTS = re.compile(
 )
 _POINTS = re.compile(r"\b(?:that|this|it|you)\b", re.I)
 _DELETE_ALL = re.compile(
-    r"\b(?:delete|erase|destroy)\b[^.!?]*\b(?:everything|all|that|this|it|data|what (?:i|we))\b",
+    r"\b(?:delete|erase|destroy)(?: it\b(?!'| from (?:my|our)\b)|\b[^.!?]*"
+    r"\b(?:(?:everything|all|data|what (?:i|we))\b"
+    # "Delete that last number" names something else.
+    rf"|(?:that|this)(?:{_THE_END}|(?= (?:again|at once|immediately|right|for|if|and)\b)"
+    r"|(?= (?:whole )?(?:call|conversation|audio|voice)\b))))",
     re.I,
 )
 # "Yes, just a second" asks for time and agrees to nothing yet.
@@ -347,6 +427,11 @@ def is_refusal(text: str) -> bool:
     return bool(_REFUSAL.search(text)) and not _DOUBLE_NEGATIVE.search(text)
 
 
+def brings_own_food(text: str) -> bool:
+    """ "Everybody brings their own lunch". The model hears a canteen in it."""
+    return bool(_OWN_FOOD.search(_plain(text)))
+
+
 def has_no_canteen(text: str) -> bool:
     """ "We have no canteen any more". The model hears a canteen in it."""
     return bool(_NO_CANTEEN.search(_plain(text)))
@@ -378,12 +463,20 @@ def _bare(part: str) -> bool:
     return bool(_REFUSES.fullmatch(words) or _OBJECTS.fullmatch(words))
 
 
+def _maybe_others(text: str) -> bool:
+    """Speaks of an approval, not of the recording itself, and also of other people."""
+    itself = _RECORDING.search(text) or _DELETE_ALL.search(text)
+    return bool(_OTHER_PEOPLE.search(text)) and not itself
+
+
 def withdraws_recording(text: str) -> bool:
     """A clear wish to end the recording or to take the consent back."""
     text = _NO_OBJECTION.sub(" ", _NOT_A_NO.sub(" ", _THEIR_DATA.sub(" ", _plain(text))))
+    if _REVOKES.search(text):
+        return True
     if _MICROPHONE_OFF.search(text):
         return not _KEEP_ON.search(text) and not _ABOUT_THE_PAST.search(text)
-    if not _mentions_recording(text):
+    if not _mentions_recording(text) or _maybe_others(text):
         return False
     for part, here, about in _parts(text):
         ends = bool(_STOPS_IT.search(part))
@@ -405,11 +498,30 @@ def _objects_to_something(text: str) -> bool:
     )
 
 
+def _may_revoke(text: str) -> bool:
+    """ "I changed my mind" alone. With "Tuesday is better" it is about something else."""
+    if _MAY_REVOKE.search(text) or _MAY_DELETE.search(text):
+        return True
+    if _UNEASY.search(text) and not is_refusal(text):
+        return True
+    if not _CHANGED_MIND.search(text):
+        return False
+    return all(
+        _bare(part)
+        or len(re.findall(r"\w+", _FILLER.sub(" ", part))) <= 1
+        or _YOU_MAY_NOT.search(part)
+        or _STOPS_IT.search(part)
+        for part in _PART.split(_CHANGED_MIND.sub(" ", text))
+    )
+
+
 def doubts_recording(text: str) -> bool:
     """Speaks about the recording without agreeing to it and without clearly ending it."""
     text = _plain(text)
     if withdraws_recording(text):
         return False
+    if _may_revoke(text):
+        return True
     if _mentions_recording(text) and _objects_to_something(_NOT_A_NO.sub(" ", text)):
         return True
     # A polite "okay" beside it does not count: only a sentence that approves of it as a whole.
@@ -544,6 +656,7 @@ _PLACES = Places(
         r" (?:(?!(?:in|at|on|and|or|of|from|to|per|for|across|over)\b)\w+ )?"
         r"(?:offices|sites|locations|branches|buildings|floors|stor(?:e?y|ies|eys)|rooms|canteens"
         r"|kitchens|departments|teams|companies|meals|lunches|dishes|menus|orders|shifts"
+        r"|caterers|suppliers|providers|restaurants|delivery services|snack bars|bakeries"
         r"|(?:square |kilo)?met(?:er|re)s)\b"
     ),
     away=re.compile(_NOT_IN_BETWEEN + _AT_HOME),

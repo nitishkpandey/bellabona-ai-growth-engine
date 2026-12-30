@@ -174,6 +174,11 @@ def _without_canteen(meant: Understanding) -> Understanding:
     return replace(meant, intents=meant.intents - {"has_canteen"} | {"answer"}, lunch=lunch)
 
 
+def _own_food(meant: Understanding) -> Understanding:
+    """The model takes "everybody brings their own lunch" for a canteen."""
+    return replace(meant, intents=meant.intents - {"has_canteen"} | {"answer"}, lunch="own_food")
+
+
 def _acknowledge(state: State, script: Script, meant: Understanding) -> list[str]:
     """Answer objections and questions. A repeated objection gets a shorter answer."""
     parts = []
@@ -277,6 +282,8 @@ def respond(
         withdrawn and script.rules.refuses_recording(text)
     ):
         return _end(state, script, "consent_withdrawn")
+    # Judged before the wish to stay is cut out, because that may take the reason with it.
+    unsure = script.rules.doubts_recording(text)
     rest = script.rules.after_wish_to_stay(text)
     if rest is not None:
         if state.stage == "refusal":
@@ -286,6 +293,10 @@ def respond(
         if state.paused:  # The yes in "Yes, please stay on the line" is about the call.
             return _asked_about_recording(state, script, rest, heard_yes=False)
         text = rest
+        # "Don't hang up and stop recording" may mean neither or only the first, so it is asked.
+        unsure = unsure or any(
+            rule(rest) for rule in (script.rules.withdraws_recording, script.rules.doubts_recording)
+        )
         meant = meant and replace(meant, intents=meant.intents - {"refuse"} | {"unclear"})
     if state.paused and text.strip():
         return _asked_about_recording(
@@ -293,16 +304,17 @@ def respond(
         )
     if script.rules.is_refusal(text):
         # Whoever leaves and also doubts the recording has not agreed to keeping it.
-        unsure = script.rules.doubts_recording(text)
         return _end(state, script, "consent_withdrawn" if unsure else "refused")
     guessed = withdrawn and not script.rules.agrees_to_recording(text)
-    if guessed or script.rules.doubts_recording(text):
+    if guessed or unsure:
         state.paused, state.misses = True, 0  # Earlier misunderstandings are not about this.
         return script.ask(state)
     if not text.strip():
         return _missed(state, script, "unclear")
     if meant and script.rules.has_no_canteen(text):
         meant = _without_canteen(meant)
+    if meant and "has_canteen" in meant.intents and script.rules.brings_own_food(text):
+        meant = _own_food(meant)
     if state.stage == "refusal":
         # Ending is always safe, so only a clear wish to go on continues the call.
         lost = meant is None and not script.rules.is_no(text)

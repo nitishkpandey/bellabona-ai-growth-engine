@@ -154,7 +154,9 @@ class Command(BaseCommand):
             help="Most companies to research. Reading stops earlier once enough are ready.",
         )
         parser.add_argument("--seed", type=int, default=20261227)
-        parser.add_argument("--limit", type=int, default=10, help="Employers to draft for.")
+        parser.add_argument(
+            "--limit", type=int, default=10, help="Stop reading once so many are ready for drafts."
+        )
         parser.add_argument("--extra-pages", type=int, default=7, choices=range(1, 16))
 
     def handle(self, *args, **options):
@@ -249,7 +251,11 @@ class Command(BaseCommand):
                 saved = save_research(campaign, {}, rows, today)
                 batch = Batch(limit, campaign.persona, estimated=True)
                 if saved.run.results.exists():
-                    batch = create_sequences(saved.run, limit, include_unverified=True)
+                    # For each employer that is ready, as "Rank and draft" does. The limit only
+                    # says how many are enough to stop reading.
+                    everyone = max(limit, saved.run.results.count())
+                    batch = create_sequences(saved.run, everyone, include_unverified=True)
+                    batch.wanted = limit
                 self._write(folder, raw, rows, batch, _report(run, rows, batch, refused))
                 if unread and options["city"]:
                     raise CommandError(problem)
@@ -287,8 +293,8 @@ class Command(BaseCommand):
             f"No known contact for {batch.persona}: {report['no_known_contact_for_persona']}"
         )
         self.stdout.write(
-            f"Drafts: {drafts['messages']} for {drafts['employers']} of {drafts['wanted']} "
-            f"employers. Shortfall: {drafts['shortfall']}. Nothing was sent."
+            f"Drafts: {drafts['messages']} for {drafts['employers']} employers, at least "
+            f"{drafts['wanted']} wanted. Shortfall: {drafts['shortfall']}. Nothing was sent."
         )
         for problem in report["facts_not_used"]:
             self.stdout.write(f"Fact not used: {problem}")

@@ -1,6 +1,6 @@
 # Hosting the business case page
 
-Status: tested in the same container on a local computer. Nothing is hosted yet. Publishing needs Nitish's approval.
+Status: online since 30 December 2026 at <https://office-lunch-production.up.railway.app>, on Railway's 30-day trial. For invented test data only, until step 9 below is done.
 
 ```text
  Visitor ──HTTPS──> Hosting provider ──> gunicorn, one process ──> SQLite file on a disk

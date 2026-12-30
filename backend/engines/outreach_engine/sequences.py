@@ -62,7 +62,7 @@ class Batch:
 
     @property
     def shortfall(self) -> int:
-        return self.wanted - len(self.sequences)
+        return max(self.wanted - len(self.sequences), 0)
 
     @property
     def drafts(self) -> list[Draft]:

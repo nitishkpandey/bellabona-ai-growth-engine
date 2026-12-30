@@ -7,7 +7,7 @@ interface Props {
   forecast: Campaign["forecast"];
 }
 
-/** The open work of the other engines in numbers, over all campaigns. */
+/** The open work of the other engines in numbers. The drafts are those that the link opens. */
 export function Engines({ engines, forecast }: Props) {
   if (engines.length === 0 && !forecast) return null;
   return (

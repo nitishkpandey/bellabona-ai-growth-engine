@@ -62,6 +62,7 @@ from planning.overview import (
 )
 
 from .leads import find_out, why
+from .outreach import newest_run
 from .staff import answers, frame, staff_reads
 
 
@@ -73,7 +74,10 @@ def overview(request: HttpRequest) -> JsonResponse:
             **frame(user),
             "may_see_campaigns": may_see_campaigns(user),
             "campaigns": [_campaign(campaign, user) for campaign in visible_campaigns(user)],
-            "engines": [_engine(card) for card in engine_cards(user)],
+            "engines": [
+                _engine(card)
+                for card in engine_cards(user, newest_run() if may_see_drafts(user) else None)
+            ],
         }
     )
 

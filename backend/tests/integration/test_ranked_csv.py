@@ -191,3 +191,12 @@ def test_the_overview_says_in_a_few_words_what_to_find_out(run, admin_client):
     admin_client.cookies["lang"] = "de"
     (campaign,) = admin_client.get("/api/v1/overview/").json()["campaigns"]
     assert campaign["employers"][0]["open"] == ["Kantine", "Kaufsignal"]
+
+
+def test_every_company_comes_with_its_website(run):
+    """The brief asks for it. A place without one says so."""
+    ids = list(run.results.order_by("site_ref").values_list("site_ref", flat=True))
+    Candidate.objects.filter(candidate_id=ids[0]).update(website="https://ahorn.example")
+    Candidate.objects.exclude(candidate_id=ids[0]).update(website="")
+    found = {row["site_id"]: row["website"] for row in rows_of(run_to_csv(run))}
+    assert found == {ids[0]: "https://ahorn.example", ids[1]: "unknown", ids[2]: "unknown"}

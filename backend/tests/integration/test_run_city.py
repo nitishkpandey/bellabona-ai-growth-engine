@@ -492,3 +492,11 @@ def test_a_hand_picked_company_is_not_named_in_the_log(many, tmp_path, caplog):
     log = "\n".join(record.getMessage() for record in caplog.records)
     assert "Not read: hand-picked company 1: HTTP 404" in log
     assert "alpha" not in log.lower()
+
+
+def test_every_ready_company_gets_its_drafts(many, monkeypatch):
+    """Otherwise a new run for a researched city would show fewer drafts than the one before."""
+    many(sample=2)
+    monkeypatch.setattr(run_city, "STEP", 1)
+    _, report = many(sample=2, limit=1, folder="again")
+    assert report["drafts"] == {"wanted": 1, "employers": 2, "shortfall": 0, "messages": 12}

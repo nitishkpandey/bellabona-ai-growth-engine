@@ -9,7 +9,8 @@ POST /api/v1/outreach/<draft>/review/   decision=approve or reject, seen=<the dr
 The list can be narrowed with ?campaign= ?city= ?persona= ?run= and ?employer= (the number of
 its office). With ?run= it holds all drafts that this run used, in its saved order with "rank",
 and "without_drafts" says why one of its first ten has none. "choices" then names the newest run
-with drafts for each persona in the same city. ?run=newest is the newest run with drafts.
+with drafts for each persona in the same city. ?run=newest is the newest run with drafts for the
+city and persona of the campaign. If its city has none, "instead_of" names that city.
 
 A review needs a CSRF token and the rights to change and to review drafts. It is refused with 409
 if the text changed since "seen", because a decision only counts for the text that was on screen,
@@ -34,7 +35,7 @@ from django.urls import reverse
 from crm.coverage import same_place
 from crm.examples import without_examples
 from crm.language import is_german, t, word
-from crm.models import CampaignRun, Evidence, ScoreResult
+from crm.models import Campaign, CampaignRun, Evidence, ScoreResult
 from crm.safety import EXAMPLE
 from discovery.models import ResearchRank
 from engines.lead_engine.scoring import EXCLUDE
@@ -43,6 +44,7 @@ from engines.outreach_engine.personalisation import fact_status
 from engines.outreach_engine.sequences import in_english, is_same_employer
 from outreach.admin import DraftForm
 from outreach.models import Draft
+from planning.overview import may_see_campaigns
 
 from .leads import best_ranks
 from .staff import frame, may, shown_name, staff_reads, staff_writes, web_link
@@ -90,6 +92,9 @@ def drafts(request: HttpRequest) -> JsonResponse:
             "sequences": [_sequence(group, ranked) for group in sequences[:MOST]],
             "without_drafts": _without_drafts(run) if run and ranked and whole else [],
             "choices": _choices(run) if run and whole else [],
+            "instead_of": _instead_of(run)
+            if request.GET.get("run") == NEWEST and may_see_campaigns(request.user)
+            else None,
         }
     )
 
@@ -196,7 +201,7 @@ def _missing() -> JsonResponse:
 
 
 def _narrowed(request: HttpRequest) -> QuerySet[Draft]:
-    """ValueError for a number or run that cannot exist."""
+    """ValueError for a number that cannot exist."""
     asked, found = request.GET, Draft.objects.all()
     if campaign := asked.get("campaign"):
         found = found.filter(result__run__campaign=_number(campaign))
@@ -215,10 +220,38 @@ def _narrowed(request: HttpRequest) -> QuerySet[Draft]:
 
 
 def _run(request: HttpRequest) -> CampaignRun | None:
+    """ValueError for a run that does not exist. Leaving it out would show the drafts of all."""
     asked = request.GET.get("run")
+    if not asked:
+        return None
     if asked == NEWEST:
-        return _runs_with_drafts().first()
-    return CampaignRun.objects.filter(pk=UUID(asked)).first() if asked else None
+        return newest_run()
+    if run := CampaignRun.objects.filter(pk=UUID(asked)).first():
+        return run
+    raise ValueError(asked)
+
+
+def _fits(run: CampaignRun, campaign: Campaign) -> tuple[bool, bool]:
+    here = same_place(run.settings["city"], campaign.city)
+    return here, here and run.settings["persona"] == campaign.persona
+
+
+def newest_run() -> CampaignRun | None:
+    """The run the page opens with. Best is the city and persona of a campaign, then its city."""
+    runs, campaigns = list(_runs_with_drafts()), list(Campaign.objects.all())
+
+    def fit(run: CampaignRun) -> tuple[bool, bool]:
+        return max((_fits(run, campaign) for campaign in campaigns), default=(False, False))
+
+    return max(runs, key=fit, default=None)  # Among equals the first, which is the newest.
+
+
+def _instead_of(run: CampaignRun | None) -> str | None:
+    """The city of the campaign, if only another city has drafts."""
+    campaign = Campaign.objects.first()
+    if not run or not campaign or any(_fits(run, item)[0] for item in Campaign.objects.all()):
+        return None
+    return campaign.city
 
 
 def _runs_with_drafts() -> QuerySet[CampaignRun]:
