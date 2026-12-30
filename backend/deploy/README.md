@@ -96,14 +96,15 @@ curl http://127.0.0.1:8002/health/   # any other page redirects to HTTPS
 
 ## Collect leads into the private CRM
 
-From `backend/` on your computer, with the [Railway CLI](https://docs.railway.com/cli) signed in and linked to the project. Run `railway ssh keys add` once before, and open the page first if it may be asleep:
+From `backend/` on your computer, with the [Railway CLI](https://docs.railway.com/cli) signed in and linked to the project. Once before, make a key only for this and register it: `ssh-keygen -t ed25519 -f ~/.ssh/railway-office-lunch`, then `railway ssh keys add --key ~/.ssh/railway-office-lunch.pub`. Replace `office-lunch` with the name of your service, and open the page first if it may be asleep:
 
 ```sh
-railway ssh -- "cd /app/backend && .venv/bin/python manage.py export_leads --settings config.public_settings" \
+railway ssh --service office-lunch -i ~/.ssh/railway-office-lunch -- \
+  "cd /app/backend && .venv/bin/python manage.py export_leads --settings config.public_settings" < /dev/null \
   | uv run --offline python manage.py import_leads
 ```
 
-It can be repeated. Leads already in the CRM keep their edits and task status. Collect more often than `PUBLIC_KEEP_DAYS`. Nothing is written to a file on the way. An empty or cut-off transfer stops with an error. On Render the same command runs over the SSH address in the Connect menu, in `/opt/render/project/src/backend`.
+It can be repeated. Leads already in the CRM keep their edits and task status. Collect more often than `PUBLIC_KEEP_DAYS`. Nothing is written to a file on the way. An empty or cut-off transfer stops with an error. The first connection asks whether you trust the server, because Railway publishes no fingerprint. If the key changes later, stop and find out why. On Render the same command runs over the SSH address in the Connect menu, in `/opt/render/project/src/backend`.
 
 For a spreadsheet: `uv run --offline python manage.py export_leads --csv > var/leads.csv`. Run this in the CRM, not on the server. Cells that a spreadsheet would calculate get an apostrophe.
 
