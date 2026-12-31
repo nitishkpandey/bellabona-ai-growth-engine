@@ -1,5 +1,6 @@
 import { savedAt, t } from "../../language";
 import type { Call } from "./api";
+import { Recording } from "./Recording";
 
 export function CallTable({ calls, caption }: { calls: Call[]; caption: string }) {
   return (
@@ -50,6 +51,7 @@ export function CallTable({ calls, caption }: { calls: Call[]; caption: string }
               ) : (
                 t("No summary yet")
               )}
+              {call.recording && <Recording url={call.recording} call={call.id} />}
             </td>
           </tr>
         ))}

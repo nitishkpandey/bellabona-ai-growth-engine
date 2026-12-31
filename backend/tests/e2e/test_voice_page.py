@@ -233,6 +233,40 @@ navigator.mediaDevices.getUserMedia = (wanted) => {
 """
 
 
+def test_a_finished_call_can_be_played_until_it_is_deleted(page, call):  # noqa: F811
+    agree(page)
+    assert not page.is_visible("#player")
+    page.click("#stop")
+    page.wait_for_selector("#player:visible")  # Without a reload.
+    (voice.recording_folder(call) / "call.wav").write_bytes(recording(30))
+    page.reload()
+    page.wait_for_function("document.getElementById('player').duration === 30")
+    page.evaluate("document.getElementById('player').play()")
+    page.wait_for_function("document.getElementById('player').currentTime > 0")
+    page.evaluate("document.getElementById('player').currentTime = 20")
+    page.wait_for_function("document.getElementById('player').currentTime > 20")
+    page.click("#delete")
+    page.wait_for_selector("#recording", state="hidden")
+    assert page.evaluate("document.getElementById('player').paused")
+    assert page.get_attribute("#player", "src") is None
+    page.reload()
+    assert not page.is_visible("#player")
+    assert not voice.recording_folder(call).exists()
+
+
+def test_the_player_goes_on_when_the_same_result_arrives_again(page, call):  # noqa: F811
+    agree(page)
+    page.click("#stop")
+    page.wait_for_selector("#player:visible")
+    (voice.recording_folder(call) / "call.wav").write_bytes(recording(30))
+    page.reload()
+    page.wait_for_function("document.getElementById('player').duration === 30")
+    page.evaluate("document.getElementById('player').currentTime = 20")
+    page.evaluate("showRecording(document.getElementById('player').getAttribute('src'))")
+    page.wait_for_timeout(300)
+    assert page.evaluate("document.getElementById('player').currentTime") == 20
+
+
 def test_a_dismissed_question_after_the_stop_does_not_bring_the_call_back(page, call):  # noqa: F811
     agree(page)
     page.reload()

@@ -95,6 +95,7 @@ details { margin: .5rem 0 1rem; }
 summary { cursor: pointer; min-height: 44px; padding: .6rem 0; font-weight: 600; color: var(--brand-600); }
 td details, th details { margin: 0; font-weight: 400; }
 td summary, th summary { font-size: .9375rem; }
+td audio { display: block; width: 100%; min-width: 15rem; }
 .address { overflow-wrap: anywhere; }
 .checks b { font-weight: 600; }
 .original { font-size: .9375rem; color: var(--muted); }

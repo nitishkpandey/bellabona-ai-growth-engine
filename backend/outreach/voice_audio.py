@@ -15,6 +15,12 @@ logger = logging.getLogger(__name__)
 WHOLE_CALL = "call.wav"
 
 
+def finished_recording(call: VoiceCall) -> Path | None:
+    """The file to listen to: only after the call, and only while the consent stands."""
+    path = voice.recording_folder(call) / WHOLE_CALL
+    return path if call.ended_at and call.may_have_recording and path.is_file() else None
+
+
 @dataclass(frozen=True)
 class SpokenReply:
     reply: voice.Reply
@@ -60,10 +66,16 @@ def _finish(call: VoiceCall) -> None:
     folder = voice.recording_folder(call)
     pieces = sorted(folder.glob("turn-*.wav"))
     if pieces:
+        joined = folder / "joined.wav"
         try:
-            speech.join(pieces, folder / WHOLE_CALL)
+            speech.join(pieces, joined)
+            joined.replace(folder / WHOLE_CALL)  # Never offered half-written.
         except speech.SpeechProblem:
+            joined.unlink(missing_ok=True)
             logger.warning("Call %s was saved, but its recording stays in pieces.", call.pk)
+            return
+        except FileNotFoundError:
+            logger.info("Call %s: the recording was deleted while it was joined.", call.pk)
             return
         for piece in pieces:
             piece.unlink()

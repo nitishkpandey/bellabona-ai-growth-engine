@@ -254,6 +254,20 @@ def test_the_voice_page_starts_a_call_in_the_chosen_language(outreach):
     outreach.page.wait_for_url("**/talk/")
 
 
+def test_a_recording_that_is_gone_says_so(outreach):
+    answer = outreach.page.request.get(f"{API}voice/").json()
+    call = {"id": 7, "company": "Acme Office", "practises": None, "language": "en"}
+    call |= {"outcome": "Refused", "next_action": "None", "summary": "", "booked_for": None}
+    call |= {"created_at": "2026-12-30T10:00:00Z", "links": {"talk": None}}
+    gone = call | {"id": 8, "recording": "/admin/outreach/voicecall/999999/talk/recording/"}
+    answer |= {"total": 2, "calls": [gone, call | {"recording": None}]}
+    outreach.page.route(f"{API}voice/", lambda route: route.fulfill(body=json.dumps(answer)))
+    outreach.open("voice/")
+    assert outreach.page.locator("audio").count() == 0  # Nothing is loaded before the click.
+    outreach.page.get_by_role("button", name="Play the recording").click()  # Only one has it.
+    outreach.page.get_by_text("The recording cannot be played.").wait_for()
+
+
 @pytest.mark.parametrize("width", [320, 390, 1360])
 def test_nothing_is_cut_off_at_any_width(outreach, width):
     outreach.page.set_viewport_size({"width": width, "height": 800})

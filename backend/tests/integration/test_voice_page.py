@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from django.conf import settings as project
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Permission, User
 from django.core.management import CommandError
 from django.urls import reverse
 
@@ -460,3 +460,143 @@ def test_a_deletion_while_the_reply_is_spoken_leaves_nothing(admin_client, call,
     monkeypatch.setattr(speech, "say", slow)
     assert send(admin_client, call, 1).status_code == 200
     assert not voice.recording_folder(call).exists()
+
+
+def held(client, call):
+    """A call with consent and one statement, ended by the button."""
+    client.post(url(call, "consent"), {"agreed": "yes"})
+    send(client, call, 1)
+    return client.post(url(call, "stop")).json()
+
+
+def sound_of(call):
+    return (voice.recording_folder(call) / "call.wav").read_bytes()
+
+
+def listed(client, call):
+    calls = client.get("/api/v1/voice/").json()["calls"]
+    return next(c for c in calls if c["id"] == call.pk)["recording"]
+
+
+def test_a_finished_call_can_be_heard(admin_client, call):
+    path = url(call, "recording")
+    assert held(admin_client, call)["recording"] == path == listed(admin_client, call)
+    answer = admin_client.get(path)
+    assert (answer.status_code, answer["Content-Type"]) == (200, "audio/wav")
+    assert b"".join(answer) == sound_of(call)
+    assert "no-store" in answer["Cache-Control"]
+    assert f'src="{path}"' in admin_client.get(url(call, "talk")).content.decode()
+
+
+@pytest.mark.parametrize(
+    ("asked", "start", "end"),
+    [("bytes=0-", 0, None), ("bytes=100-199", 100, 200), ("bytes=100-99999999", 100, None)],
+)
+def test_the_player_can_jump_to_a_place(admin_client, call, asked, start, end):
+    held(admin_client, call)
+    whole = sound_of(call)
+    answer = admin_client.get(url(call, "recording"), headers={"range": asked})
+    assert (answer.status_code, b"".join(answer)) == (206, whole[start:end])
+    last = (end or len(whole)) - 1
+    assert answer["Content-Range"] == f"bytes {start}-{last}/{len(whole)}"
+    assert answer["Content-Length"] == str(last - start + 1)
+
+
+def test_a_place_after_the_end_is_refused(admin_client, call):
+    held(admin_client, call)
+    size = len(sound_of(call))
+    answer = admin_client.get(url(call, "recording"), headers={"range": f"bytes={size}-"})
+    assert (answer.status_code, answer["Content-Range"]) == (416, f"bytes */{size}")
+
+
+@pytest.mark.parametrize(
+    "asked", ["bytes=-5", "bytes=9-3", "bytes=0-1,4-5", "lines=1-2", "bytes=²-"]
+)
+def test_any_other_range_gets_the_whole_call(admin_client, call, asked):
+    held(admin_client, call)
+    answer = admin_client.get(url(call, "recording"), headers={"range": asked})
+    assert (answer.status_code, b"".join(answer)) == (200, sound_of(call))
+
+
+def test_a_place_with_far_too_many_digits_is_no_error(admin_client, call):
+    held(admin_client, call)
+    asked = {"range": f"bytes={'9' * 5000}-"}
+    assert admin_client.get(url(call, "recording"), headers=asked).status_code == 200
+
+
+def test_a_half_written_recording_is_never_offered(admin_client, call, monkeypatch):
+    def full_disk(pieces, target):
+        target.write_bytes(recording()[:100])
+        raise speech.SpeechProblem("No space left.")
+
+    monkeypatch.setattr(speech, "join", full_disk)
+    assert held(admin_client, call)["recording"] == ""
+    assert admin_client.get(url(call, "recording")).status_code == 404
+    assert "turn-001-a.wav" in files(call) and "call.wav" not in files(call)
+
+
+def test_a_deletion_while_the_recording_is_joined_leaves_nothing(admin_client, call, monkeypatch):
+    join = speech.join
+
+    def slow(pieces, target):
+        join(pieces, target)
+        voice.withdraw(call)
+
+    monkeypatch.setattr(speech, "join", slow)
+    assert held(admin_client, call)["recording"] == ""
+    assert not voice.recording_folder(call).exists()
+
+
+def test_a_call_that_is_still_open_cannot_be_heard(admin_client, call):
+    assert admin_client.get(url(call, "recording")).status_code == 404
+    data = admin_client.post(url(call, "consent"), {"agreed": "yes"}).json()
+    assert data["recording"] == ""
+    # Even if a file lay there already.
+    (voice.recording_folder(call) / "call.wav").write_bytes(recording())
+    assert admin_client.get(url(call, "recording")).status_code == 404
+    assert listed(admin_client, call) is None
+
+
+def test_without_consent_there_is_nothing_to_hear(admin_client, call):
+    assert admin_client.post(url(call, "consent"), {"agreed": "no"}).json()["recording"] == ""
+    assert admin_client.get(url(call, "recording")).status_code == 404
+    assert listed(admin_client, call) is None
+    page = admin_client.get(url(call, "talk")).content.decode()
+    assert '<div id="recording" hidden>' in page and url(call, "recording") not in page
+
+
+def test_a_deleted_recording_cannot_be_heard(admin_client, call):
+    held(admin_client, call)
+    assert admin_client.post(url(call, "stop"), {"delete": "yes"}).json()["recording"] == ""
+    assert files(call) == []
+    assert admin_client.get(url(call, "recording")).status_code == 404
+    assert listed(admin_client, call) is None
+
+
+def test_withdrawn_consent_counts_even_if_the_file_is_still_there(admin_client, call):
+    held(admin_client, call)
+    call.refresh_from_db()
+    call.outcome = "consent_withdrawn"
+    call.save()
+    assert files(call) == ["call.wav", "transcript.jsonl"]
+    assert admin_client.get(url(call, "recording")).status_code == 404
+    assert listed(admin_client, call) is None
+
+
+def test_a_call_whose_file_is_missing_offers_no_player(admin_client, call):
+    held(admin_client, call)
+    (voice.recording_folder(call) / "call.wav").unlink()
+    assert admin_client.get(url(call, "recording")).status_code == 404
+    assert listed(admin_client, call) is None
+
+
+def test_only_those_who_may_hold_calls_may_hear_them(admin_client, client, call):
+    held(admin_client, call)
+    path = url(call, "recording")
+    assert "/admin/login/" in client.get(path)["Location"]
+    viewer = User.objects.create_user("viewer", is_staff=True)
+    viewer.user_permissions.set(Permission.objects.filter(codename="view_voicecall"))
+    client.force_login(viewer)
+    assert client.get(path).status_code == 403
+    assert listed(client, call) is None
+    assert admin_client.post(path).status_code == 405

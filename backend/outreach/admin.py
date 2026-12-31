@@ -300,6 +300,7 @@ class VoiceCallAdmin(admin.ModelAdmin):
             ("turn/<int:number>/", voice_views.turn, "turn"),
             ("stop/", voice_views.stop, "stop"),
             ("status/", voice_views.status, "status"),
+            ("recording/", voice_views.recording, "recording"),
         ]
         return [
             path(

@@ -41,7 +41,7 @@ The speech tools and the language model run on one computer. No statement leaves
 
 ## Known limits
 
-- The voice agent was tested with synthetic voices and the real local models. A real person at a microphone is still to be tested.
+- The voice agent was tested with synthetic voices and the real local models, and by Nitish speaking as the prospect. Other speakers, accents and noisy rooms are still to be tested.
 - English calls need macOS, because they use its built-in voice.
 - No researched company is a qualified lead yet. That needs a confirmed fit, a verified buyer and real interest.
 - The automatic text check misses many false claims. A person must read every ad before its release.

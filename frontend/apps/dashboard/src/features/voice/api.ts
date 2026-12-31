@@ -12,6 +12,8 @@ export interface Call {
   summary: string;
   created_at: string;
   booked_for: string | null;
+  /** Where a finished call can be heard. Null if there is no sound, or this person may not. */
+  recording: string | null;
   links: { talk: string | null };
 }
 

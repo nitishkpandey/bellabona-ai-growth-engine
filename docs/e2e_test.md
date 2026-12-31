@@ -68,8 +68,8 @@ voice agent (Voice): a practice call with an invented company. It changes no lea
 2. "Start the call". The agent says that it is an AI and asks whether it may record. The browser asks for the microphone only after you agree.
 3. Click "Yes, I agree to the recording". Then answer aloud its questions as an office manager: how many people eat lunch there, how lunch works today, whether you decide.
 4. Accept one of the offered times. Expect a summary, "Simulated booking" and "Prepare the simulated presentation". No calendar entry exists.
-5. Go back to Voice. The call is at the top of the list with the same result.
-6. Open the call again and choose "Delete the recording and any booking". Expect "Consent withdrawn, recording deleted" in the list. Taking back the consent also cancels the simulated booking.
+5. Go back to Voice. The call is at the top of the list with the same result. Click "Play the recording" and hear both voices. Only a finished call with consent has this button.
+6. Open the call again and choose "Delete the recording and any booking". Expect "Consent withdrawn, recording deleted" in the list, and no button to play it. Taking back the consent also cancels the simulated booking.
 7. Start again with Deutsch. The page, the voice and the summary are now German. Click "Nein, nicht aufzeichnen". Expect that the call ends and nothing is recorded.
 8. Leads, open the newest run and a company marked Research-ready. Choose a language and click "Practise the call for ...". The call page names that company as "Practice for". End the call. Expect the result, next step and summary on the company's page, while its place, score and "A qualified lead? No" stay the same.
 

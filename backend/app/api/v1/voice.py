@@ -2,7 +2,8 @@
 
 A call itself runs on its own page, outreach/voice_views.py. "start" names the address that
 makes a new call from a POST with "language" (de or en), and is empty for a person who may not
-talk. 401 without a login, 403 without the right to see calls.
+talk. "recording" is the sound of a finished call, for a person who may talk, and null without
+one. 401 without a login, 403 without the right to see calls.
 """
 
 from django.http import HttpRequest, JsonResponse
@@ -12,7 +13,7 @@ from crm.language import is_german, t
 from crm.models import Campaign
 from engines.outreach_engine.voice import language_of, summary_in
 from outreach.models import VoiceCall
-from outreach.voice_views import may_see_employer, may_talk
+from outreach.voice_views import may_see_employer, may_talk, recording_url
 
 from .staff import frame, may, staff_reads
 
@@ -62,6 +63,7 @@ def call_facts(call: VoiceCall, user) -> dict:
         "summary": summary_in(call, "de") if is_german() else call.summary,
         "created_at": call.created_at.isoformat(),
         "booked_for": booking.starts_at.isoformat() if booking else None,
+        "recording": (recording_url(call) or None) if can_open else None,
         "links": {
             "talk": reverse("admin:outreach_voicecall_talk", args=[call.pk]) if can_open else None,
         },

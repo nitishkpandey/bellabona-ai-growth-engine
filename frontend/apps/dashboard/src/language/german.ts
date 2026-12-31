@@ -269,6 +269,10 @@ export const german = {
   "Open the call page": "Gesprächsseite öffnen",
   "Read the summary": "Zusammenfassung lesen",
   "No summary yet": "Noch keine Zusammenfassung",
+  "Play the recording": "Aufnahme anhören",
+  "Recording of call {number}": "Aufnahme von Gespräch {number}",
+  "The recording cannot be played. It may have been deleted.":
+    "Die Aufnahme lässt sich nicht abspielen. Vielleicht wurde sie gelöscht.",
 
   // Creatives
   "Finished ads. A person reads each one before it is released. No ad is published from here.":

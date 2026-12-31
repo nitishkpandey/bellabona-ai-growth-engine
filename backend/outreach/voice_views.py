@@ -2,6 +2,7 @@
 
 import base64
 import json
+import re
 from pathlib import Path
 
 from django.contrib import messages
@@ -9,6 +10,7 @@ from django.contrib.auth.models import PermissionsMixin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
@@ -61,6 +63,13 @@ def _sound(data: bytes | None) -> str | None:
     return base64.b64encode(data).decode() if data else None
 
 
+def recording_url(call: VoiceCall) -> str:
+    """Where the finished call can be heard. Empty if there is nothing to hear."""
+    if not voice_audio.finished_recording(call):
+        return ""
+    return reverse("admin:outreach_voicecall_recording", args=[call.pk])
+
+
 def _result(call: VoiceCall) -> dict:
     """What came out and what is next, in the language of the call. Empty while it is open."""
     words, ended = _words(call), bool(call.ended_at)
@@ -68,6 +77,7 @@ def _result(call: VoiceCall) -> dict:
         "outcome": words["outcomes"].get(call.outcome, "") if ended else "",
         "next_step": words["next_steps"][call.next_action] if ended else "",
         "summary": voice.spoken_summary(call),
+        "recording": recording_url(call),
     }
 
 
@@ -133,6 +143,32 @@ def page(request: HttpRequest, pk: int) -> HttpResponse:
         **_result(call),
     }
     return render(request, "outreach/voice_call.html", context)
+
+
+@never_cache
+@require_GET
+def recording(request: HttpRequest, pk: int) -> HttpResponse:
+    """The finished call as sound, whole or from one place on, so that the player can jump."""
+    path = voice_audio.finished_recording(_call(request, pk))
+    try:
+        sound = path.read_bytes() if path else None
+    except FileNotFoundError:  # Deleted at this moment.
+        sound = None
+    if sound is None:
+        raise Http404
+    asked = re.fullmatch(r"bytes=([0-9]{1,18})-([0-9]{0,18})", request.headers.get("Range", ""))
+    start, last = 0, len(sound) - 1
+    if asked:
+        start, last = int(asked[1]), min(int(asked[2] or last), last)
+    if start >= len(sound):
+        headers = {"Content-Range": f"bytes */{len(sound)}"}
+        return HttpResponse(status=416, headers=headers)
+    if not asked or start > last:
+        headers = {"Accept-Ranges": "bytes"}
+        return HttpResponse(sound, content_type="audio/wav", headers=headers)
+    headers = {"Accept-Ranges": "bytes", "Content-Range": f"bytes {start}-{last}/{len(sound)}"}
+    part = sound[start : last + 1]
+    return HttpResponse(part, status=206, content_type="audio/wav", headers=headers)
 
 
 @never_cache

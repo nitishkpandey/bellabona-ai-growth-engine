@@ -51,6 +51,10 @@
 <section id="result"{% if not summary %} hidden{% endif %}>
 <h2>{{ words.result }}<span id="outcome">{% if outcome %}: {{ outcome }}{% endif %}</span></h2>
 <p><strong>{{ words.next_step }}</strong> <span id="next-step">{{ next_step }}</span></p>
+<div id="recording"{% if not recording %} hidden{% endif %}>
+<h3>{{ words.recording }}</h3>
+<audio id="player" controls preload="metadata" aria-label="{{ words.recording }}"{% if recording %} src="{{ recording }}"{% endif %}></audio>
+</div>
 <p id="summary">{{ summary }}</p>
 <p><a href="{{ all_calls }}">{{ words.crm }}</a></p>
 </section>

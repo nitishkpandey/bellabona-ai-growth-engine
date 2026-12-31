@@ -29,6 +29,7 @@ GERMAN = {
     "Practice for:": "Übung für:",
     "heading": "Das Qualifizierungsgespräch üben",
     "summary": "Zusammenfassung lesen",
+    "play": "Aufnahme anhören",
     "people": "etwa 90",
 }
 ENGLISH = {
@@ -36,6 +37,7 @@ ENGLISH = {
     "Practice for:": "Practice for:",
     "heading": "Practise the qualification call",
     "summary": "Read the summary",
+    "play": "Play the recording",
     "people": "about 90",
 }
 
@@ -76,6 +78,8 @@ def test_practise_for_an_employer_and_find_the_result_there(operator, language, 
     seen = rows.first.inner_text()
     assert words["people"] in seen and "SIMULATION" in seen
     operator.note(f"practice-{language}", seen)
+    rows.first.get_by_role("button", name=words["play"]).click()
+    page.wait_for_function("document.querySelector('#practice audio').currentTime > 0")
     for width in (320, 1360):
         page.set_viewport_size({"width": width, "height": 1000})
         assert page.evaluate(WIDER) == 0

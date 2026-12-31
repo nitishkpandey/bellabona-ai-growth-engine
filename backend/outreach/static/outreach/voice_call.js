@@ -95,11 +95,26 @@ function hangUp() {
   show(words.ended);
 }
 
-function showResult({ summary, outcome, next_step }) {
+function showRecording(address) {
+  // An empty address also takes a deleted recording out of the player.
+  const player = byId("player");
+  if (address) {
+    // The same address again would start the sound from the beginning.
+    if (player.getAttribute("src") !== address) player.src = address;
+  } else {
+    player.pause();
+    player.removeAttribute("src");
+    player.load();
+  }
+  byId("recording").hidden = !address;
+}
+
+function showResult({ summary, outcome, next_step, recording }) {
   byId("outcome").textContent = outcome ? `: ${outcome}` : "";
   byId("next-step").textContent = next_step;
   byId("summary").textContent = summary;
   byId("result").hidden = !summary;
+  showRecording(recording);
 }
 
 async function answer(data) {
@@ -223,6 +238,7 @@ if (byId("controls")) {
 
 if (byId("delete")) byId("delete").onclick = async () => {  // Also there after the call.
   silence();
+  byId("player").pause();
   hangUp();
   if (byId("resume")) byId("resume").disabled = true;
   if (capture) capture();

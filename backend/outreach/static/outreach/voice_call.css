@@ -21,5 +21,7 @@ main button:disabled { opacity: .6; cursor: default; }
 #log li.prospect { background: #e5ffa6; margin-left: auto; }
 #log details { color: #5f6b64; font-size: .875rem; }
 #result { border: 1px solid #d5dcd7; border-radius: 16px; margin-top: 1.5rem; padding: 1.25rem 1.5rem; }
+#recording h3 { font-size: 1rem; margin: 0 0 .5rem; }
+#player { display: block; width: 100%; }
 #summary { white-space: pre-line; }
 main :focus-visible { outline: 3px solid #0a5b3d; outline-offset: 2px; }
